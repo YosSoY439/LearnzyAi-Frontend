@@ -668,6 +668,7 @@ export default function ChatPage() {
   const [resetProgressWithChat, setResetProgressWithChat] = useState(false);
   const [serverActiveTopic, setServerActiveTopic] = useState<LearningTopic | null>(null);
   const [pendingImage, setPendingImage] = useState<string | null>(null);
+  const [savingStudentAvatar, setSavingStudentAvatar] = useState(false);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const setError = useCallback((msg: string) => {
@@ -675,6 +676,7 @@ export default function ChatPage() {
   }, [feedback]);
   const bottomRef = useRef<HTMLDivElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
+  const studentAvatarInputRef = useRef<HTMLInputElement>(null);
   const chatInputRef = useRef<HTMLTextAreaElement>(null);
   const teacherChatEndRef = useRef<HTMLDivElement>(null);
   const teacherChatPhotoRef = useRef<HTMLInputElement>(null);
@@ -1372,6 +1374,74 @@ export default function ChatPage() {
       }).catch(() => undefined);
       syncActivityToServer(activityRef.current);
     }
+  };
+
+  const saveStudentAvatar = async (nextAvatarData: string) => {
+    if (!authUser) {
+      setError("กรุณาเข้าสู่ระบบก่อนเปลี่ยนรูปโปรไฟล์");
+      return;
+    }
+    setSavingStudentAvatar(true);
+    try {
+      const res = await authFetch(`${API_URL}/auth/me/avatar`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ avatarData: nextAvatarData }),
+      });
+      const data = await readJsonSafe<AuthUser & { message?: string; error?: string }>(res);
+      if (!res.ok) throw new Error(data.message || data.error || "บันทึกรูปโปรไฟล์ไม่สำเร็จ");
+      const updatedUser: AuthUser = { ...authUser, ...data, avatarData: nextAvatarData };
+      setAuthUser(updatedUser);
+      const token = getAuthToken();
+      if (token) saveAuthSession(token, updatedUser);
+      feedback.success(
+        nextAvatarData ? "อัปเดตรูปโปรไฟล์เรียบร้อยแล้ว" : "ลบรูปโปรไฟล์เรียบร้อยแล้ว",
+        "รูปโปรไฟล์",
+      );
+    } catch (cause) {
+      setError(apiErrorMessage(cause, "อัปเดตรูปโปรไฟล์ไม่ได้", API_URL));
+    } finally {
+      setSavingStudentAvatar(false);
+    }
+  };
+
+  const handleSelectStudentAvatar = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!isAllowedChatImageFile(file)) {
+      setError("กรุณาเลือกไฟล์รูปภาพ (JPG, PNG, WebP หรือ GIF)");
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setError("ไฟล์รูปภาพขนาดไม่เกิน 15 MB");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const rawUrl = typeof reader.result === "string" ? reader.result : "";
+      if (!rawUrl) return;
+      const img = new window.Image();
+      img.onload = () => {
+        const size = 256;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, size, size);
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        const compressed = canvas.toDataURL("image/jpeg", 0.86);
+        void saveStudentAvatar(compressed);
+      };
+      img.onerror = () => setError("ไม่สามารถอ่านไฟล์รูปภาพนี้ได้");
+      img.src = rawUrl;
+    };
+    reader.readAsDataURL(file);
   };
 
   const saveGoalItem = async (targetMajor: string, itemTheme: string) => {
@@ -2525,9 +2595,28 @@ export default function ChatPage() {
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/70 px-2.5 py-2">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-300 bg-amber-100 text-amber-800">
-                    <UserRound className="h-5 w-5" />
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileDraft(studentProfile);
+                      setProfileTab("profile");
+                      setIsProfileEditorOpen(true);
+                      setIsSidebarOpen(false);
+                    }}
+                    title="คลิกเพื่อเปลี่ยนรูปโปรไฟล์"
+                    aria-label="เปลี่ยนรูปโปรไฟล์นักเรียน"
+                    className="group relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-amber-300 bg-amber-100 text-amber-800 transition hover:ring-2 hover:ring-amber-400"
+                  >
+                    {authUser?.avatarData ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={authUser.avatarData} alt={studentProfile.name} className="h-full w-full object-cover" />
+                    ) : (
+                      <UserRound className="h-5 w-5" />
+                    )}
+                    <span className="absolute bottom-0 right-0 flex h-4 w-4 items-center justify-center rounded-tl-md bg-slate-900/75 text-white opacity-85 transition group-hover:opacity-100">
+                      <Camera className="h-2.5 w-2.5" />
+                    </span>
+                  </button>
                   <div className="min-w-0">
                     <p className="text-[10px] font-bold leading-none text-amber-800/80">นักเรียน</p>
                     <p className="mt-1 truncate text-base font-extrabold leading-tight text-slate-900">
@@ -3732,6 +3821,15 @@ export default function ChatPage() {
                       </div>
                     )}
                     </div>
+                    {message.role === "user" && authUser?.avatarData && (
+                      <div
+                        title={studentProfile.name}
+                        className="mt-0.5 hidden h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-blue-200 bg-white shadow-sm ring-2 ring-white sm:flex"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={authUser.avatarData} alt={studentProfile.name} className="h-9 w-9 object-cover" />
+                      </div>
+                    )}
                   </div>
 
                   {isLatestAssistant && !isLoading && (() => {
@@ -4025,6 +4123,51 @@ export default function ChatPage() {
               <button type="button" onClick={() => setProfileTab("progress")} className={`rounded-lg px-3 py-2 text-sm font-medium ${profileTab === "progress" ? "bg-white text-indigo-700 shadow-sm" : "text-slate-500"}`}>ความคืบหน้า</button>
             </div>
             {profileTab === "profile" ? <>
+              {authUser && (
+                <div className="mb-4 flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-amber-300 bg-amber-100 text-amber-800 shadow-xs">
+                    {authUser.avatarData ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={authUser.avatarData} alt={studentProfile.name} className="h-full w-full object-cover" />
+                    ) : (
+                      <UserRound className="h-7 w-7" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold text-slate-900">รูปโปรไฟล์นักเรียน</p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">รองรับ JPG, PNG, WebP (ครอปสี่เหลี่ยมจัตุรัสอัตโนมัติ)</p>
+                    <input
+                      ref={studentAvatarInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      onChange={handleSelectStudentAvatar}
+                      className="hidden"
+                    />
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={savingStudentAvatar}
+                        onClick={() => studentAvatarInputRef.current?.click()}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
+                      >
+                        <Camera className="h-3.5 w-3.5" />
+                        {savingStudentAvatar ? "กำลังบันทึก…" : authUser.avatarData ? "เปลี่ยนรูปโปรไฟล์" : "อัปโหลดรูปโปรไฟล์"}
+                      </button>
+                      {authUser.avatarData && (
+                        <button
+                          type="button"
+                          disabled={savingStudentAvatar}
+                          onClick={() => void saveStudentAvatar("")}
+                          className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          ลบรูป
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
               <label className="mb-3 block text-sm font-medium text-slate-700">ชื่อที่แสดง
                 <input value={profileDraft.name} onChange={(event) => setProfileDraft((current) => ({ ...current, name: event.target.value }))} maxLength={120} className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2.5 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" />
               </label>
