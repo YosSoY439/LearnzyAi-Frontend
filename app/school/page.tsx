@@ -9,6 +9,7 @@ import {
 import { apiErrorMessage, readJsonSafe } from "@/lib/apiError";
 import { API_URL, authFetch, AuthUser, clearAuthSession, getAuthToken, getStoredUser, saveAuthSession } from "@/lib/auth";
 import { GRADE_LEVELS } from "@/lib/constants";
+import { LearnZyLoadingCard } from "@/components/LearnZyLoadingCard";
 import { LearnZyMascotAvatar, LearnZyMascotFull } from "@/components/LearnZyMascot";
 import { SchoolPersonnelManager } from "@/components/SchoolPersonnelManager";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -448,9 +449,7 @@ export default function SchoolPage() {
   if (!authChecked) {
     return (
       <main className="flex min-h-screen items-center justify-center p-4">
-        <div className="cosmo-card rounded-3xl px-8 py-6 text-center text-sm font-semibold text-slate-600">
-          กำลังตรวจสอบสิทธิ์ผู้ดูแลโรงเรียน…
-        </div>
+        <LearnZyLoadingCard title="กำลังตรวจสอบสิทธิ์ผู้ดูแลโรงเรียน…" />
       </main>
     );
   }

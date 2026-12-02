@@ -6,6 +6,7 @@ import { Cookie, GraduationCap, KeyRound, Lock, LogIn, Search, ShieldCheck, X } 
 import { API_URL, AuthUser, saveAuthSession } from "@/lib/auth";
 import { apiErrorMessage, readJsonSafe } from "@/lib/apiError";
 import { openCookieSettingsModal } from "@/lib/cookieConsent";
+import { LearnZyLoadingCard } from "@/components/LearnZyLoadingCard";
 import { LearnZyMascotFull } from "@/components/LearnZyMascot";
 import { useFeedback } from "@/components/FeedbackProvider";
 import { openPrivacyPolicyModal } from "@/components/PrivacyConsentGate";
@@ -333,9 +334,7 @@ export default function LoginPage() {
 
                 <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
                   {studentsState === "loading" ? (
-                    <p className="rounded-2xl border border-dashed border-slate-200 px-3 py-5 text-center text-xs text-slate-400">
-                      กำลังโหลดรายชื่อนักเรียนในห้องเรียน…
-                    </p>
+                    <LearnZyLoadingCard compact title="กำลังค้นหารายชื่อในห้องเรียน…" />
                   ) : studentsState === "idle" ? (
                     <p className="rounded-2xl border border-dashed border-slate-200 px-3 py-5 text-center text-xs text-slate-400">
                       กรอกรหัสนักเรียนด้านบน หรือใส่รหัสห้องเรียน 6 หลักเพื่อดูรายชื่อในห้องของคุณ (เพื่อความเป็นส่วนตัวของนักเรียน)
@@ -416,6 +415,12 @@ export default function LoginPage() {
                   {busy ? "กำลังตรวจสอบ…" : "เข้าสู่ระบบ"}
                 </button>
               </form>
+            )}
+
+            {busy && (
+              <div className="mt-3">
+                <LearnZyLoadingCard compact title="กำลังเข้าสู่ระบบ…" />
+              </div>
             )}
 
             <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 border-t border-slate-100 pt-3 text-center">

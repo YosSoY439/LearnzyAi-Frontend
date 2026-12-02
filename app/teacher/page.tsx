@@ -16,6 +16,7 @@ import { isAllowedChatDocFile, isAllowedChatImageFile, openBlobSafely } from "@/
 import { playTeacherNotificationBeep, playTeacherStyleChime } from "@/lib/studySounds";
 import { ChatImageLightbox, LightboxImage } from "@/components/ChatImageLightbox";
 import { GoalItemArtwork, GoalItemData } from "@/components/GoalItemWidget";
+import { LearnZyLoadingCard } from "@/components/LearnZyLoadingCard";
 import { LearnZyMascotAvatar, LearnZyMascotFull } from "@/components/LearnZyMascot";
 import { RichMarkdown } from "@/components/RichMarkdown";
 import { TeacherClassroomManager } from "@/components/TeacherClassroomManager";
@@ -1394,6 +1395,14 @@ export default function TeacherPage() {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [activeTab, selectedChatName, inbox.length]);
 
+  if (!authChecked) {
+    return (
+      <main className="flex min-h-screen items-center justify-center p-4">
+        <LearnZyLoadingCard title="กำลังโหลดแดชบอร์ดครู…" />
+      </main>
+    );
+  }
+
   if (authChecked && !isTeacherAuthorized) {
     return (
       <main className="flex min-h-screen items-center justify-center p-4">
@@ -1725,23 +1734,9 @@ export default function TeacherPage() {
                 )}
               </section>
             ) : isLoading ? (
-              <section className="animate-card-rise mb-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-label="กำลังโหลดภาพรวมห้องเรียน">
-                <div className="mb-4 flex items-center gap-3">
-                  <div className="cosmo-skeleton h-10 w-10 rounded-xl" />
-                  <div className="space-y-2">
-                    <div className="cosmo-skeleton h-4 w-52 rounded-lg" />
-                    <div className="cosmo-skeleton h-3 w-80 max-w-[60vw] rounded-lg" />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                  {[0, 1, 2, 3, 4].map((idx) => (
-                    <div key={idx} className="cosmo-skeleton h-20 rounded-xl" />
-                  ))}
-                </div>
-                <div className="mt-4">
-                  <div className="cosmo-skeleton h-40 rounded-xl" />
-                </div>
-              </section>
+              <div className="mb-5 flex justify-center">
+                <LearnZyLoadingCard title="กำลังโหลดภาพรวมห้องเรียน…" />
+              </div>
             ) : (
               <section className="animate-card-rise mb-5 rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
                 <BarChart3 className="mx-auto mb-3 h-9 w-9 text-indigo-300" />

@@ -21,6 +21,7 @@ import {
 import { ChatImageLightbox, LightboxImage } from "@/components/ChatImageLightbox";
 import { GoalItemArtwork, GoalItemData, GoalItemModal } from "@/components/GoalItemWidget";
 import { GuestChatbotView } from "@/components/GuestChatbotView";
+import { LearnZyLoadingCard } from "@/components/LearnZyLoadingCard";
 import { LearnZyMascotAvatar, LearnZyMascotFull } from "@/components/LearnZyMascot";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useFeedback } from "@/components/FeedbackProvider";
@@ -3126,12 +3127,9 @@ export default function ChatPage() {
           ) : (
           <div className="flex flex-1 items-start justify-center overflow-y-auto p-3.5 sm:items-center sm:p-8">
             {!authChecked || (authUser && !classroomsLoaded) ? (
-              <div className="cosmo-card w-full max-w-md rounded-3xl p-6 text-center sm:p-7">
-                <div className="mx-auto mb-3 h-16 w-16 rounded-full cosmo-skeleton" />
-                <div className="mx-auto h-5 w-48 rounded-lg cosmo-skeleton" />
-                <div className="mx-auto mt-2 h-3.5 w-64 rounded-lg cosmo-skeleton" />
-                <p className="mt-4 text-xs font-medium text-blue-700">กำลังตรวจสอบห้องเรียนของคุณ…</p>
-              </div>
+              <LearnZyLoadingCard
+                title={!authChecked ? "กำลังเชื่อมต่อระบบ Learnzy…" : "กำลังเตรียมห้องเรียนของคุณ…"}
+              />
             ) : classrooms.length === 0 ? (
               <div className="cosmo-card animate-card-rise w-full max-w-lg rounded-3xl p-5 text-center sm:p-8">
                 <div className="flex justify-center">

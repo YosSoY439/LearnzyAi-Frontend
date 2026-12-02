@@ -482,6 +482,20 @@
    animation: skeleton-shimmer 1.4s ease-in-out infinite;
  }
 
+ @keyframes loading-bar-slide {
+   0% {
+     transform: translateX(-110%);
+   }
+
+   100% {
+     transform: translateX(270%);
+   }
+ }
+
+ .loading-bar-slide {
+   animation: loading-bar-slide 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+ }
+
  /* Toast entrance & countdown bar */
  @keyframes toast-slide-in {
    0% {
