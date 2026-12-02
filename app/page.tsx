@@ -297,7 +297,14 @@ function makeContext(messages: ChatMessage[]) {
   const conversation = messages.filter((message) => message.id !== "welcome" && !message.isError && message.content.trim().length > 0);
   let context = conversation.slice(-MAX_HISTORY_MESSAGES);
   while (context.length > 0 && context[0].role !== "user") context = context.slice(1);
-  return context.map(({ role, content }) => ({ role, content: content.trim().slice(0, 3800) }));
+  return context.map(({ role, content, meta }) => {
+    let text = content.trim();
+    const quiz = role === "assistant" ? meta?.quickQuiz : undefined;
+    if (quiz?.question && !text.includes(quiz.question)) {
+      text = `${text}\n[คำถามเช็กความเข้าใจ: ${quiz.question} | ตัวเลือก: ${quiz.options.join(" / ")}]`;
+    }
+    return { role, content: text.slice(0, 3800) };
+  });
 }
 
 function decodeHtmlEntities(text: string) {
