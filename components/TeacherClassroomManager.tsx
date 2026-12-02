@@ -153,7 +153,7 @@ export function TeacherClassroomManager({
     const timer = window.setInterval(() => {
       if (typeof document !== "undefined" && document.hidden) return;
       void loadRoster(classroomId);
-    }, 6_000);
+    }, 25_000);
     const onVis = () => {
       if (!document.hidden) void loadRoster(classroomId);
     };

@@ -363,6 +363,11 @@ export default function TeacherPage() {
     let cancelled = false;
     void Promise.resolve().then(async () => {
       const stored = getStoredUser();
+      const token = getAuthToken();
+      if (!token) {
+        if (!cancelled) setAuthChecked(true);
+        return;
+      }
       if (stored && !cancelled) setAuthUser(stored);
       try {
         const res = await authFetch(`${API_URL}/auth/me`);
@@ -525,25 +530,23 @@ export default function TeacherPage() {
         try { window.localStorage.setItem(TEACHER_CLASSROOM_KEY, String(id)); } catch { /* ignore */ }
       }
       selectedClassroomId = id;
-      if (id) {
-        const schoolResponse = await authFetch(`${API_URL}/teacher/school?classroomId=${id}`);
-        if (seq !== dashboardSeqRef.current) return;
-        if (schoolResponse.ok) {
-          const data = await readJsonSafe<SchoolProfile>(schoolResponse);
-          setSchool({ ...emptySchoolProfile, ...data, teacherName: data.teacherName?.trim() || emptySchoolProfile.teacherName });
-          setSubjectName(data.subjectName || "คณิตศาสตร์");
-          setScaffoldingLevel(data.scaffoldingLevel || 2);
-          setCustomRulesDraft(data.customRules || "");
-          setCoreProblemSetDraft(data.coreProblemSet || "");
-        }
-      }
     }
     if (selectedClassroomId) {
-      const [engagementResponse, inboxResponse] = await Promise.all([
+      const [schoolResponse, engagementResponse, inboxResponse] = await Promise.all([
+        authFetch(`${API_URL}/teacher/school?classroomId=${selectedClassroomId}`),
         authFetch(`${API_URL}/teacher/engagement?classroomId=${selectedClassroomId}`),
         authFetch(`${API_URL}/teacher/inbox?classroomId=${selectedClassroomId}`),
+        loadAnalyticsAndGoals(selectedClassroomId),
       ]);
       if (seq !== dashboardSeqRef.current) return;
+      if (schoolResponse.ok) {
+        const data = await readJsonSafe<SchoolProfile>(schoolResponse);
+        setSchool({ ...emptySchoolProfile, ...data, teacherName: data.teacherName?.trim() || emptySchoolProfile.teacherName });
+        setSubjectName(data.subjectName || "คณิตศาสตร์");
+        setScaffoldingLevel(data.scaffoldingLevel || 2);
+        setCustomRulesDraft(data.customRules || "");
+        setCoreProblemSetDraft(data.coreProblemSet || "");
+      }
       if (engagementResponse.ok) {
         setEngagement((await engagementResponse.json().catch(() => [])) as EngagementItem[]);
       }
@@ -553,9 +556,9 @@ export default function TeacherPage() {
     } else {
       setEngagement([]);
       applyInboxSnapshot([], null);
-    }
-    if (seq === dashboardSeqRef.current) {
-      await loadAnalyticsAndGoals(selectedClassroomId);
+      if (seq === dashboardSeqRef.current) {
+        await loadAnalyticsAndGoals(null);
+      }
     }
   }, [isTeacherAuthorized, loadAnalyticsAndGoals, applyInboxSnapshot]);
 
@@ -564,10 +567,12 @@ export default function TeacherPage() {
     if (typeof document !== "undefined" && document.hidden) return;
     const activeRoomId = classroomIdRef.current;
     if (!activeRoomId) return;
-    const engagementResponse = await authFetch(`${API_URL}/teacher/engagement?classroomId=${activeRoomId}`);
+    const [engagementResponse] = await Promise.all([
+      authFetch(`${API_URL}/teacher/engagement?classroomId=${activeRoomId}`),
+      loadAnalyticsAndGoals(activeRoomId),
+    ]);
     if (activeRoomId !== classroomIdRef.current) return;
     if (engagementResponse.ok) setEngagement((await engagementResponse.json().catch(() => [])) as EngagementItem[]);
-    await loadAnalyticsAndGoals(activeRoomId);
   }, [isTeacherAuthorized, loadAnalyticsAndGoals]);
 
   useEffect(() => {
@@ -576,11 +581,11 @@ export default function TeacherPage() {
     void Promise.resolve().then(() => loadSchoolDashboard()).catch((cause: unknown) => {
       if (!cancelled) setError(apiErrorMessage(cause, "โหลดข้อมูลครูไม่ได้", API_URL));
     });
-    const timer = window.setInterval(() => { void refreshLiveTeacherData().catch(() => undefined); }, 15_000);
+    const timer = window.setInterval(() => { void refreshLiveTeacherData().catch(() => undefined); }, 30_000);
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [isTeacherAuthorized, loadSchoolDashboard, refreshLiveTeacherData, setError]);
 
-  // ตรวจจับข้อความใหม่ + สถานะอ่านแล้ว/ยกเลิกส่ง + คำขอเข้าห้องเรียนที่รออนุมัติ (หยุดเมื่อพับแท็บ + กัน race condition)
+  // ตรวจจับข้อความใหม่ + คำขอเข้าห้องเรียน (หยุดเมื่อพับแท็บ + ลดความถี่ไม่แย่ง CPU บนเซิร์ฟเวอร์)
   useEffect(() => {
     if (!isTeacherAuthorized || !classroomId) return;
     let cancelled = false;
@@ -594,6 +599,10 @@ export default function TeacherPage() {
           }
         })
         .catch(() => undefined);
+    };
+    const pollPendingRequests = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      if (activeTab === "classroom") return;
       void authFetch(`${API_URL}/teacher/classrooms/${roomIdAtMount}/students`)
         .then(async (res) => {
           if (cancelled || !res.ok || classroomIdRef.current !== roomIdAtMount) return;
@@ -602,13 +611,19 @@ export default function TeacherPage() {
         })
         .catch(() => undefined);
     };
-    pollInbox();
-    const timer = window.setInterval(pollInbox, activeTab === "chat" ? 3_500 : 6_000);
-    const onVis = () => { if (!document.hidden) pollInbox(); };
+    const inboxTimer = window.setInterval(pollInbox, activeTab === "chat" ? 8_000 : 20_000);
+    const pendingTimer = window.setInterval(pollPendingRequests, 30_000);
+    const onVis = () => {
+      if (!document.hidden) {
+        pollInbox();
+        pollPendingRequests();
+      }
+    };
     document.addEventListener("visibilitychange", onVis);
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
+      window.clearInterval(inboxTimer);
+      window.clearInterval(pendingTimer);
       document.removeEventListener("visibilitychange", onVis);
     };
   }, [isTeacherAuthorized, classroomId, activeTab, applyInboxSnapshot]);
@@ -1395,7 +1410,7 @@ export default function TeacherPage() {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [activeTab, selectedChatName, inbox.length]);
 
-  if (!authChecked) {
+  if (!authChecked && !authUser) {
     return (
       <main className="flex min-h-screen items-center justify-center p-4">
         <LearnZyLoadingCard title="กำลังโหลดแดชบอร์ดครู…" />

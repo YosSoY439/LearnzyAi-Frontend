@@ -136,6 +136,11 @@ export default function SchoolPage() {
     let cancelled = false;
     void Promise.resolve().then(async () => {
       const stored = getStoredUser();
+      const token = getAuthToken();
+      if (!token) {
+        if (!cancelled) setAuthChecked(true);
+        return;
+      }
       if (stored && !cancelled) {
         setAuthUser(stored);
         if (stored.schoolName) setSchoolNameBanner(stored.schoolName);
@@ -446,7 +451,7 @@ export default function SchoolPage() {
     }
   };
 
-  if (!authChecked) {
+  if (!authChecked && !authUser) {
     return (
       <main className="flex min-h-screen items-center justify-center p-4">
         <LearnZyLoadingCard title="กำลังตรวจสอบสิทธิ์ผู้ดูแลโรงเรียน…" />

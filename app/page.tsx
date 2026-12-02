@@ -764,6 +764,11 @@ export default function ChatPage() {
     let cancelled = false;
     void Promise.resolve().then(async () => {
       const stored = getStoredUser();
+      const token = getAuthToken();
+      if (!token) {
+        if (!cancelled) setAuthChecked(true);
+        return;
+      }
       if (stored && !cancelled) {
         setAuthUser(stored);
         const initialProfile = {
@@ -3126,7 +3131,7 @@ export default function ChatPage() {
             <GuestChatbotView />
           ) : (
           <div className="flex flex-1 items-start justify-center overflow-y-auto p-3.5 sm:items-center sm:p-8">
-            {!authChecked || (authUser && !classroomsLoaded) ? (
+            {(!authChecked && !authUser) || (authUser && !classroomsLoaded) ? (
               <LearnZyLoadingCard
                 title={!authChecked ? "กำลังเชื่อมต่อระบบ Learnzy…" : "กำลังเตรียมห้องเรียนของคุณ…"}
               />
