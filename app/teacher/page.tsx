@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import {
   ArrowLeft, Award, BarChart3, Bell, BookOpen, Brain, Camera, Check, CheckCheck, ChevronLeft, ChevronRight, ClipboardList, Clock3,
-  Download, Eye, FileText, HelpCircle, Image as ImageIcon, LogIn, LogOut, MessageCircle, MessageSquareText,
+  Download, Eye, FileText, HelpCircle, Image as ImageIcon, Loader2, LogIn, LogOut, MessageCircle, MessageSquareText,
   Mic, MoreHorizontal, Paperclip, PencilLine, Plus, School, Search, Send, ShieldAlert, SlidersHorizontal, Sparkles, Trash2, Undo2, UploadCloud, UserRoundCog, Users, X,
 } from "lucide-react";
 import { apiErrorMessage, readJsonSafe } from "@/lib/apiError";
@@ -285,6 +285,7 @@ export default function TeacherPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isDocumentsLoading, setIsDocumentsLoading] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number; fileName: string } | null>(null);
   const [editingDocId, setEditingDocId] = useState<number | null>(null);
   const [editingDocName, setEditingDocName] = useState("");
   const [savingDocId, setSavingDocId] = useState<number | null>(null);
@@ -1109,7 +1110,9 @@ export default function TeacherPage() {
     setError("");
     setNotice("");
     try {
-      for (const file of files) {
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        setUploadProgress({ current: i + 1, total: files.length, fileName: file.name });
         const formData = new FormData();
         formData.append("file", file);
         const response = await authFetch(`${API_URL}/teacher/materials?classroomId=${classroomId}`, {
@@ -1126,6 +1129,7 @@ export default function TeacherPage() {
       await loadCourseDocuments().catch(() => undefined);
     } finally {
       setIsUploading(false);
+      setUploadProgress(null);
     }
   };
 
@@ -1887,10 +1891,50 @@ export default function TeacherPage() {
                       </div>
                       <input ref={fileInputRef} type="file" accept="application/pdf,.pdf" multiple className="hidden" onChange={(event) => void uploadDocuments(event)} />
                       <input ref={replaceFileInputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(event) => void handleReplaceDocumentFile(event)} />
-                      <button type="button" onClick={() => fileInputRef.current?.click()} disabled={!classroomId || isUploading} className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-40">
-                        <UploadCloud className="h-4 w-4" />{isUploading ? "กำลังอ่านไฟล์…" : "เพิ่มเอกสาร PDF"}
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={!classroomId || isUploading}
+                        className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition ${
+                          isUploading
+                            ? "cursor-wait border-indigo-400 bg-indigo-600 text-white shadow-sm"
+                            : "border-indigo-200 text-indigo-700 hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        }`}
+                      >
+                        {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
+                        {isUploading
+                          ? `กำลังอัปโหลด${uploadProgress ? ` (${uploadProgress.current}/${uploadProgress.total})` : "…"}`
+                          : "เพิ่มเอกสาร PDF"}
                       </button>
                     </div>
+
+                    {isUploading && (
+                      <div role="status" aria-live="polite" className="mb-3 rounded-2xl border border-indigo-200 bg-indigo-50/80 p-3.5">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
+                            <Loader2 className="h-5 w-5 animate-spin" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-extrabold text-indigo-950">
+                              กำลังอัปโหลดและให้ AI อ่านเอกสาร
+                              {uploadProgress ? ` (ไฟล์ที่ ${uploadProgress.current}/${uploadProgress.total})` : "…"}
+                            </p>
+                            {uploadProgress?.fileName && (
+                              <p className="mt-0.5 truncate text-xs font-semibold text-indigo-800">{uploadProgress.fileName}</p>
+                            )}
+                            <p className="mt-0.5 text-[11px] text-indigo-700/80">
+                              ระบบกำลังบันทึกไฟล์และสกัดเนื้อหา กรุณารอสักครู่…
+                            </p>
+                          </div>
+                        </div>
+                        <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-indigo-200/70">
+                          <div
+                            className="h-full animate-pulse rounded-full bg-indigo-600 transition-all duration-500"
+                            style={{ width: uploadProgress ? `${Math.max(20, Math.round(((uploadProgress.current - 0.35) / uploadProgress.total) * 100))}%` : "65%" }}
+                          />
+                        </div>
+                      </div>
+                    )}
 
                     {isDocumentsLoading ? (
                       <div className="space-y-2.5" aria-label="กำลังโหลดเอกสาร">
