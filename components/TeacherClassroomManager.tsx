@@ -19,6 +19,7 @@ interface RosterStudent {
   studentCode: string;
   gradeLevel: string;
   interests: string;
+  avatarData?: string;
   passwordless: boolean;
   classroomIds: number[];
 }
@@ -614,7 +615,16 @@ export function TeacherClassroomManager({
               <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
                 {filteredAvailable.map((student) => (
                   <div key={student.id} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
-                    <div className="min-w-0">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-xs font-bold text-slate-600">
+                        {student.avatarData ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={student.avatarData} alt={student.displayName} className="h-full w-full object-cover" />
+                        ) : (
+                          student.displayName.trim().slice(0, 1) || "น"
+                        )}
+                      </div>
+                      <div className="min-w-0">
                       <p className="truncate text-xs font-bold text-slate-800">
                         {student.displayName}
                         {student.studentCode && (
@@ -624,6 +634,7 @@ export function TeacherClassroomManager({
                         )}
                       </p>
                       <p className="truncate text-[10px] text-slate-500">{student.gradeLevel}</p>
+                      </div>
                     </div>
                     <button
                       type="button"
@@ -655,7 +666,16 @@ export function TeacherClassroomManager({
               <div className="max-h-60 space-y-1.5 overflow-y-auto pr-1">
                 {enrolled.map((student) => (
                   <div key={student.id} className="flex items-center justify-between gap-2 rounded-xl border border-teal-100 bg-teal-50/40 px-3 py-2">
-                    <div className="min-w-0">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-teal-100 text-xs font-bold text-teal-800">
+                        {student.avatarData ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={student.avatarData} alt={student.displayName} className="h-full w-full object-cover" />
+                        ) : (
+                          student.displayName.trim().slice(0, 1) || "น"
+                        )}
+                      </div>
+                      <div className="min-w-0">
                       <p className="truncate text-xs font-bold text-slate-800">
                         {student.displayName}
                         {student.studentCode && (
@@ -667,6 +687,7 @@ export function TeacherClassroomManager({
                       <p className="truncate text-[10px] text-slate-500">
                         {student.gradeLevel}
                       </p>
+                      </div>
                     </div>
                     <button
                       type="button"

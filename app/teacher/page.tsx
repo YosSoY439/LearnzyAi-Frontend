@@ -97,6 +97,7 @@ interface EngagementItem {
   studentId?: number | null;
   studentCode?: string;
   interests?: string;
+  avatarData?: string;
   classroomId: number;
   studentName: string;
   gradeLevel: string;
@@ -2155,9 +2156,14 @@ export default function TeacherPage() {
                                   : "border-transparent bg-white/75 hover:border-indigo-200 hover:bg-white"
                                   }`}
                               >
-                                <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${isSelected ? "cosmo-user-bubble text-white" : "bg-indigo-100 text-indigo-700"
+                                <div className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-extrabold ${isSelected ? "cosmo-user-bubble text-white" : "bg-indigo-100 text-indigo-700"
                                   }`}>
-                                  {item.studentName.trim().slice(0, 1) || "น"}
+                                  {item.avatarData ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img src={item.avatarData} alt={item.studentName} className="h-full w-full object-cover" />
+                                  ) : (
+                                    item.studentName.trim().slice(0, 1) || "น"
+                                  )}
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center justify-between gap-1.5">
@@ -2191,7 +2197,16 @@ export default function TeacherPage() {
                     {activeStudent ? (
                       <div key={activeStudent.id} className="animate-card-rise rounded-2xl border border-indigo-100 bg-white p-4 shadow-xs sm:p-5">
                         <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-indigo-100 pb-4">
-                          <div>
+                          <div className="flex items-start gap-3">
+                            <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-indigo-200 bg-indigo-100 text-sm font-extrabold text-indigo-700">
+                              {activeStudent.avatarData ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={activeStudent.avatarData} alt={activeStudent.studentName} className="h-full w-full object-cover" />
+                              ) : (
+                                activeStudent.studentName.trim().slice(0, 1) || "น"
+                              )}
+                            </div>
+                            <div>
                             <div className="flex flex-wrap items-center gap-2">
                               <h3 className="text-lg font-extrabold text-slate-900">{activeStudent.studentName}</h3>
                               {activeStudent.studentCode && (
@@ -2211,6 +2226,7 @@ export default function TeacherPage() {
                             <p className="mt-1 text-xs text-slate-500">
                               {activeStudent.gradeLevel || school.gradeLevel || "ไม่ระบุระดับชั้น"} · อัปเดตล่าสุด {new Date(activeStudent.updatedAt).toLocaleString("th-TH")}
                             </p>
+                            </div>
                           </div>
 
                           {filteredStudents.length > 1 && (
@@ -2547,7 +2563,15 @@ export default function TeacherPage() {
                                 }`}
                             >
                               <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-sm font-extrabold text-indigo-700">
-                                {studentName.trim().slice(0, 1) || "น"}
+                                {(() => {
+                                  const avatar = engagement.find((e) => e.studentName.trim().toLowerCase() === studentName.trim().toLowerCase())?.avatarData;
+                                  return avatar ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img src={avatar} alt={studentName} className="h-full w-full rounded-full object-cover" />
+                                  ) : (
+                                    studentName.trim().slice(0, 1) || "น"
+                                  );
+                                })()}
                                 {hasAttention && (
                                   <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-violet-600 ring-2 ring-white" />
                                 )}
@@ -2596,6 +2620,7 @@ export default function TeacherPage() {
                   </>
                 ) : (() => {
                   const [chatStudentName, chatMessages] = selectedChatEntry;
+                  const chatStudentAvatar = engagement.find((e) => e.studentName.trim().toLowerCase() === chatStudentName.trim().toLowerCase())?.avatarData || "";
                   const draft = replyDrafts[chatStudentName] || "";
                   const chatGrade = chatMessages.at(-1)?.gradeLevel || chatMessages[0]?.gradeLevel || "";
                   const lastOwnSentMessageId = [...chatMessages].reverse().find((m) => m.sender === "TEACHER" && !m.unsent)?.id ?? null;
@@ -2628,8 +2653,13 @@ export default function TeacherPage() {
                           >
                             <ArrowLeft className="h-3.5 w-3.5" /> รายชื่อ
                           </button>
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-extrabold text-indigo-700">
-                            {chatStudentName.trim().slice(0, 1) || "น"}
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-indigo-100 text-xs font-extrabold text-indigo-700">
+                            {chatStudentAvatar ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={chatStudentAvatar} alt={chatStudentName} className="h-full w-full object-cover" />
+                            ) : (
+                              chatStudentName.trim().slice(0, 1) || "น"
+                            )}
                           </div>
                           <div className="min-w-0">
                             <h2 className="truncate text-sm font-bold text-slate-900">{chatStudentName}</h2>
@@ -2664,8 +2694,13 @@ export default function TeacherPage() {
                               className={`group flex items-end gap-1.5 ${isTeacher ? "justify-end" : "justify-start"}`}
                             >
                               {!isTeacher && (
-                                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-[11px] font-bold text-indigo-700">
-                                  {chatStudentName.trim().slice(0, 1) || "น"}
+                                <div className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-indigo-100 text-[11px] font-bold text-indigo-700">
+                                  {chatStudentAvatar ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img src={chatStudentAvatar} alt={chatStudentName} className="h-full w-full object-cover" />
+                                  ) : (
+                                    chatStudentName.trim().slice(0, 1) || "น"
+                                  )}
                                 </div>
                               )}
                               {isTeacher && (
