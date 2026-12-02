@@ -246,6 +246,7 @@ export default function TeacherPage() {
   const [selectedStudentId, setSelectedStudentId] = useState<number | null>(null);
   const [studentSearch, setStudentSearch] = useState("");
   const [showTranscript, setShowTranscript] = useState(false);
+  const [riskTimelineFilter, setRiskTimelineFilter] = useState<"ALL" | "RISK">("ALL");
   const [transcriptMessages, setTranscriptMessages] = useState<TranscriptMessage[]>([]);
   const [loadingTranscript, setLoadingTranscript] = useState(false);
   const [exportingCsv, setExportingCsv] = useState(false);
@@ -2310,15 +2311,52 @@ export default function TeacherPage() {
                           </div>
                         )}
 
-                        {activeStudent.riskEvents && activeStudent.riskEvents.length > 0 && (
+                        {activeStudent.riskEvents && activeStudent.riskEvents.length > 0 && (() => {
+                          const riskOnlyCount = activeStudent.riskEvents.filter((ev) => ev.type !== "DECAY").length;
+                          const visibleEvents = [...activeStudent.riskEvents]
+                            .reverse()
+                            .filter((ev) => (riskTimelineFilter === "RISK" ? ev.type !== "DECAY" : true));
+                          const formatEventTime = (iso?: string) => {
+                            if (!iso) return "";
+                            const normalized = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(iso) ? iso : `${iso}Z`;
+                            const dt = new Date(normalized);
+                            return Number.isNaN(dt.getTime())
+                              ? ""
+                              : dt.toLocaleString("th-TH", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+                          };
+                          return (
                           <div className="mt-4 rounded-2xl border border-indigo-100 bg-indigo-50/35 p-3.5">
-                            <p className="mb-2.5 flex items-center gap-1.5 text-xs font-bold text-indigo-950">
-                              <ShieldAlert className="h-3.5 w-3.5 text-violet-600" />
-                              ไทม์ไลน์หลักฐานพฤติกรรมความเสี่ยง (ล่าสุดอยู่บนสุด)
-                            </p>
+                            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                              <p className="flex items-center gap-1.5 text-xs font-bold text-indigo-950">
+                                <ShieldAlert className="h-3.5 w-3.5 text-violet-600" />
+                                ไทม์ไลน์หลักฐานพฤติกรรมความเสี่ยง (ล่าสุดอยู่บนสุด)
+                              </p>
+                              <div className="inline-flex rounded-full border border-indigo-200 bg-white p-0.5 text-[10px] font-bold">
+                                <button
+                                  type="button"
+                                  onClick={() => setRiskTimelineFilter("ALL")}
+                                  className={`rounded-full px-2.5 py-0.5 transition ${riskTimelineFilter === "ALL" ? "bg-indigo-600 text-white" : "text-slate-500 hover:text-indigo-700"}`}
+                                >
+                                  ทั้งหมด ({activeStudent.riskEvents.length})
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setRiskTimelineFilter("RISK")}
+                                  className={`rounded-full px-2.5 py-0.5 transition ${riskTimelineFilter === "RISK" ? "bg-amber-500 text-white" : "text-slate-500 hover:text-amber-700"}`}
+                                >
+                                  เฉพาะเสี่ยง ({riskOnlyCount})
+                                </button>
+                              </div>
+                            </div>
+                            {visibleEvents.length === 0 ? (
+                              <p className="rounded-xl border border-dashed border-indigo-200 bg-white/70 px-3 py-4 text-center text-[11px] text-slate-500">
+                                ยังไม่พบเหตุการณ์ความเสี่ยงในรายการนี้
+                              </p>
+                            ) : (
                             <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
-                              {[...activeStudent.riskEvents].reverse().map((ev, idx) => {
+                              {visibleEvents.map((ev, idx) => {
                                 const isDecay = ev.type === "DECAY";
+                                const timeLabel = formatEventTime(ev.at);
                                 return (
                                   <div
                                     key={idx}
@@ -2342,9 +2380,9 @@ export default function TeacherPage() {
                                           </span>
                                         )}
                                       </div>
-                                      {ev.at && (
+                                      {timeLabel && (
                                         <span className="text-[10px] text-slate-400">
-                                          {new Date(ev.at).toLocaleString("th-TH", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                                          {timeLabel}
                                         </span>
                                       )}
                                     </div>
@@ -2358,8 +2396,10 @@ export default function TeacherPage() {
                                 );
                               })}
                             </div>
+                            )}
                           </div>
-                        )}
+                          );
+                        })()}
 
                         {activeStudent.hintSequence && activeStudent.hintSequence.length > 0 && (
                           <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
