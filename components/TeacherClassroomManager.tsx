@@ -1,0 +1,738 @@
+"use client";
+
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import QRCode from "qrcode";
+import {
+  BookOpen, Check, Clock3, Copy, Edit3, Plus, QrCode, Save, Search, Trash2, UserCheck, UserMinus, UserPlus, Users, X,
+} from "lucide-react";
+import { API_URL, authFetch } from "@/lib/auth";
+import { apiErrorMessage, readJsonSafe } from "@/lib/apiError";
+import { GRADE_LEVELS } from "@/lib/constants";
+import { useFeedback } from "@/components/FeedbackProvider";
+
+const GRADES = GRADE_LEVELS;
+
+interface RosterStudent {
+  id: number;
+  username: string;
+  displayName: string;
+  studentCode: string;
+  gradeLevel: string;
+  interests: string;
+  passwordless: boolean;
+  classroomIds: number[];
+}
+
+interface PendingJoinRequest {
+  id: number;
+  classroomId: number;
+  studentId: number;
+  studentName: string;
+  studentCode: string;
+  gradeLevel: string;
+  status: string;
+  requestedAt: string;
+}
+
+interface RosterResponse {
+  classroomId: number;
+  enrolledStudents: RosterStudent[];
+  availableStudents: RosterStudent[];
+  pendingRequests?: PendingJoinRequest[];
+}
+
+interface ClassroomOption {
+  id: number;
+  subjectName: string;
+  gradeLevel: string;
+  roomName: string;
+  schoolName?: string;
+  teacherName?: string;
+  joinCode?: string;
+}
+
+interface SchoolSnapshot {
+  schoolName: string;
+  subjectName: string;
+  schoolSubjects: string;
+  gradeLevel: string;
+  roomName: string;
+  customRules: string;
+  personaTone: string;
+  teacherName: string;
+  teacherBio: string;
+  teacherAvatarData: string;
+  schoolScope: string;
+  lessonScope: string;
+  learningObjectives: string;
+  curriculumReference: string;
+  scaffoldingLevel?: number;
+}
+
+export function TeacherClassroomManager({
+  classroomId,
+  classrooms,
+  school,
+  defaultTeacherName,
+  onSelectClassroom,
+  onRefreshDashboard,
+  onRosterChanged,
+  onPendingCountChange,
+  onNotify,
+  onError,
+}: {
+  classroomId: number | null;
+  classrooms: ClassroomOption[];
+  school: SchoolSnapshot;
+  defaultTeacherName: string;
+  onSelectClassroom: (id: number) => void;
+  onRefreshDashboard: (preferredId?: number) => Promise<void>;
+  onRosterChanged?: () => void;
+  onPendingCountChange?: (count: number) => void;
+  onNotify: (msg: string) => void;
+  onError: (msg: string) => void;
+}) {
+  const feedback = useFeedback();
+  const [enrolled, setEnrolled] = useState<RosterStudent[]>([]);
+  const [available, setAvailable] = useState<RosterStudent[]>([]);
+  const [pendingRequests, setPendingRequests] = useState<PendingJoinRequest[]>([]);
+  const [availableQuery, setAvailableQuery] = useState("");
+  const [studentBusy, setStudentBusy] = useState(false);
+
+  // Join Code & QR Modal
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [qrModal, setQrModal] = useState<{ code: string; url: string; dataUrl: string; title: string } | null>(null);
+
+  // สร้าง / แก้ไขห้องเรียน
+  const [mode, setMode] = useState<"none" | "create" | "edit">("none");
+  const [roomSubject, setRoomSubject] = useState("");
+  const [roomGrade, setRoomGrade] = useState("ม.5");
+  const [roomName, setRoomName] = useState("");
+  const [roomTeacher, setRoomTeacher] = useState("");
+  const [roomLessonScope, setRoomLessonScope] = useState("");
+  const [roomObjectives, setRoomObjectives] = useState("");
+  const [roomBusy, setRoomBusy] = useState(false);
+
+  const activeClassroom = classrooms.find((c) => c.id === classroomId) || null;
+  const activeJoinCode = activeClassroom?.joinCode || "";
+  const rosterSeqRef = useRef(0);
+  const rosterAbortRef = useRef<AbortController | null>(null);
+
+  const applyRoster = useCallback((data: Partial<RosterResponse>) => {
+    const pending = Array.isArray(data.pendingRequests) ? data.pendingRequests : [];
+    setEnrolled(data.enrolledStudents || []);
+    setAvailable(data.availableStudents || []);
+    setPendingRequests(pending);
+    onPendingCountChange?.(pending.length);
+  }, [onPendingCountChange]);
+
+  const loadRoster = useCallback(async (roomId: number | null) => {
+    rosterAbortRef.current?.abort();
+    const seq = ++rosterSeqRef.current;
+    if (!roomId) {
+      applyRoster({ enrolledStudents: [], availableStudents: [], pendingRequests: [] });
+      return;
+    }
+    const controller = new AbortController();
+    rosterAbortRef.current = controller;
+    try {
+      const res = await authFetch(`${API_URL}/teacher/classrooms/${roomId}/students`, { signal: controller.signal });
+      if (!res.ok || seq !== rosterSeqRef.current) return;
+      const data = await readJsonSafe<RosterResponse>(res);
+      if (seq !== rosterSeqRef.current) return;
+      applyRoster(data);
+    } catch {
+      // ignore aborted or background roster load errors
+    }
+  }, [applyRoster]);
+
+  useEffect(() => {
+    void Promise.resolve().then(() => loadRoster(classroomId));
+    if (!classroomId) return;
+    const timer = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      void loadRoster(classroomId);
+    }, 6_000);
+    const onVis = () => {
+      if (!document.hidden) void loadRoster(classroomId);
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVis);
+      rosterAbortRef.current?.abort();
+    };
+  }, [classroomId, loadRoster]);
+
+  useEffect(() => {
+    if (!qrModal) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setQrModal(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [qrModal]);
+
+  const buildJoinUrl = (code: string) => {
+    if (typeof window === "undefined") return `/login?code=${encodeURIComponent(code)}`;
+    return `${window.location.origin}/login?code=${encodeURIComponent(code)}`;
+  };
+
+  const handleCopyJoinLink = async () => {
+    if (!activeJoinCode) return;
+    const url = buildJoinUrl(activeJoinCode);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      onNotify(`คัดลอกลิงก์เข้าห้องเรียน (รหัส ${activeJoinCode}) แล้ว`);
+      window.setTimeout(() => setCopiedLink(false), 2200);
+    } catch {
+      onNotify(`รหัสเข้าห้องเรียน: ${activeJoinCode} (${url})`);
+    }
+  };
+
+  const handleOpenQrModal = async () => {
+    if (!activeJoinCode) return;
+    const url = buildJoinUrl(activeJoinCode);
+    try {
+      const dataUrl = await QRCode.toDataURL(url, {
+        width: 280,
+        margin: 2,
+        color: { dark: "#0f172a", light: "#ffffff" },
+      });
+      setQrModal({
+        code: activeJoinCode,
+        url,
+        dataUrl,
+        title: `${activeClassroom?.subjectName || school.subjectName} · ${activeClassroom?.gradeLevel || school.gradeLevel} ${activeClassroom?.roomName || school.roomName || ""}`.trim(),
+      });
+    } catch (cause) {
+      onError(apiErrorMessage(cause, "สร้าง QR Code ไม่สำเร็จ", API_URL));
+    }
+  };
+
+  const openCreateRoom = () => {
+    setRoomSubject("");
+    setRoomGrade("ม.5");
+    setRoomName("");
+    setRoomTeacher(defaultTeacherName || "ครูประจำวิชา");
+    setRoomLessonScope("");
+    setRoomObjectives("");
+    setMode("create");
+  };
+
+  const openEditRoom = () => {
+    setRoomSubject(school.subjectName || "");
+    setRoomGrade(school.gradeLevel || "ม.5");
+    setRoomName(school.roomName || "");
+    setRoomTeacher(school.teacherName || defaultTeacherName || "ครูประจำวิชา");
+    setRoomLessonScope(school.lessonScope || "");
+    setRoomObjectives(school.learningObjectives || "");
+    setMode("edit");
+  };
+
+  const handleSaveClassroom = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!roomSubject.trim()) return;
+    setRoomBusy(true);
+    onError("");
+    onNotify("");
+    try {
+      if (mode === "create") {
+        const res = await authFetch(`${API_URL}/teacher/classrooms`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            schoolName: school.schoolName || "โรงเรียนสาธิต LearnZy",
+            subjectName: roomSubject.trim(),
+            gradeLevel: roomGrade,
+            roomName: roomName.trim(),
+            teacherName: roomTeacher.trim() || defaultTeacherName || "ครูประจำวิชา",
+            lessonScope: roomLessonScope.trim(),
+            learningObjectives: roomObjectives.trim(),
+            personaTone: "เป็นกันเอง ชวนคิด และให้กำลังใจ",
+            scaffoldingLevel: 2,
+          }),
+        });
+        const created = await readJsonSafe<ClassroomOption & { message?: string }>(res);
+        if (!res.ok) throw new Error(created.message || "สร้างห้องเรียนไม่สำเร็จ");
+        setMode("none");
+        await onRefreshDashboard(created.id);
+        onNotify(`สร้างห้องเรียน "${created.subjectName} ${created.gradeLevel} ${created.roomName || ""}" (รหัสห้อง ${created.joinCode || "-"}) เรียบร้อยแล้ว`);
+      } else if (mode === "edit" && classroomId) {
+        const res = await authFetch(`${API_URL}/teacher/school?classroomId=${classroomId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...school,
+            subjectName: roomSubject.trim(),
+            gradeLevel: roomGrade,
+            roomName: roomName.trim(),
+            teacherName: roomTeacher.trim() || defaultTeacherName || "ครูประจำวิชา",
+            lessonScope: roomLessonScope.trim(),
+            learningObjectives: roomObjectives.trim(),
+          }),
+        });
+        const updated = await readJsonSafe<{ message?: string }>(res);
+        if (!res.ok) throw new Error(updated.message || "แก้ไขห้องเรียนไม่สำเร็จ");
+        setMode("none");
+        await onRefreshDashboard(classroomId);
+        onNotify("บันทึกการแก้ไขห้องเรียนแล้ว");
+      }
+    } catch (cause) {
+      onError(apiErrorMessage(cause, "จัดการห้องเรียนไม่ได้", API_URL));
+    } finally {
+      setRoomBusy(false);
+    }
+  };
+
+  const handleDeleteClassroom = async () => {
+    if (!classroomId) return;
+    const current = classrooms.find((c) => c.id === classroomId);
+    const roomLabel = `${current?.subjectName || ""} ${current?.gradeLevel || ""} ${current?.roomName || ""}`.trim();
+    const ok = await feedback.confirm({
+      title: `ลบห้องเรียน "${roomLabel}"`,
+      description: "ยืนยันการลบห้องเรียนนี้พร้อมรายชื่อและเอกสารภายในห้อง? การกระทำนี้ไม่สามารถย้อนกลับได้",
+      confirmLabel: "ยืนยันลบห้องเรียน",
+      tone: "danger",
+    });
+    if (!ok) {
+      return;
+    }
+    setRoomBusy(true);
+    onError("");
+    try {
+      const res = await authFetch(`${API_URL}/teacher/classrooms/${classroomId}`, { method: "DELETE" });
+      const data = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+      if (!res.ok) throw new Error(data.message || data.error || "ลบห้องเรียนไม่สำเร็จ");
+      setMode("none");
+      await onRefreshDashboard();
+      onNotify("ลบห้องเรียนเรียบร้อยแล้ว");
+    } catch (cause) {
+      onError(apiErrorMessage(cause, "ลบห้องเรียนไม่ได้", API_URL));
+    } finally {
+      setRoomBusy(false);
+    }
+  };
+
+  const handleEnrollExistingStudent = async (student: RosterStudent) => {
+    if (!classroomId) return;
+    setStudentBusy(true);
+    const seq = ++rosterSeqRef.current;
+    try {
+      const res = await authFetch(`${API_URL}/teacher/classrooms/${classroomId}/students`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ studentId: student.id }),
+      });
+      const data = await readJsonSafe<RosterResponse & { message?: string }>(res);
+      if (!res.ok) throw new Error(data.message || "เพิ่มนักเรียนเข้าห้องไม่สำเร็จ");
+      if (seq === rosterSeqRef.current) applyRoster(data);
+      onRosterChanged?.();
+      onNotify(`เพิ่ม "${student.displayName}" เข้าห้องเรียนนี้แล้ว`);
+    } catch (cause) {
+      onError(apiErrorMessage(cause, "เพิ่มนักเรียนไม่ได้", API_URL));
+    } finally {
+      setStudentBusy(false);
+    }
+  };
+
+  const handleApproveJoinRequest = async (req: PendingJoinRequest) => {
+    if (!classroomId) return;
+    setStudentBusy(true);
+    const seq = ++rosterSeqRef.current;
+    try {
+      const res = await authFetch(`${API_URL}/teacher/classrooms/${classroomId}/join-requests/${req.id}/approve`, {
+        method: "POST",
+      });
+      const data = await readJsonSafe<RosterResponse & { message?: string }>(res);
+      if (!res.ok) throw new Error(data.message || "อนุมัติคำขอไม่สำเร็จ");
+      if (seq === rosterSeqRef.current) applyRoster(data);
+      onRosterChanged?.();
+      onNotify(`อนุมัติ "${req.studentName}" เข้าห้องเรียนนี้เรียบร้อยแล้ว`);
+    } catch (cause) {
+      onError(apiErrorMessage(cause, "อนุมัติคำขอไม่ได้", API_URL));
+    } finally {
+      setStudentBusy(false);
+    }
+  };
+
+  const handleRejectJoinRequest = async (req: PendingJoinRequest) => {
+    if (!classroomId) return;
+    setStudentBusy(true);
+    const seq = ++rosterSeqRef.current;
+    try {
+      const res = await authFetch(`${API_URL}/teacher/classrooms/${classroomId}/join-requests/${req.id}/reject`, {
+        method: "POST",
+      });
+      const data = await readJsonSafe<RosterResponse & { message?: string }>(res);
+      if (!res.ok) throw new Error(data.message || "ปฏิเสธคำขอไม่สำเร็จ");
+      if (seq === rosterSeqRef.current) applyRoster(data);
+      onNotify(`ปฏิเสธคำขอของ "${req.studentName}" แล้ว`);
+    } catch (cause) {
+      onError(apiErrorMessage(cause, "ปฏิเสธคำขอไม่ได้", API_URL));
+    } finally {
+      setStudentBusy(false);
+    }
+  };
+
+  const handleRemoveFromRoom = async (student: RosterStudent) => {
+    if (!classroomId) return;
+    setStudentBusy(true);
+    const seq = ++rosterSeqRef.current;
+    try {
+      const res = await authFetch(`${API_URL}/teacher/classrooms/${classroomId}/students/${student.id}`, {
+        method: "DELETE",
+      });
+      const data = await readJsonSafe<RosterResponse & { message?: string }>(res);
+      if (!res.ok) throw new Error(data.message || "นำนักเรียนออกไม่สำเร็จ");
+      if (seq === rosterSeqRef.current) applyRoster(data);
+      onRosterChanged?.();
+      onNotify(`นำ "${student.displayName}" ออกจากห้องเรียนนี้แล้ว`);
+    } catch (cause) {
+      onError(apiErrorMessage(cause, "นำนักเรียนออกไม่ได้", API_URL));
+    } finally {
+      setStudentBusy(false);
+    }
+  };
+
+  const filteredAvailable = available.filter((student) => {
+    const q = availableQuery.trim().toLowerCase();
+    if (!q) return true;
+    return student.displayName.toLowerCase().includes(q)
+      || (student.studentCode || "").toLowerCase().includes(q)
+      || (student.gradeLevel || "").toLowerCase().includes(q);
+  });
+
+  return (
+    <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+            <BookOpen className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="font-bold text-slate-900">จัดการห้องเรียน & นักเรียนในห้องนี้</h2>
+            <p className="text-xs text-slate-500">สร้าง/แก้ไข/ลบห้องเรียน แจกรหัสเข้าห้องหรือ QR Code และเลือกนักเรียนจากรายชื่อโรงเรียนเข้าห้องเรียน</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={openCreateRoom}
+            className="cosmo-user-bubble inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold text-white"
+          >
+            <Plus className="h-3.5 w-3.5" /> สร้างห้องเรียนใหม่
+          </button>
+          {classroomId && (
+            <>
+              <button
+                type="button"
+                onClick={openEditRoom}
+                className="cosmo-action-chip inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold"
+              >
+                <Edit3 className="h-3.5 w-3.5" /> แก้ไขห้องนี้
+              </button>
+              <button
+                type="button"
+                disabled={roomBusy}
+                onClick={() => void handleDeleteClassroom()}
+                className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-40"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> ลบห้องนี้
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* แถบเลือกห้องเรียนแบบ Pill */}
+      {classrooms.length > 0 && (
+        <div className="mb-4 flex flex-wrap gap-2">
+          {classrooms.map((room) => (
+            <button
+              key={room.id}
+              type="button"
+              onClick={() => {
+                setMode("none");
+                setQrModal(null);
+                onSelectClassroom(room.id);
+              }}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                room.id === classroomId
+                  ? "cosmo-user-bubble text-white"
+                  : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-blue-50 hover:text-blue-700"
+              }`}
+            >
+              {room.subjectName} · {room.gradeLevel} {room.roomName}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* แถบรหัสเข้าห้องเรียน 6 หลัก + ปุ่มคัดลอกลิงก์ & แสดง QR Code */}
+      {classroomId && activeJoinCode && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="text-xs font-semibold text-slate-800">รหัสเข้าห้องเรียนสำหรับนักเรียน:</span>
+            <span className="rounded-xl bg-white px-3 py-1 font-mono text-sm font-extrabold tracking-[0.2em] text-blue-700 shadow-xs ring-1 ring-blue-200">
+              {activeJoinCode}
+            </span>
+            <span className="text-[11px] text-slate-500">ให้นักเรียนกรอกรหัสนี้ที่หน้าเลือกห้องเรียนเพื่อส่งคำขอเข้าห้องให้ครูอนุมัติ</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleCopyJoinLink()}
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-blue-50 hover:text-blue-700"
+            >
+              {copiedLink ? <Check className="h-3.5 w-3.5 text-teal-600" /> : <Copy className="h-3.5 w-3.5" />}
+              {copiedLink ? "คัดลอกแล้ว" : "คัดลอกลิงก์"}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleOpenQrModal()}
+              className="cosmo-user-bubble inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-white"
+            >
+              <QrCode className="h-3.5 w-3.5" /> แสดง QR Code
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ฟอร์มสร้าง / แก้ไขห้องเรียน */}
+      {mode !== "none" && (
+        <form onSubmit={(e) => void handleSaveClassroom(e)} className="mb-5 rounded-2xl border border-blue-200 bg-blue-50/50 p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="text-xs font-bold text-slate-900">
+              {mode === "create" ? "สร้างห้องเรียนใหม่" : `แก้ไขห้องเรียน: ${school.subjectName}`}
+            </h3>
+            <button type="button" onClick={() => setMode("none")} className="rounded-lg p-1 text-slate-500 hover:bg-white">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <input required value={roomSubject} onChange={(e) => setRoomSubject(e.target.value)} placeholder="ชื่อวิชา เช่น คณิตศาสตร์" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-500" />
+            <select value={roomGrade} onChange={(e) => setRoomGrade(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs">
+              {GRADES.map((g) => <option key={g}>{g}</option>)}
+            </select>
+            <input value={roomName} onChange={(e) => setRoomName(e.target.value)} placeholder="ห้องเรียน เช่น ม.5/1" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-500" />
+            <input value={roomTeacher} onChange={(e) => setRoomTeacher(e.target.value)} placeholder="ครูประจำวิชา" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-500" />
+            <input value={roomLessonScope} onChange={(e) => setRoomLessonScope(e.target.value)} placeholder="ขอบเขตบทเรียน เช่น ตรีโกณมิติ, เลขยกกำลัง" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-500 sm:col-span-2" />
+            <input value={roomObjectives} onChange={(e) => setRoomObjectives(e.target.value)} placeholder="จุดประสงค์การเรียนรู้" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-500 sm:col-span-2" />
+          </div>
+          <div className="mt-3 flex justify-end gap-2">
+            <button type="button" onClick={() => setMode("none")} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs text-slate-600">ยกเลิก</button>
+            <button type="submit" disabled={roomBusy} className="cosmo-user-bubble inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+              <Save className="h-3.5 w-3.5" /> {roomBusy ? "กำลังบันทึก…" : mode === "create" ? "สร้างห้องเรียน" : "บันทึกการแก้ไข"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* ส่วนคำขอเข้าห้องเรียนที่รออนุมัติจากนักเรียน */}
+      {classroomId && pendingRequests.length > 0 && (
+        <div className="mb-4 rounded-2xl border-2 border-amber-300 bg-amber-50/80 p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <p className="flex items-center gap-2 text-xs font-extrabold text-amber-950">
+              <Clock3 className="h-4 w-4 text-amber-600" />
+              คำขอเข้าห้องเรียนที่รออนุมัติ ({pendingRequests.length} คน)
+            </p>
+            <span className="rounded-full bg-amber-200/80 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
+              ส่งคำขอด้วยรหัสห้อง {activeJoinCode}
+            </span>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {pendingRequests.map((req) => (
+              <div key={req.id} className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white px-3 py-2.5 shadow-xs">
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-bold text-slate-900">
+                    {req.studentName}
+                    {req.studentCode && (
+                      <span className="ml-1.5 rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
+                        PIN #{req.studentCode}
+                      </span>
+                    )}
+                  </p>
+                  <p className="truncate text-[10px] text-slate-500">
+                    {req.gradeLevel || "นักเรียน"} · รออนุมัติเข้าห้อง
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={studentBusy}
+                    onClick={() => void handleApproveJoinRequest(req)}
+                    className="inline-flex items-center gap-1 rounded-xl bg-teal-600 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-xs transition hover:bg-teal-700 disabled:opacity-40"
+                  >
+                    <UserCheck className="h-3.5 w-3.5" /> อนุมัติ
+                  </button>
+                  <button
+                    type="button"
+                    disabled={studentBusy}
+                    onClick={() => void handleRejectJoinRequest(req)}
+                    className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-40"
+                  >
+                    <X className="h-3.5 w-3.5" /> ปฏิเสธ
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ส่วนจัดการนักเรียนในห้องเรียนนี้ (เลือกจากบัญชีนักเรียนที่ Admin เพิ่มไว้ในระบบ) */}
+      {classroomId && (
+        <div className="grid gap-4 border-t border-slate-200 pt-4 lg:grid-cols-2">
+          {/* ซ้าย: เลือกนักเรียนที่มีในระบบโรงเรียนเพิ่มเข้าห้องนี้ */}
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <p className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                <UserPlus className="h-4 w-4 text-blue-600" /> เพิ่มนักเรียนเข้าห้องนี้ ({available.length} คนพร้อมเพิ่ม)
+              </p>
+            </div>
+            <p className="mb-2.5 text-[11px] text-slate-500">
+              เลือกจากรายชื่อนักเรียนในโรงเรียน (เฉพาะผู้ดูแลโรงเรียน Admin เท่านั้นที่เพิ่มหรือลบบัญชีนักเรียนใหม่ในระบบได้)
+            </p>
+            <div className="relative mb-2.5">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+              <input
+                value={availableQuery}
+                onChange={(e) => setAvailableQuery(e.target.value)}
+                placeholder="ค้นหาชื่อ รหัสนักเรียน หรือระดับชั้น…"
+                className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-3 text-xs outline-none focus:border-blue-500"
+              />
+            </div>
+            {filteredAvailable.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-slate-200 bg-white px-3 py-6 text-center text-xs text-slate-400">
+                {available.length === 0
+                  ? "นักเรียนในระบบทั้งหมดอยู่ในห้องนี้แล้ว หรือยังไม่มีรายชื่อนักเรียนที่ผู้ดูแลโรงเรียนเพิ่มไว้"
+                  : "ไม่พบนักเรียนตามคำค้นหา"}
+              </p>
+            ) : (
+              <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
+                {filteredAvailable.map((student) => (
+                  <div key={student.id} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-slate-800">
+                        {student.displayName}
+                        {student.studentCode && (
+                          <span className="ml-1.5 rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
+                            PIN #{student.studentCode}
+                          </span>
+                        )}
+                      </p>
+                      <p className="truncate text-[10px] text-slate-500">{student.gradeLevel}</p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={studentBusy}
+                      onClick={() => void handleEnrollExistingStudent(student)}
+                      className="cosmo-action-chip shrink-0 rounded-xl px-3 py-1.5 text-[11px] font-semibold disabled:opacity-40"
+                    >
+                      + เพิ่มเข้าห้อง
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* ขวา: รายชื่อนักเรียนที่อยู่ในห้องนี้ */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
+            <div className="mb-2.5 flex items-center justify-between">
+              <p className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                <Users className="h-4 w-4 text-teal-600" /> รายชื่อนักเรียนในห้องนี้ ({enrolled.length} คน)
+              </p>
+              <span className="text-[10px] text-slate-400">สแกน QR หรือคลิกชื่อเพื่อเข้าเรียน</span>
+            </div>
+            {enrolled.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-slate-200 px-3 py-6 text-center text-xs text-slate-400">
+                ยังไม่มีรายชื่อนักเรียนในห้องนี้ — เลือกเพิ่มนักเรียนจากรายชื่อด้านซ้ายได้เลย
+              </p>
+            ) : (
+              <div className="max-h-60 space-y-1.5 overflow-y-auto pr-1">
+                {enrolled.map((student) => (
+                  <div key={student.id} className="flex items-center justify-between gap-2 rounded-xl border border-teal-100 bg-teal-50/40 px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-slate-800">
+                        {student.displayName}
+                        {student.studentCode && (
+                          <span className="ml-1.5 rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
+                            PIN #{student.studentCode}
+                          </span>
+                        )}
+                      </p>
+                      <p className="truncate text-[10px] text-slate-500">
+                        {student.gradeLevel}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={studentBusy}
+                      onClick={() => void handleRemoveFromRoom(student)}
+                      title={`นำ ${student.displayName} ออกจากห้องนี้`}
+                      className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                    >
+                      <UserMinus className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Modal แสดง QR Code สำหรับขึ้นจอโปรเจกเตอร์ในห้องเรียน */}
+      {qrModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          role="presentation"
+          onMouseDown={(e) => { if (e.target === e.currentTarget) setQrModal(null); }}
+        >
+          <section role="dialog" aria-modal="true" className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700">
+                <QrCode className="h-4 w-4" /> สแกนเพื่อเข้าห้องเรียน
+              </span>
+              <button type="button" onClick={() => setQrModal(null)} className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100" aria-label="ปิด">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <h3 className="text-base font-extrabold text-slate-900">{qrModal.title}</h3>
+            <p className="mt-1 text-xs text-slate-500">ให้นักเรียนใช้กล้องมือถือสแกน หรือกรอกรหัสห้องด้านล่าง</p>
+            <div className="my-4 flex justify-center">
+              <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-md">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={qrModal.dataUrl} alt={`QR Code ห้องเรียน ${qrModal.code}`} className="h-60 w-60" />
+              </div>
+            </div>
+            <div className="rounded-2xl bg-blue-50 px-4 py-2.5">
+              <p className="text-[11px] font-medium text-blue-700">รหัสเข้าห้องเรียน</p>
+              <p className="font-mono text-2xl font-extrabold tracking-[0.25em] text-blue-800">{qrModal.code}</p>
+            </div>
+            <p className="mt-3 break-all text-[10px] text-slate-400">{qrModal.url}</p>
+            <div className="mt-4 flex gap-2">
+              <button
+                type="button"
+                onClick={() => void handleCopyJoinLink()}
+                className="cosmo-action-chip flex-1 rounded-xl py-2.5 text-xs font-bold"
+              >
+                คัดลอกลิงก์
+              </button>
+              <button
+                type="button"
+                onClick={() => setQrModal(null)}
+                className="cosmo-user-bubble flex-1 rounded-xl py-2.5 text-xs font-bold text-white"
+              >
+                ปิดหน้าต่าง
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+    </section>
+  );
+}

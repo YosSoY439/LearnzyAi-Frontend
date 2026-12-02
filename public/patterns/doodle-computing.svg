@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320" fill="none">
+  <!-- Code Tags </> -->
+  <g transform="translate(22 26)" stroke="#2563EB" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 8 L4 18 L14 28 M34 8 L44 18 L34 28 M27 6 L21 30"/>
+  </g>
+  <!-- CPU Microchip -->
+  <g transform="translate(140 20)" stroke="#0D9488" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="10" y="10" width="24" height="24" rx="4"/>
+    <rect x="16" y="16" width="12" height="12" rx="2"/>
+    <path d="M16 4 V10 M22 4 V10 M28 4 V10 M16 34 V40 M22 34 V40 M28 34 V40 M4 16 H10 M4 22 H10 M4 28 H10 M34 16 H40 M34 22 H40 M34 28 H40"/>
+  </g>
+  <!-- Terminal >_ -->
+  <g transform="translate(246 24) rotate(-6)" stroke="#D97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="6" width="40" height="30" rx="6"/>
+    <path d="M13 17 L19 22 L13 27 M23 27 H33"/>
+  </g>
+  <!-- Graph Nodes -->
+  <g transform="translate(24 128)" stroke="#059669" stroke-width="2" stroke-linecap="round">
+    <circle cx="10" cy="24" r="5"/>
+    <circle cx="32" cy="10" r="5"/>
+    <circle cx="34" cy="34" r="5"/>
+    <path d="M14 21 L27 13 M15 26 L29 32 M33 15 V29"/>
+  </g>
+  <!-- Curly Braces { } -->
+  <g transform="translate(136 128)" stroke="#E11D48" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 6 C9 6, 8 9, 8 14 C8 17, 6 19, 4 19 C6 19, 8 21, 8 24 C8 29, 9 32, 14 32"/>
+    <path d="M30 6 C35 6, 36 9, 36 14 C36 17, 38 19, 40 19 C38 19, 36 21, 36 24 C36 29, 35 32, 30 32"/>
+  </g>
+  <!-- Database Cylinder -->
+  <g transform="translate(250 128)" stroke="#2563EB" stroke-width="2" stroke-linecap="round">
+    <ellipse cx="18" cy="10" rx="14" ry="5"/>
+    <path d="M4 10 V32 C4 35, 10 37, 18 37 C26 37, 32 35, 32 32 V10"/>
+    <path d="M4 21 C4 24, 10 26, 18 26 C26 26, 32 24, 32 21"/>
+  </g>
+  <!-- Flowchart -->
+  <g transform="translate(28 228)" stroke="#D97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="10" y="4" width="22" height="10" rx="3"/>
+    <path d="M21 14 V20 M21 20 L33 28 L21 36 L9 28 Z"/>
+  </g>
+  <!-- Binary 01 -->
+  <g transform="translate(138 236)" stroke="#0D9488" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="6" width="12" height="22" rx="6"/>
+    <path d="M26 10 L31 6 V28 M26 28 H36"/>
+  </g>
+  <!-- Lightbulb / Algorithm -->
+  <g transform="translate(248 232) rotate(10)" stroke="#E11D48" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M16 30 C16 25, 9 22, 9 14 A10 10 0 1 1 29 14 C29 22, 22 25, 22 30"/>
+    <path d="M15 34 H23"/>
+  </g>
+  <g fill="#F59E0B">
+    <circle cx="100" cy="86" r="2.4"/>
+    <circle cx="216" cy="198" r="2.4"/>
+    <circle cx="94" cy="288" r="2.4"/>
+  </g>
+  <g stroke="#64748B" stroke-width="1.8" stroke-linecap="round">
+    <path d="M212 88 L214 93 L219 95 L214 97 L212 102 L210 97 L205 95 L210 93 Z"/>
+  </g>
+</svg>

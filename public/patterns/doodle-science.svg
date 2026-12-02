@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320" fill="none">
+  <!-- Atom -->
+  <g transform="translate(24 22)" stroke="#0D9488" stroke-width="1.95" stroke-linecap="round">
+    <ellipse cx="22" cy="22" rx="20" ry="8" transform="rotate(30 22 22)"/>
+    <ellipse cx="22" cy="22" rx="20" ry="8" transform="rotate(-30 22 22)"/>
+    <ellipse cx="22" cy="22" rx="20" ry="8" transform="rotate(90 22 22)"/>
+    <circle cx="22" cy="22" r="2.8" fill="#0D9488" stroke="none"/>
+  </g>
+  <!-- Erlenmeyer Flask -->
+  <g transform="translate(142 20) rotate(8)" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 4 H26 M17 4 V16 L7 34 C5.5 36.8, 7.5 40, 10.7 40 H29.3 C32.5 40, 34.5 36.8, 33 34 L23 16 V4"/>
+    <path d="M11 28 H29"/>
+    <circle cx="17" cy="34" r="1.6" fill="#059669" stroke="none"/>
+    <circle cx="23" cy="32" r="1.3" fill="#059669" stroke="none"/>
+  </g>
+  <!-- U-Magnet -->
+  <g transform="translate(248 26) rotate(-14)" stroke="#E11D48" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M8 6 V22 A14 14 0 0 0 36 22 V6"/>
+    <path d="M15 6 V22 A7 7 0 0 0 29 22 V6"/>
+    <path d="M8 6 H15 M29 6 H36 M8 13 H15 M29 13 H36"/>
+  </g>
+  <!-- Sine Wave / Physics -->
+  <g transform="translate(20 140)" stroke="#2563EB" stroke-width="2.1" stroke-linecap="round">
+    <path d="M4 18 Q13 2, 22 18 T40 18 T58 18"/>
+    <path d="M4 18 H58" stroke-dasharray="3 4" opacity="0.6"/>
+  </g>
+  <!-- DNA Double Helix -->
+  <g transform="translate(144 122) rotate(12)" stroke="#0D9488" stroke-width="2" stroke-linecap="round">
+    <path d="M6 4 C24 12, 24 24, 6 32 C-12 40, 24 44, 24 46"/>
+    <path d="M24 4 C6 12, 6 24, 24 32 C42 40, 6 44, 6 46"/>
+    <path d="M10 10 H20 M10 26 H20 M10 38 H20"/>
+  </g>
+  <!-- Saturn / Gravity Planet -->
+  <g transform="translate(242 134) rotate(-12)" stroke="#D97706" stroke-width="2" stroke-linecap="round">
+    <circle cx="24" cy="22" r="11"/>
+    <ellipse cx="24" cy="22" rx="23" ry="6"/>
+  </g>
+  <!-- Test Tube -->
+  <g transform="translate(30 232) rotate(24)" stroke="#2563EB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M10 4 H24 M12 4 V32 A5 5 0 0 0 22 32 V4"/>
+    <path d="M12 22 H22"/>
+  </g>
+  <!-- Prism / Force Vector -->
+  <g transform="translate(132 234)" stroke="#D97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M22 4 L40 36 H4 Z"/>
+    <path d="M0 24 L13 20 M31 20 L44 16 M33 24 L44 26" stroke="#E11D48"/>
+  </g>
+  <!-- Leaf / Bio -->
+  <g transform="translate(246 234) rotate(-8)" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M8 34 C8 14, 22 6, 38 6 C38 22, 30 34, 12 34 Z"/>
+    <path d="M6 36 L26 16"/>
+  </g>
+  <!-- Sparkles & Dots -->
+  <g fill="#F59E0B">
+    <circle cx="102" cy="82" r="2.4"/>
+    <circle cx="218" cy="196" r="2.4"/>
+    <circle cx="96" cy="290" r="2.4"/>
+  </g>
+  <g stroke="#64748B" stroke-width="1.8" stroke-linecap="round">
+    <path d="M210 82 L212 87 L217 89 L212 91 L210 96 L208 91 L203 89 L208 87 Z"/>
+    <path d="M96 196 L98 201 L103 203 L98 205 L96 210 L94 205 L89 203 L94 201 Z"/>
+  </g>
+</svg>
