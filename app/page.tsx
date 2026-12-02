@@ -446,6 +446,12 @@ function resolveContextualQuickActions(
     }
   }
 
+  // ถ้าข้อความยังไม่ได้เริ่ม Step N: จริง ๆ (เช่น แค่แจกแจงหัวข้อให้เลือก) ห้ามเด้งปุ่ม "ไป Step ถัดไป" หรือ "ไม่เข้าใจ Step นี้"
+  const hasExplicitStep = /(?:Step\s*\d+|ขั้นที่\s*\d+)/i.test(text);
+  if (!hasExplicitStep) {
+    actions = actions.filter((id) => id !== "NEXT_STEP" && id !== "EXPLAIN_SIMPLER");
+  }
+
   // กฎความปลอดภัยเชิงการสอน: ห้ามเด้งปุ่มข้าม Step ระหว่างที่ยังมีควิซค้าง ดวลบอส หรือเพิ่งตอบผิด
   if (hasUnansweredQuiz || bossActive || isCorrectionOrHint) {
     actions = actions.filter((id) => id !== "NEXT_STEP");
@@ -3578,7 +3584,7 @@ export default function ChatPage() {
                     disabled={isLoading}
                     onClick={() => void sendMessage(
                       hasCourseDocuments
-                        ? "ช่วยสรุปเนื้อหาสำคัญจากสไลด์หรือเอกสารที่อาจารย์อัปโหลดในวิชานี้ให้หน่อย"
+                        ? `ช่วยสรุปเนื้อหาสำคัญจากสไลด์หรือเอกสารที่ ${teacherDisplay} อัปโหลดในวิชานี้ให้หน่อย`
                         : `ช่วยสรุปภาพรวมเนื้อหาสำคัญของวิชา${config.subjectName}${config.lessonScope ? ` เรื่อง ${config.lessonScope}` : ""} ทีละขั้นให้หน่อย`,
                       { includePendingImage: false },
                     )}
