@@ -1897,6 +1897,7 @@ export default function ChatPage() {
       suppressSound?: boolean;
       includePendingImage?: boolean;
       removeMessageId?: string;
+      quickQuizAnswer?: boolean;
     },
   ) => {
     const attachedImage = options?.includePendingImage === false ? null : pendingImage;
@@ -2137,6 +2138,7 @@ export default function ChatPage() {
       learningMode: effectiveLearningMode,
       bossRound: effectiveBossRound,
       comboStreak,
+      quickQuizAnswer: Boolean(options?.quickQuizAnswer),
     });
 
     const trySyncFallback = async (): Promise<boolean> => {
@@ -3777,7 +3779,7 @@ export default function ChatPage() {
                                     } else {
                                       playWrongTone();
                                     }
-                                    void sendMessage(`ตอบ: ${opt}`, { suppressSound: true, includePendingImage: false });
+                                    void sendMessage(`ตอบ: ${opt}`, { suppressSound: true, includePendingImage: false, quickQuizAnswer: true });
                                   }}
                                   className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition disabled:cursor-default ${btnStyle}`}
                                 >

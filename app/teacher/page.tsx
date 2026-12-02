@@ -4,7 +4,7 @@ import { ChangeEvent, ClipboardEvent, DragEvent, FormEvent, useCallback, useEffe
 import Link from "next/link";
 import Image from "next/image";
 import {
-  ArrowLeft, Award, BarChart3, Bell, BookOpen, Brain, Camera, Check, CheckCheck, ChevronLeft, ChevronRight, ClipboardList, Clock3, Cpu,
+  ArrowLeft, Award, BarChart3, Bell, BookOpen, Brain, Camera, Check, CheckCheck, ChevronLeft, ChevronRight, ClipboardList, Clock3,
   Download, Eye, FileText, HelpCircle, Image as ImageIcon, LogIn, LogOut, MessageCircle, MessageSquareText,
   Mic, MoreHorizontal, Paperclip, PencilLine, Plus, School, Search, Send, ShieldAlert, SlidersHorizontal, Sparkles, Trash2, Undo2, UploadCloud, UserRoundCog, Users, X,
 } from "lucide-react";
@@ -1665,7 +1665,7 @@ export default function TeacherPage() {
                   </div>
                 </div>
 
-                <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                <div className="mt-4">
                   <div className="rounded-xl border border-slate-200 p-4">
                     <h3 className="mb-2.5 text-xs font-bold text-slate-700">ความเข้าใจรายหัวข้อทั้งห้อง (เรียงจากหัวข้อที่ควรทบทวนก่อน)</h3>
                     {classSummary.topMisconceptions && classSummary.topMisconceptions.length > 0 && (
@@ -1702,60 +1702,8 @@ export default function TeacherPage() {
                         ))}
                       </div>
                     )}
-                  </div>
-
-                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                        <Cpu className="h-4 w-4 text-indigo-600" /> Key Metrics, ต้นทุน AI &amp; สถานะ Hybrid Engine
-                      </h3>
-                      {classSummary.zeroPiiEnabled && (
-                        <span className="rounded-full border border-teal-300 bg-teal-50 px-2 py-0.5 text-[10px] font-extrabold text-teal-800">
-                          Zero-PII Active
-                        </span>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 text-xs text-slate-600">
-                      <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-2.5">
-                        <p className="text-[11px] font-semibold text-emerald-800">ต้นทุน AI เฉลี่ย / คน</p>
-                        <p className="mt-0.5 text-sm font-extrabold text-emerald-950">
-                          ฿{(classSummary.aiCostEstimate?.estimatedThbPerStudent ?? 0).toFixed(2)}
-                          <span className="ml-1 text-[10px] font-semibold text-emerald-700">
-                            / เป้า ≤ ฿{classSummary.aiCostEstimate?.targetBudgetThbPerStudent ?? 8}
-                          </span>
-                        </p>
-                      </div>
-                      <div className="rounded-lg border border-blue-200 bg-blue-50/60 p-2.5">
-                        <p className="text-[11px] font-semibold text-blue-800">แก้โจทย์ได้เอง vs เป้า</p>
-                        <p className="mt-0.5 text-sm font-extrabold text-blue-950">
-                          {classSummary.selfSolveRatePercent}%
-                          <span className="ml-1 text-[10px] font-semibold text-blue-700">
-                            / เป้า ≥ {classSummary.selfSolveTargetPercent ?? 75}%
-                          </span>
-                        </p>
-                      </div>
-                      <div className="rounded-lg bg-white p-2.5 shadow-xs">
-                        <p className="text-[11px] text-slate-400">Multi-Model Routing</p>
-                        <p className="mt-0.5 font-semibold text-slate-800">
-                          Lite: {classSummary.aiMetrics?.simpleRoutedCount || 0} · Flash: {classSummary.aiMetrics?.standardRoutedCount || 0} · Complex: {classSummary.aiMetrics?.complexRoutedCount || 0}
-                        </p>
-                      </div>
-                      <div className="rounded-lg bg-white p-2.5 shadow-xs">
-                        <p className="text-[11px] text-slate-400">Cache Efficiency</p>
-                        <p className="mt-0.5 font-semibold text-emerald-700">
-                          {classSummary.aiCostEstimate?.cacheHitRatePercent ?? 0}% · FAQ {classSummary.aiMetrics?.faqCacheHits || 0} · Ctx {classSummary.aiMetrics?.contextCacheHits || 0}
-                        </p>
-                      </div>
-                      <div className="col-span-2 rounded-lg bg-white p-2.5 shadow-xs">
-                        <p className="text-[11px] text-slate-400">Token Telemetry</p>
-                        <p className="mt-0.5 font-semibold text-slate-800">
-                          In {(classSummary.aiMetrics?.totalPromptTokens || 0).toLocaleString()} · Out {(classSummary.aiMetrics?.totalOutputTokens || 0).toLocaleString()}
-                          {(classSummary.aiMetrics?.totalCachedTokens || 0) > 0 ? ` · Cached ${(classSummary.aiMetrics?.totalCachedTokens || 0).toLocaleString()}` : ""}
-                        </p>
-                      </div>
-                    </div>
                     {classSummary.ethicsNotice && (
-                      <p className="mt-2.5 rounded-lg border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-[11px] font-medium text-amber-900">
+                      <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-[11px] font-medium text-amber-900">
                         ⚖️ {classSummary.ethicsNotice}
                       </p>
                     )}
@@ -1786,9 +1734,8 @@ export default function TeacherPage() {
                     <div key={idx} className="cosmo-skeleton h-20 rounded-xl" />
                   ))}
                 </div>
-                <div className="mt-4 grid gap-4 lg:grid-cols-2">
-                  <div className="cosmo-skeleton h-44 rounded-xl" />
-                  <div className="cosmo-skeleton h-44 rounded-xl" />
+                <div className="mt-4">
+                  <div className="cosmo-skeleton h-40 rounded-xl" />
                 </div>
               </section>
             ) : (
