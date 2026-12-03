@@ -87,35 +87,34 @@ export function CookieConsentBanner() {
 
   return (
     <>
-      {/* แถบขออนุญาตใช้คุกกี้ด้านล่างหน้าจอ (แสดงก่อนจัดเก็บคุกกี้การตั้งค่า) */}
+      {/* แถบขออนุญาตใช้คุกกี้ด้านล่างหน้าจอ (กะทัดรัดบนมือถือ ไม่บังช่องพิมพ์มากเกินไป) */}
       {showBanner && (
         <aside
           role="region"
           aria-label="การขออนุญาตใช้คุกกี้และการจัดเก็บข้อมูลในอุปกรณ์"
-          className="animate-card-rise fixed inset-x-2.5 bottom-[max(0.65rem,env(safe-area-inset-bottom))] z-[80] mx-auto max-w-3xl rounded-2xl border-2 border-amber-200 bg-[#FFFDF8] p-3.5 shadow-2xl sm:inset-x-5 sm:bottom-5 sm:rounded-3xl sm:p-5"
+          className="animate-card-rise fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-[80] mx-auto max-w-3xl rounded-2xl border border-amber-300 bg-[#FFFDF8] p-3 shadow-2xl sm:inset-x-5 sm:bottom-5 sm:rounded-3xl sm:border-2 sm:p-5"
         >
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3.5">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3.5">
             <div className="flex items-start gap-2.5 sm:gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-300 bg-amber-100 text-amber-800 sm:h-10 sm:w-10 sm:rounded-2xl">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-amber-300 bg-amber-100 text-amber-800 sm:h-10 sm:w-10 sm:rounded-2xl">
                 <Cookie className="h-4 w-4 sm:h-5 sm:w-5" />
               </span>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <p className="text-xs font-extrabold text-slate-900 sm:text-sm">
-                    ขออนุญาตใช้คุกกี้และการจัดเก็บข้อมูล
+                    ขออนุญาตใช้คุกกี้
                   </p>
                   <span className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-800">
-                    <ShieldCheck className="h-3 w-3" /> ไม่มีคุกกี้โฆษณา
+                    <ShieldCheck className="h-3 w-3" /> ไม่มีโฆษณา
                   </span>
                 </div>
-                <p className="mt-1 text-[11px] leading-5 text-slate-600 sm:text-xs">
-                  Learnzy ใช้เฉพาะข้อมูลที่จำเป็นสำหรับการเข้าสู่ระบบ และขออนุญาตจัดเก็บข้อมูลการตั้งค่าการเรียน
-                  (โหมดมืด/สว่าง, เสียงเอฟเฟกต์, ประวัติแชตเก่าในเครื่อง) <strong>โดยจะยังไม่จัดเก็บหมวดการตั้งค่าจนกว่าคุณจะอนุญาต</strong>
+                <p className="mt-0.5 text-[11px] leading-4 text-slate-600 sm:mt-1 sm:text-xs sm:leading-5">
+                  ใช้เฉพาะข้อมูลจำเป็นสำหรับเข้าสู่ระบบ และจดจำธีม/เสียง/ประวัติแชตเมื่อคุณอนุญาต
                 </p>
               </div>
             </div>
 
-            <div className="grid shrink-0 grid-cols-2 gap-1.5 sm:flex sm:flex-nowrap sm:items-center sm:gap-2">
+            <div className="grid shrink-0 grid-cols-3 gap-1.5 sm:flex sm:flex-nowrap sm:items-center sm:gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -123,44 +122,44 @@ export function CookieConsentBanner() {
                   setConfirmClearStep(false);
                   setIsSettingsOpen(true);
                 }}
-                className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 sm:rounded-2xl"
+                className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2 py-2 text-[11px] font-bold text-slate-700 transition hover:bg-slate-50 sm:rounded-2xl sm:px-3 sm:text-xs"
               >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                ตั้งค่าคุกกี้
+                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+                <span>ตั้งค่า</span>
               </button>
               <button
                 type="button"
                 onClick={handleNecessaryOnly}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-800 sm:rounded-2xl sm:px-3.5"
+                className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-[11px] font-bold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-800 sm:rounded-2xl sm:px-3.5 sm:text-xs"
               >
-                เฉพาะที่จำเป็น
+                เฉพาะจำเป็น
               </button>
               <button
                 type="button"
                 onClick={handleAcceptAll}
-                className="col-span-2 inline-flex items-center justify-center gap-1 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-blue-700 sm:col-span-1 sm:rounded-2xl sm:py-2"
+                className="inline-flex items-center justify-center gap-1 rounded-xl bg-blue-600 px-2.5 py-2 text-[11px] font-bold text-white shadow-xs transition hover:bg-blue-700 sm:rounded-2xl sm:px-4 sm:text-xs"
               >
-                <Check className="h-3.5 w-3.5" />
-                ยอมรับทั้งหมด
+                <Check className="h-3.5 w-3.5 shrink-0" />
+                <span>ยอมรับ</span>
               </button>
             </div>
           </div>
         </aside>
       )}
 
-      {/* หน้าต่างตั้งค่าคุกกี้ละเอียด + ล้างข้อมูลอุปกรณ์ (สำหรับคอมห้องแล็บ) */}
+      {/* หน้าต่างตั้งค่าคุกกี้ละเอียด + ล้างข้อมูลอุปกรณ์ (Bottom sheet บนมือถือ) */}
       {isSettingsOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="cookie-settings-title"
-          className="animate-modal-backdrop fixed inset-0 z-[95] flex items-center justify-center bg-slate-900/65 p-3 backdrop-blur-xs sm:p-5"
+          className="animate-modal-backdrop fixed inset-0 z-[95] flex items-end justify-center bg-slate-900/65 p-0 backdrop-blur-xs sm:items-center sm:p-5"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setIsSettingsOpen(false);
           }}
         >
-          <div className="animate-modal-pop flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-[2rem] border-2 border-amber-200 bg-[#FFFDF8] shadow-2xl">
-            <div className="flex items-center justify-between gap-3 border-b border-amber-200/80 bg-amber-50/75 px-5 py-4">
+          <div className="animate-modal-pop flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border-t-2 border-amber-200 bg-[#FFFDF8] shadow-2xl sm:rounded-[2rem] sm:border-2">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-amber-200/80 bg-amber-50/75 px-4 py-3.5 sm:px-5 sm:py-4">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-amber-300 bg-amber-100 text-amber-800">
                   <Cookie className="h-5 w-5" />
@@ -278,25 +277,25 @@ export function CookieConsentBanner() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-white px-5 py-3.5">
+            <div className="grid shrink-0 grid-cols-3 gap-1.5 border-t border-slate-200 bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:gap-2 sm:px-5 sm:py-3.5">
               <button
                 type="button"
                 onClick={handleNecessaryOnly}
-                className="rounded-2xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
+                className="rounded-xl border border-slate-200 bg-white px-2.5 py-2.5 text-[11px] font-bold text-slate-700 transition hover:bg-slate-50 sm:rounded-2xl sm:px-3.5 sm:py-2 sm:text-xs"
               >
-                เฉพาะที่จำเป็น
+                เฉพาะจำเป็น
               </button>
               <button
                 type="button"
                 onClick={handleSaveCustom}
-                className="rounded-2xl bg-teal-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-teal-700"
+                className="rounded-xl bg-teal-600 px-2.5 py-2.5 text-[11px] font-bold text-white transition hover:bg-teal-700 sm:rounded-2xl sm:px-4 sm:py-2 sm:text-xs"
               >
                 บันทึกที่เลือก
               </button>
               <button
                 type="button"
                 onClick={handleAcceptAll}
-                className="rounded-2xl bg-blue-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-blue-700"
+                className="rounded-xl bg-blue-600 px-2.5 py-2.5 text-[11px] font-bold text-white transition hover:bg-blue-700 sm:rounded-2xl sm:px-4 sm:py-2 sm:text-xs"
               >
                 ยอมรับทั้งหมด
               </button>

@@ -3325,9 +3325,9 @@ export default function TeacherPage() {
         }}
       />
 
-      {/* แจ้งเตือนเด้งเมื่อมีข้อความใหม่จากนักเรียน */}
+      {/* แจ้งเตือนเด้งเมื่อมีข้อความใหม่จากนักเรียน (ลอยเหนือ Bottom Nav บนมือถือ) */}
       {incomingToast && (
-        <div className="animate-toast-in fixed bottom-5 right-5 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-violet-200 bg-white/95 p-3.5 shadow-2xl backdrop-blur-md">
+        <div className="animate-toast-in fixed bottom-20 right-3 z-50 w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl border border-violet-200 bg-white/95 p-3.5 shadow-2xl backdrop-blur-md lg:bottom-5 lg:right-5">
           <div className="flex items-start gap-3">
             <div className="cosmo-user-bubble flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white shadow-sm">
               <Bell className="h-4 w-4" />
@@ -3358,7 +3358,7 @@ export default function TeacherPage() {
       {/* ป๊อปอัพหน้าต่างใหญ่สำหรับเลือกคาแรกเตอร์และสไตล์การสอน */}
       {isStylePickerOpen && styles.length > 0 && (
         <div
-          className="animate-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-xs"
+          className="animate-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-0 backdrop-blur-xs sm:items-center sm:p-4"
           role="presentation"
           onMouseDown={(e) => { if (e.target === e.currentTarget) setIsStylePickerOpen(false); }}
         >
@@ -3366,9 +3366,9 @@ export default function TeacherPage() {
             role="dialog"
             aria-modal="true"
             aria-label="เลือกคาแรกเตอร์และสไตล์การสอน"
-            className="animate-modal-pop flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-indigo-200/80 bg-white shadow-2xl"
+            className="animate-modal-pop flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl border border-indigo-200/80 bg-white shadow-2xl sm:max-h-[88dvh] sm:rounded-3xl"
           >
-            <header className="cosmo-header-glass flex items-center justify-between px-6 py-4 text-white">
+            <header className="cosmo-header-glass flex shrink-0 items-center justify-between px-4 py-3.5 text-white sm:px-6 sm:py-4">
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25">
                   <Sparkles className="h-5 w-5" />
@@ -3450,8 +3450,8 @@ export default function TeacherPage() {
       )}
 
       {oralQuizModal && (
-        <div className="animate-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setOralQuizModal(null); }}>
-          <section role="dialog" aria-modal="true" className="animate-modal-pop max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
+        <div className="animate-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-xs sm:items-center sm:p-4" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setOralQuizModal(null); }}>
+          <section role="dialog" aria-modal="true" className="animate-modal-pop max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-white p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-h-[88dvh] sm:rounded-3xl sm:p-6">
             <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h2 className="font-bold text-slate-900">ชุดคำถามสุ่มสอบปากเปล่า · {oralQuizModal.studentName}</h2>

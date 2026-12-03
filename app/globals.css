@@ -22,6 +22,7 @@
 
  html {
    min-height: 100%;
+   overflow-x: clip;
    background: var(--background);
  }
 
@@ -46,7 +47,7 @@
    position: relative;
    isolation: isolate;
    min-height: 100vh;
-   overflow-x: hidden;
+   overflow-x: clip;
    background-color: var(--background);
    color: var(--foreground);
    font-family: var(--font-noto-sans-thai), "Noto Sans Thai", "Segoe UI", system-ui, -apple-system, sans-serif;

@@ -207,7 +207,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
       {/* Floating Cosmo Toast Stack (Top-Right) */}
       {toasts.length > 0 && (
         <div
-          className="pointer-events-none fixed right-4 top-4 z-[90] flex w-[min(23rem,calc(100vw-2rem))] flex-col gap-2.5"
+          className="pointer-events-none fixed inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-[90] flex flex-col gap-2 sm:inset-x-auto sm:right-4 sm:top-4 sm:w-[23rem] sm:gap-2.5"
           aria-live="polite"
           aria-label="การแจ้งเตือนของระบบ"
         >
@@ -258,7 +258,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
         const isDanger = (pendingConfirm.options.tone || "danger") === "danger";
         return (
           <div
-            className="animate-modal-backdrop fixed inset-0 z-[95] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-xs"
+            className="animate-modal-backdrop fixed inset-0 z-[95] flex items-end justify-center bg-slate-950/55 p-0 backdrop-blur-xs sm:items-center sm:p-4"
             role="presentation"
             onMouseDown={(event) => {
               if (event.target === event.currentTarget) finishConfirm(false);
@@ -268,7 +268,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
               role="alertdialog"
               aria-modal="true"
               aria-labelledby="cosmo-confirm-title"
-              className="animate-modal-pop w-full max-w-md overflow-hidden rounded-3xl border border-indigo-100 bg-white p-6 shadow-2xl"
+              className="animate-modal-pop w-full max-w-md overflow-hidden rounded-t-3xl border border-indigo-100 bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl sm:p-6"
             >
               <div className="flex items-start gap-3.5">
                 <div

@@ -3102,8 +3102,8 @@ export default function ChatPage() {
           <span className="bg-rose-400" />
         </div>
 
-        {/* แถบหัวเว็บขนาดกะทัดรัดเฉพาะจอมือถือ/แท็บเล็ต (< lg) พร้อมปุ่มคุยกับครูและเริ่มแชตใหม่ */}
-        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-amber-200/70 bg-white px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-4 sm:py-2.5 lg:hidden">
+        {/* แถบหัวเว็บขนาดกะทัดรัดเฉพาะจอมือถือ/แท็บเล็ต (< lg) พร้อมปุ่มความคืบหน้า คุยกับครู และเริ่มแชตใหม่ */}
+        <header className="flex shrink-0 items-center justify-between gap-1.5 border-b border-amber-200/70 bg-white px-2.5 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:gap-2 sm:px-4 sm:py-2.5 lg:hidden">
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <button
               type="button"
@@ -3113,21 +3113,21 @@ export default function ChatPage() {
             >
               <Menu className="h-4 w-4" />
             </button>
-            <LearnZyMascotAvatar size={28} className="shrink-0" />
+            <LearnZyMascotAvatar size={28} className="hidden shrink-0 sm:block" />
             <div className="min-w-0 leading-tight">
               <p className="flex items-center gap-1 truncate text-sm font-extrabold text-blue-700">
                 <span>Learnzy</span>
                 <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" aria-hidden="true" />
               </p>
               <p className="truncate text-[11px] font-medium text-slate-500">
-                {canChat ? `${activeEnrolledRoom?.subjectName || config.subjectName} · ${teacherDisplay}` : "ผู้ช่วยสอน AI"}
+                {canChat ? (activeEnrolledRoom?.subjectName || config.subjectName) : "ผู้ช่วยสอน AI"}
               </p>
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
             {canChat && comboStreak >= 2 && (
-              <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-400 px-2 py-1 text-[10px] font-extrabold text-amber-950">
+              <span className="hidden shrink-0 items-center gap-0.5 rounded-full bg-amber-400 px-2 py-1 text-[10px] font-extrabold text-amber-950 sm:inline-flex">
                 <Flame className="h-3 w-3 fill-amber-950" /> {comboStreak}x
               </span>
             )}
@@ -3136,7 +3136,7 @@ export default function ChatPage() {
                 <button
                   type="button"
                   onClick={() => setProgressHubTab("progress")}
-                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-extrabold text-emerald-800 transition hover:bg-emerald-100"
+                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2 text-xs font-extrabold text-emerald-800 transition hover:bg-emerald-100 sm:px-2.5"
                   aria-label="เปิดความคืบหน้าและความสำเร็จ"
                   title="ความคืบหน้า & เหรียญตรา"
                 >
@@ -3146,7 +3146,7 @@ export default function ChatPage() {
                 <button
                   type="button"
                   onClick={() => setIsTeacherChatOpen((open) => !open)}
-                  className="relative inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0f4c5c] px-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#155e75]"
+                  className="relative inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-[#0f4c5c] px-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#155e75] sm:gap-1.5 sm:px-2.5"
                   aria-label={`เปิดแชตกับ ${teacherDisplay}`}
                   title={`คุยกับ ${teacherDisplay}`}
                 >
@@ -3156,7 +3156,8 @@ export default function ChatPage() {
                   ) : (
                     <MessageCircle className="h-3.5 w-3.5 text-sky-300" />
                   )}
-                  <span className="max-w-[72px] truncate sm:max-w-[130px]">คุยกับครู</span>
+                  <span className="sm:hidden">ครู</span>
+                  <span className="hidden max-w-[130px] truncate sm:inline">คุยกับครู</span>
                   {unreadFromTeacherCount > 0 && (
                     <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-extrabold text-white">
                       {unreadFromTeacherCount}
@@ -4214,10 +4215,10 @@ export default function ChatPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="new-chat-modal-title"
-          className="animate-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
+          className="animate-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
           onMouseDown={(e) => { if (e.target === e.currentTarget) setIsNewChatModalOpen(false); }}
         >
-          <div className="animate-modal-pop w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
+          <div className="animate-modal-pop max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-slate-200 bg-white pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl sm:pb-0">
             <div className="flex items-center justify-between border-b border-slate-100 bg-blue-50/70 px-5 py-4">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-blue-600 text-white">
@@ -4435,8 +4436,8 @@ export default function ChatPage() {
       )}
 
       {isMasteryCelebrationOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="presentation">
-          <section role="dialog" aria-modal="true" aria-labelledby="mastery-title" className="relative w-full max-w-md overflow-hidden rounded-3xl bg-white p-7 text-center shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4" role="presentation">
+          <section role="dialog" aria-modal="true" aria-labelledby="mastery-title" className="relative w-full max-w-md overflow-hidden rounded-t-3xl bg-white p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center shadow-2xl sm:rounded-3xl sm:p-7">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">{Array.from({ length: 18 }, (_, index) => <span key={index} className="absolute top-0 h-3 w-2 animate-bounce rounded-sm" style={{ left: `${(index * 17) % 100}%`, backgroundColor: ["#6366f1", "#ec4899", "#14b8a6", "#f59e0b"][index % 4], animationDelay: `${(index % 6) * 90}ms` }} />)}</div>
             <div className="relative"><span className="text-5xl" aria-hidden="true">🎉</span><h2 id="mastery-title" className="mt-3 text-2xl font-bold text-slate-900">ยอดเยี่ยมมาก {studentProfile.name}!</h2><p className="mt-2 text-sm leading-6 text-slate-600">ความเข้าใจของเราเต็มแล้ว ขอบคุณที่ค่อย ๆ อธิบายวิธีคิดและเรียนรู้ไปด้วยกัน</p><button type="button" onClick={() => { setIsMasteryCelebrationOpen(false); openNewChatConfirmation(); }} className="mt-6 w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-700">เริ่มเรียนรอบใหม่</button><button type="button" onClick={() => setIsMasteryCelebrationOpen(false)} className="mt-2 w-full rounded-xl px-4 py-2 text-sm text-slate-500 hover:bg-slate-50">ดูแชทต่อ</button></div>
           </section>

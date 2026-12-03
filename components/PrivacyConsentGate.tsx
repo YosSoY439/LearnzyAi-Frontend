@@ -109,7 +109,6 @@ export function PrivacyConsentGate({ children }: { children?: ReactNode }) {
   const [reviewMode, setReviewMode] = useState(false);
   const [previewTab, setPreviewTab] = useState<PolicyAudience>("student");
   const [readStateForKey, setReadStateForKey] = useState<string>("");
-  const [agreedRead, setAgreedRead] = useState(false);
   const [agreedConsent, setAgreedConsent] = useState(false);
   const [agreedGuardian, setAgreedGuardian] = useState(false);
   const [declinedNotice, setDeclinedNotice] = useState(false);
@@ -154,7 +153,7 @@ export function PrivacyConsentGate({ children }: { children?: ReactNode }) {
   const checkScrollCompletion = useCallback(() => {
     const el = scrollBoxRef.current;
     if (!el) return;
-    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 24) {
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 80) {
       setReadStateForKey(scrollTrackKey);
     }
   }, [scrollTrackKey]);
@@ -191,7 +190,6 @@ export function PrivacyConsentGate({ children }: { children?: ReactNode }) {
       // Fall back to in-memory acceptance when browser storage is blocked/full.
     }
     window.dispatchEvent(new CustomEvent(CONSENT_CHANGE_EVENT));
-    setAgreedRead(false);
     setAgreedConsent(false);
     setAgreedGuardian(false);
     setDeclinedNotice(false);
@@ -200,7 +198,6 @@ export function PrivacyConsentGate({ children }: { children?: ReactNode }) {
 
   const handleDeclineAndLogout = () => {
     clearAuthSession();
-    setAgreedRead(false);
     setAgreedConsent(false);
     setAgreedGuardian(false);
     setDeclinedNotice(false);
@@ -254,121 +251,119 @@ export function PrivacyConsentGate({ children }: { children?: ReactNode }) {
   const isStudentPolicy = activeAudience === "student";
   const isAdminUser = userRole === "ADMIN";
   const isPreviewOnly = !requiresConsentNow;
-  const canProceed = isPreviewOnly
-    || (hasReachedBottom && agreedRead && agreedConsent && (!isStudentPolicy || agreedGuardian));
+  const allBoxesChecked = agreedConsent && (!isStudentPolicy || agreedGuardian);
+  const canProceed = isPreviewOnly || (hasReachedBottom && allBoxesChecked);
 
   return (
     <>
       {!requiresConsentNow && children}
       <div
         role="dialog"
-      aria-modal="true"
-      aria-labelledby="pdpa-consent-title"
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/70 p-3 backdrop-blur-sm sm:p-5"
-    >
-      <div
-        className={`flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border-2 bg-[#FFFDF8] shadow-2xl sm:rounded-[2rem] ${
-          isStudentPolicy ? "border-amber-200" : "border-teal-200"
-        }`}
+        aria-modal="true"
+        aria-labelledby="pdpa-consent-title"
+        className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-900/70 p-0 backdrop-blur-xs sm:items-center sm:p-5"
       >
-        {/* แถบสีด้านบนแยกโทนตามบทบาท */}
-        <div className="grid h-1.5 w-full shrink-0 grid-cols-4" aria-hidden="true">
-          <span className={isStudentPolicy ? "bg-amber-400" : "bg-teal-500"} />
-          <span className="bg-blue-500" />
-          <span className={isStudentPolicy ? "bg-amber-400" : "bg-teal-500"} />
-          <span className="bg-blue-500" />
-        </div>
-
-        {/* ส่วนหัว */}
         <div
-          className={`shrink-0 border-b px-5 py-4 sm:px-6 ${
-            isStudentPolicy
-              ? "border-amber-200/80 bg-amber-50/75"
-              : "border-teal-200/80 bg-teal-50/75"
+          className={`flex h-[100dvh] w-full max-w-2xl flex-col overflow-hidden bg-[#FFFDF8] shadow-2xl sm:h-auto sm:max-h-[92dvh] sm:rounded-[2rem] sm:border-2 ${
+            isStudentPolicy ? "sm:border-amber-200" : "sm:border-teal-200"
           }`}
         >
-          <div className="flex items-start gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white shadow-xs">
-              <LearnZyMascotAvatar size={36} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {isStudentPolicy ? (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-950">
-                    <UserRound className="h-3.5 w-3.5 text-amber-700" />
-                    ข้อกำหนดสำหรับนักเรียน (Student)
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-teal-300 bg-teal-100 px-2.5 py-0.5 text-[11px] font-extrabold text-teal-950">
-                    <GraduationCap className="h-3.5 w-3.5 text-teal-700" />
-                    {isAdminUser
-                      ? "ข้อกำหนดสำหรับผู้ดูแลโรงเรียน (Admin)"
-                      : "ข้อกำหนดสำหรับครูผู้สอน (Teacher)"}
-                  </span>
-                )}
-                {userDisplay && (
-                  <span className="inline-flex items-center rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
-                    บัญชี: {userDisplay}
-                  </span>
-                )}
-              </div>
-
-              <h2 id="pdpa-consent-title" className="mt-1.5 text-base font-extrabold text-slate-900 sm:text-lg">
-                {isStudentPolicy
-                  ? "ข้อกำหนดการใช้งานและสิทธิ์ข้อมูลส่วนบุคคลสำหรับนักเรียน"
-                  : isAdminUser
-                    ? "ข้อกำหนดและหน้าที่คุ้มครองข้อมูลส่วนบุคคลสำหรับผู้ดูแลโรงเรียน"
-                    : "ข้อกำหนดและหน้าที่คุ้มครองข้อมูลส่วนบุคคลสำหรับครูผู้สอน"}
-              </h2>
-              <p className="mt-0.5 text-xs leading-5 text-slate-600">
-                {requiresConsentNow
-                  ? "กรุณาอ่านข้อกำหนดเฉพาะบทบาทของคุณและกดยอมรับก่อนเริ่มใช้งาน Learnzy"
-                  : "ดูรายละเอียดข้อกำหนดการคุ้มครองข้อมูลส่วนบุคคล (PDPA) ของระบบ Learnzy"}
-              </p>
-            </div>
+          {/* แถบสีด้านบนแยกโทนตามบทบาท */}
+          <div className="grid h-1 w-full shrink-0 grid-cols-4 sm:h-1.5" aria-hidden="true">
+            <span className={isStudentPolicy ? "bg-amber-400" : "bg-teal-500"} />
+            <span className="bg-blue-500" />
+            <span className={isStudentPolicy ? "bg-amber-400" : "bg-teal-500"} />
+            <span className="bg-blue-500" />
           </div>
 
-          {/* ให้สลับดูตัวอย่างทั้ง 2 บทบาทเฉพาะตอนเปิดอ่านก่อนล็อกอิน */}
-          {!userRole && (
-            <div className="mt-3 flex flex-wrap gap-1.5" role="tablist" aria-label="เลือกดูข้อกำหนดตามบทบาท">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={previewTab === "student"}
-                onClick={() => setPreviewTab("student")}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${
-                  previewTab === "student"
-                    ? "bg-amber-500 text-white shadow-xs"
-                    : "border border-amber-200 bg-white text-amber-900 hover:bg-amber-50"
-                }`}
-              >
-                <UserRound className="h-3.5 w-3.5" />
-                กติกาสำหรับนักเรียน
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={previewTab === "teacher"}
-                onClick={() => setPreviewTab("teacher")}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${
-                  previewTab === "teacher"
-                    ? "bg-teal-600 text-white shadow-xs"
-                    : "border border-teal-200 bg-white text-teal-900 hover:bg-teal-50"
-                }`}
-              >
-                <GraduationCap className="h-3.5 w-3.5" />
-                กติกาสำหรับครูผู้สอน
-              </button>
-            </div>
-          )}
-        </div>
+          {/* ส่วนหัวกะทัดรัด (ไม่กินพื้นที่อ่านบนมือถือ) */}
+          <div
+            className={`shrink-0 border-b px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 sm:py-4 ${
+              isStudentPolicy
+                ? "border-amber-200/80 bg-amber-50/75"
+                : "border-teal-200/80 bg-teal-50/75"
+            }`}
+          >
+            <div className="flex items-center gap-2.5 sm:items-start sm:gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white shadow-xs sm:h-11 sm:w-11 sm:rounded-2xl">
+                <LearnZyMascotAvatar size={28} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {isStudentPolicy ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-950 sm:px-2.5 sm:text-[11px]">
+                      <UserRound className="h-3 w-3 text-amber-700" />
+                      ข้อกำหนดนักเรียน (PDPA)
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-teal-300 bg-teal-100 px-2 py-0.5 text-[10px] font-extrabold text-teal-950 sm:px-2.5 sm:text-[11px]">
+                      <GraduationCap className="h-3 w-3 text-teal-700" />
+                      {isAdminUser ? "ข้อกำหนดผู้ดูแล รร. (PDPA)" : "ข้อกำหนดครูผู้สอน (PDPA)"}
+                    </span>
+                  )}
+                  {userDisplay && (
+                    <span className="inline-flex max-w-[140px] items-center truncate rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold text-slate-700 sm:max-w-none sm:text-[11px]">
+                      {userDisplay}
+                    </span>
+                  )}
+                </div>
 
-        {/* เนื้อหาข้อกำหนดแยกตามบทบาทอย่างชัดเจน */}
-        <div
-          ref={scrollBoxRef}
-          onScroll={checkScrollCompletion}
-          className="flex-1 space-y-3.5 overflow-y-auto px-5 py-4 text-xs leading-6 text-slate-700 sm:px-6 sm:text-[13px]"
-        >
+                <h2 id="pdpa-consent-title" className="mt-1 text-sm font-extrabold leading-snug text-slate-900 sm:mt-1.5 sm:text-lg">
+                  {isStudentPolicy
+                    ? "ข้อกำหนดการใช้งานและคุ้มครองข้อมูลส่วนบุคคล"
+                    : isAdminUser
+                      ? "ข้อกำหนดและหน้าที่คุ้มครองข้อมูลส่วนบุคคล (ผู้ดูแล รร.)"
+                      : "ข้อกำหนดและหน้าที่คุ้มครองข้อมูลส่วนบุคคล (ครูผู้สอน)"}
+                </h2>
+                <p className="mt-0.5 hidden text-xs leading-5 text-slate-600 sm:block">
+                  {requiresConsentNow
+                    ? "กรุณาเลื่อนอ่านข้อกำหนดและติ๊กยินยอมด้านล่างก่อนเริ่มใช้งาน Learnzy"
+                    : "ดูรายละเอียดข้อกำหนดการคุ้มครองข้อมูลส่วนบุคคล (PDPA) ของระบบ Learnzy"}
+                </p>
+              </div>
+            </div>
+
+            {/* ให้สลับดูตัวอย่างทั้ง 2 บทบาทเฉพาะตอนเปิดอ่านก่อนล็อกอิน */}
+            {!userRole && (
+              <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap" role="tablist" aria-label="เลือกดูข้อกำหนดตามบทบาท">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={previewTab === "student"}
+                  onClick={() => setPreviewTab("student")}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition sm:rounded-full sm:py-1.5 ${
+                    previewTab === "student"
+                      ? "bg-amber-500 text-white shadow-xs"
+                      : "border border-amber-200 bg-white text-amber-900 hover:bg-amber-50"
+                  }`}
+                >
+                  <UserRound className="h-3.5 w-3.5" />
+                  นักเรียน
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={previewTab === "teacher"}
+                  onClick={() => setPreviewTab("teacher")}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition sm:rounded-full sm:py-1.5 ${
+                    previewTab === "teacher"
+                      ? "bg-teal-600 text-white shadow-xs"
+                      : "border border-teal-200 bg-white text-teal-900 hover:bg-teal-50"
+                  }`}
+                >
+                  <GraduationCap className="h-3.5 w-3.5" />
+                  ครูผู้สอน
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* พื้นที่เลื่อนอ่านข้อกำหนด + ช่องติ๊กยินยอมรวมอยู่ใน scroll เดียวกัน เพื่อให้จอมือถืออ่านได้เต็มตา */}
+          <div
+            ref={scrollBoxRef}
+            onScroll={checkScrollCompletion}
+            className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3.5 text-[13px] leading-6 text-slate-700 sm:space-y-3.5 sm:px-6 sm:py-4"
+          >
           {isStudentPolicy ? (
             <>
               <section className="rounded-2xl border border-amber-200 bg-amber-50/50 p-4">
@@ -495,127 +490,114 @@ export function PrivacyConsentGate({ children }: { children?: ReactNode }) {
               </section>
             </>
           )}
-        </div>
 
-        {/* ส่วนยืนยันและปุ่มกดยอมรับ */}
-        <div className="shrink-0 space-y-3 border-t border-slate-200 bg-white px-5 py-4 sm:px-6">
-          {requiresConsentNow && !hasReachedBottom && (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-              <span className="font-semibold">กรุณาเลื่อนอ่านข้อกำหนดให้ถึงด้านล่างสุดก่อนกดยอมรับ</span>
-              <button
-                type="button"
-                onClick={scrollToPolicyBottom}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-amber-600"
-              >
-                เลื่อนลง <ArrowDown className="h-3 w-3" />
-              </button>
-            </div>
-          )}
-
+          {/* ช่องติ๊กยินยอมวางท้ายเนื้อหาใน scroll เดียวกัน — อ่านสบาย กดง่าย ไม่บังเนื้อหาบนมือถือ */}
           {requiresConsentNow && (
-            <div className="space-y-2">
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-800 transition hover:border-blue-300">
-                <input
-                  type="checkbox"
-                  checked={agreedRead}
-                  onChange={(e) => {
-                    setAgreedRead(e.target.checked);
-                    setDeclinedNotice(false);
-                  }}
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                />
-                <span className="font-semibold leading-5">
-                  {isStudentPolicy
-                    ? "ข้าพเจ้าได้อ่านและเข้าใจกติกาการเรียนและสิทธิ์ข้อมูลส่วนบุคคลสำหรับนักเรียนครบถ้วนแล้ว"
-                    : "ข้าพเจ้าได้อ่านและเข้าใจข้อกำหนดและหน้าที่คุ้มครองข้อมูลส่วนบุคคล (PDPA) สำหรับบุคลากรผู้สอนครบถ้วนแล้ว"}
-                </span>
-              </label>
-
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-800 transition hover:border-teal-300">
+            <div className="space-y-2.5 border-t border-slate-200 pt-3">
+              <p className="text-xs font-extrabold text-slate-900">ยืนยันความยินยอมก่อนเข้าใช้งาน</p>
+              <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-blue-200 bg-blue-50/50 p-3 text-xs text-slate-800 transition hover:border-blue-400">
                 <input
                   type="checkbox"
                   checked={agreedConsent}
                   onChange={(e) => {
                     setAgreedConsent(e.target.checked);
                     setDeclinedNotice(false);
+                    setReadStateForKey(scrollTrackKey);
                   }}
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                  className="mt-0.5 h-5 w-5 shrink-0 rounded border-slate-300 accent-blue-600"
                 />
                 <span className="font-semibold leading-5">
                   {isStudentPolicy
-                    ? "ข้าพเจ้ายินยอมให้ Learnzy เก็บข้อมูลการเรียนและประมวลผลคำถามแบบไม่ระบุชื่อจริงเพื่อช่วยติวตามเงื่อนไขข้างต้น"
-                    : "ข้าพเจ้ายินยอมปฏิบัติตามข้อกำหนดการอัปโหลดเอกสารและการรักษาความลับข้อมูลนักเรียนตามกฎหมาย PDPA"}
+                    ? "ข้าพเจ้าได้อ่านและยินยอมให้ Learnzy เก็บข้อมูลการเรียนและประมวลผลคำถามแบบไม่ระบุชื่อจริง (Zero-PII) ตามข้อกำหนดข้างต้น"
+                    : "ข้าพเจ้าได้อ่านและยินยอมปฏิบัติตามข้อกำหนดการอัปโหลดเอกสารและการคุ้มครองข้อมูลส่วนบุคคล (PDPA) ข้างต้น"}
                 </span>
               </label>
 
               {isStudentPolicy && (
-                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs text-slate-800 transition hover:border-amber-400">
+                <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50/60 p-3 text-xs text-slate-800 transition hover:border-amber-400">
                   <input
                     type="checkbox"
                     checked={agreedGuardian}
                     onChange={(e) => {
                       setAgreedGuardian(e.target.checked);
                       setDeclinedNotice(false);
+                      setReadStateForKey(scrollTrackKey);
                     }}
-                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                    className="mt-0.5 h-5 w-5 shrink-0 rounded border-slate-300 accent-amber-600"
                   />
                   <span className="font-semibold leading-5">
                     ผู้ปกครองหรือสถานศึกษารับทราบและให้ความยินยอมในการใช้งาน Learnzy เพื่อการศึกษาตาม พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล (PDPA)
                   </span>
                 </label>
               )}
+
+              {declinedNotice && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-800">
+                  <span className="flex items-start gap-2">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                    <span>จำเป็นต้องยอมรับข้อกำหนดก่อนเข้าใช้งานระบบ หากไม่ยินยอมสามารถออกจากระบบได้</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleDeclineAndLogout}
+                    className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-rose-700"
+                  >
+                    <LogOut className="h-3.5 w-3.5" /> ออกจากระบบ
+                  </button>
+                </div>
+              )}
             </div>
           )}
+        </div>
 
-          {declinedNotice && requiresConsentNow && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
-              <span className="flex items-start gap-2">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-                <span>จำเป็นต้องยอมรับข้อกำหนดก่อนเข้าใช้งานระบบ หากไม่ยินยอมสามารถกดออกจากระบบได้</span>
-              </span>
+        {/* แถบปุ่มด้านล่างแถวเดียวกะทัดรัด (Sticky Footer) */}
+        <div className="shrink-0 border-t border-slate-200 bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-6 sm:py-3.5">
+          {isPreviewOnly ? (
+            <button
+              type="button"
+              onClick={() => setReviewMode(false)}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-teal-600 px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-teal-700 sm:ml-auto sm:w-auto"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              ปิดหน้าต่าง
+            </button>
+          ) : (
+            <div className="flex items-center gap-2 sm:justify-end">
               <button
                 type="button"
-                onClick={handleDeclineAndLogout}
-                className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-3 py-1 text-[11px] font-bold text-white transition hover:bg-rose-700"
+                onClick={() => {
+                  setDeclinedNotice(true);
+                  scrollToPolicyBottom();
+                }}
+                className="shrink-0 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-600 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 sm:px-4 sm:text-sm"
               >
-                <LogOut className="h-3 w-3" /> ออกจากระบบ
+                ไม่ยินยอม
               </button>
-            </div>
-          )}
-
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
-            {isPreviewOnly ? (
-              <button
-                type="button"
-                onClick={() => setReviewMode(false)}
-                className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-teal-600 px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-teal-700"
-              >
-                <CheckCircle2 className="h-4 w-4" />
-                ปิดหน้าต่าง
-              </button>
-            ) : (
-              <>
+              {!hasReachedBottom && !allBoxesChecked ? (
                 <button
                   type="button"
-                  onClick={() => setDeclinedNotice(true)}
-                  className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 sm:text-sm"
+                  onClick={scrollToPolicyBottom}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-amber-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-amber-600 sm:flex-none sm:px-5 sm:text-sm"
                 >
-                  ไม่ยินยอม
+                  เลื่อนลงเพื่อติ๊กยินยอม <ArrowDown className="h-4 w-4" />
                 </button>
+              ) : (
                 <button
                   type="button"
                   disabled={!canProceed}
                   onClick={handleAccept}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-2xl px-5 py-2.5 text-xs font-bold text-white shadow-xs transition disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 sm:text-sm ${
+                  className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-extrabold text-white shadow-xs transition disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 sm:flex-none sm:px-5 sm:text-sm ${
                     isStudentPolicy ? "bg-blue-600 hover:bg-blue-700" : "bg-teal-600 hover:bg-teal-700"
                   }`}
                 >
                   <CheckCircle2 className="h-4 w-4" />
-                  {isStudentPolicy ? "ยอมรับและเริ่มเรียนกับ Learnzy" : "ยอมรับข้อกำหนดและเข้าสู่ระบบ"}
+                  {allBoxesChecked
+                    ? (isStudentPolicy ? "ยอมรับและเริ่มเรียน" : "ยอมรับและเข้าสู่ระบบ")
+                    : "กรุณาติ๊กช่องยินยอมด้านบน"}
                 </button>
-              </>
-            )}
-          </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
       </div>
