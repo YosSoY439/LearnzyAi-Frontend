@@ -636,10 +636,12 @@
  }
 
  html[data-theme="dark"] .bg-white,
+ html[data-theme="dark"] .bg-white\/98,
  html[data-theme="dark"] .bg-white\/95,
  html[data-theme="dark"] .bg-white\/90,
  html[data-theme="dark"] .bg-white\/85,
  html[data-theme="dark"] .bg-white\/80,
+ html[data-theme="dark"] .bg-white\/75,
  html[data-theme="dark"] .bg-white\/70 {
    background-color: #172236;
  }
@@ -667,6 +669,8 @@
  /* Dark pastel tints for yellow / amber / blue / sky / teal / emerald / rose / indigo / violet cards & badges */
  html[data-theme="dark"] .bg-yellow-50,
  html[data-theme="dark"] .bg-amber-50,
+ html[data-theme="dark"] .bg-amber-50\/90,
+ html[data-theme="dark"] .bg-amber-50\/80,
  html[data-theme="dark"] .bg-amber-50\/75,
  html[data-theme="dark"] .bg-amber-50\/70,
  html[data-theme="dark"] .bg-amber-50\/50 {
@@ -686,7 +690,14 @@
  html[data-theme="dark"] .bg-blue-50\/40,
  html[data-theme="dark"] .bg-sky-50,
  html[data-theme="dark"] .bg-indigo-50,
+ html[data-theme="dark"] .bg-indigo-50\/70,
+ html[data-theme="dark"] .bg-indigo-50\/60,
  html[data-theme="dark"] .bg-indigo-50\/50,
+ html[data-theme="dark"] .bg-indigo-50\/40,
+ html[data-theme="dark"] .bg-indigo-50\/35,
+ html[data-theme="dark"] .bg-indigo-50\/30,
+ html[data-theme="dark"] .bg-indigo-50\/25,
+ html[data-theme="dark"] .bg-indigo-50\/20,
  html[data-theme="dark"] .bg-violet-50,
  html[data-theme="dark"] .bg-violet-50\/60 {
    background-color: rgba(37, 99, 235, 0.24);
@@ -707,7 +718,9 @@
  html[data-theme="dark"] .bg-teal-50\/75,
  html[data-theme="dark"] .bg-teal-50\/70,
  html[data-theme="dark"] .bg-teal-50\/50,
+ html[data-theme="dark"] .bg-teal-50\/40,
  html[data-theme="dark"] .bg-emerald-50,
+ html[data-theme="dark"] .bg-emerald-50\/75,
  html[data-theme="dark"] .bg-emerald-50\/70 {
    background-color: rgba(13, 148, 136, 0.24);
  }
@@ -721,8 +734,36 @@
 
  html[data-theme="dark"] .bg-rose-50,
  html[data-theme="dark"] .bg-rose-50\/70,
+ html[data-theme="dark"] .bg-rose-50\/50,
  html[data-theme="dark"] .bg-red-50 {
    background-color: rgba(225, 29, 72, 0.24);
+ }
+
+ /* Prevent iOS Safari auto-zoom on form controls < 16px on mobile */
+ @media (max-width: 639px) {
+   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+   select,
+   textarea {
+     font-size: 16px;
+   }
+ }
+
+ /* Clean print styling for Oral Quiz modal */
+ @media print {
+   body * {
+     visibility: hidden;
+   }
+   [role="dialog"],
+   [role="dialog"] * {
+     visibility: visible;
+   }
+   [role="dialog"] {
+     position: static !important;
+     max-height: none !important;
+     overflow: visible !important;
+     box-shadow: none !important;
+     border: none !important;
+   }
  }
 
  html[data-theme="dark"] .bg-rose-100,

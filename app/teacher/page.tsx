@@ -180,6 +180,7 @@ const PROGRESS_TOPIC_LABELS: Record<string, string> = {
 
 interface InboxMessage {
   id: number;
+  studentId?: number | null;
   classroomId?: number;
   studentName: string;
   gradeLevel: string;
@@ -382,7 +383,10 @@ export default function TeacherPage() {
           return;
         }
         const me = (await res.json()) as AuthUser;
-        if (!cancelled) setAuthUser(me);
+        if (!cancelled) {
+          setAuthUser(me);
+          if (token) saveAuthSession(token, me);
+        }
       } catch {
         // ignore
       } finally {
@@ -847,7 +851,7 @@ export default function TeacherPage() {
       document.body.appendChild(link);
       link.click();
       link.remove();
-      window.URL.revokeObjectURL(url);
+      window.setTimeout(() => window.URL.revokeObjectURL(url), 1_000);
       setNotice("ดาวน์โหลดรายงานผลการเรียน (CSV สำหรับ Excel) เรียบร้อยแล้ว");
     } catch (cause) {
       setError(apiErrorMessage(cause, "ส่งออกรายงาน CSV ไม่ได้", API_URL));
@@ -972,7 +976,11 @@ export default function TeacherPage() {
       const response = await authFetch(`${API_URL}/teacher/materials/${doc.id}/view`);
       if (!response.ok) throw new Error("โหลดเอกสารรายวิชาไม่สำเร็จ");
       const blob = await response.blob();
-      const file = new File([blob], doc.fileName, { type: "application/pdf" });
+      if (blob.size > 20 * 1024 * 1024) {
+        throw new Error("เอกสารนี้มีขนาดเกิน 20 MB สำหรับการส่งในแชต");
+      }
+      const safeName = doc.fileName.toLowerCase().endsWith(".pdf") ? doc.fileName : `${doc.fileName}.pdf`;
+      const file = new File([blob], safeName, { type: "application/pdf" });
       setChatAttachment({ file, kind: "DOCUMENT" });
       setIsAttachMenuOpen(false);
     } catch (cause) {
@@ -1081,11 +1089,13 @@ export default function TeacherPage() {
       return;
     }
     setSendingChatReply(true);
+    const targetStudentId = inbox.find((m) => m.studentName === studentName && m.studentId)?.studentId ?? null;
     try {
       let response: Response;
       if (chatAttachment) {
         const formData = new FormData();
         formData.append("studentName", studentName);
+        if (targetStudentId != null) formData.append("studentId", String(targetStudentId));
         formData.append("gradeLevel", school.gradeLevel || "");
         formData.append("classroomId", String(classroomId));
         formData.append("message", message);
@@ -1098,7 +1108,7 @@ export default function TeacherPage() {
         response = await authFetch(`${API_URL}/teacher/inbox/reply`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ studentName, gradeLevel: school.gradeLevel, message, classroomId }),
+          body: JSON.stringify({ studentName, studentId: targetStudentId, gradeLevel: school.gradeLevel, message, classroomId }),
         });
       }
       const data = await readJsonSafe<InboxMessage & { error?: string; message?: string }>(response);
@@ -1179,7 +1189,7 @@ export default function TeacherPage() {
       const response = await authFetch(`${API_URL}/teacher/materials/${doc.id}/view`);
       if (!response.ok) throw new Error("เปิดดูเอกสารไม่สำเร็จ");
       const blob = await response.blob();
-      openBlobSafely(blob, doc.fileName || "document.pdf");
+      openBlobSafely(blob, doc.fileName || "document.pdf", false);
     } catch (cause: unknown) {
       setError(apiErrorMessage(cause, "เปิดดูเอกสารไม่ได้", API_URL));
     }
@@ -1294,12 +1304,14 @@ export default function TeacherPage() {
       return nameMatch || codeMatch || gradeMatch;
     })
     : engagement), [engagement, studentSearchQuery]);
-  const activeStudent = filteredStudents.find((item) => item.id === selectedStudentId) || filteredStudents[0] || null;
+  const activeStudent = filteredStudents.find((item) => item.id === selectedStudentId || (item.studentId != null && item.studentId === selectedStudentId)) || filteredStudents[0] || null;
   const activeIndex = activeStudent ? filteredStudents.findIndex((item) => item.id === activeStudent.id) : -1;
   const activeStudentRiskScore = activeStudent?.riskScore ?? 0;
   const activeStudentRiskLevel = activeStudent?.riskLevel || (activeStudentRiskScore >= 70 ? "HIGH" : activeStudentRiskScore >= 40 ? "MEDIUM" : "LOW");
   const activeStudentRiskStyle = activeStudentRiskLevel === "HIGH" ? "bg-rose-100 text-rose-800" : activeStudentRiskLevel === "MEDIUM" ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800";
-  const activeStudentGoal = activeStudent ? goalItems.find((g) => g.studentName === activeStudent.studentName) : undefined;
+  const activeStudentGoal = activeStudent
+    ? goalItems.find((g) => (activeStudent.studentId != null && (g as { studentId?: number }).studentId === activeStudent.studentId) || g.studentName === activeStudent.studentName)
+    : undefined;
   const activeStudentTopics = activeStudent
     ? Object.entries(activeStudent.progressByTopic || {})
       .filter(([key]) => key in PROGRESS_TOPIC_LABELS || key.startsWith("lesson-"))
@@ -1333,8 +1345,10 @@ export default function TeacherPage() {
   const totalUnreadCount = Object.values(unreadByStudent).reduce((sum, count) => sum + count, 0);
 
   const markStudentAsRead = async (studentName: string, showToast = false) => {
+    if (!canReplyInRoom) return;
     const nowIso = new Date().toISOString();
     setChatContextMenu(null);
+    const matchedStudentId = inbox.find((m) => m.studentName === studentName && (m as { studentId?: number }).studentId)?.studentId ?? null;
     setInbox((cur) => cur.map((m) => (
       m.studentName === studentName && m.sender === "STUDENT" && !m.unsent && !m.readAt
         ? { ...m, readAt: nowIso }
@@ -1344,7 +1358,7 @@ export default function TeacherPage() {
       await authFetch(`${API_URL}/teacher-chat/read`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ classroomId, studentName, markUnread: false }),
+        body: JSON.stringify({ classroomId, studentName, studentId: matchedStudentId, markUnread: false }),
       });
       if (showToast) {
         setNotice(`ทำเครื่องหมายว่าอ่านแชตของ ${studentName} แล้ว`);
@@ -1355,7 +1369,9 @@ export default function TeacherPage() {
   };
 
   const markStudentAsUnread = async (studentName: string) => {
+    if (!canReplyInRoom) return;
     setChatContextMenu(null);
+    const matchedStudentId = inbox.find((m) => m.studentName === studentName && (m as { studentId?: number }).studentId)?.studentId ?? null;
     setInbox((cur) => {
       let lastStudentIdx = -1;
       cur.forEach((m, idx) => {
@@ -1370,7 +1386,7 @@ export default function TeacherPage() {
       await authFetch(`${API_URL}/teacher-chat/read`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ classroomId, studentName, markUnread: true }),
+        body: JSON.stringify({ classroomId, studentName, studentId: matchedStudentId, markUnread: true }),
       });
       setNotice(`ทำเครื่องหมายว่ายังไม่ได้อ่านแชตของ ${studentName}`);
     } catch {
@@ -1380,6 +1396,7 @@ export default function TeacherPage() {
 
   const openChatList = () => {
     setActiveChatStudent("");
+    setChatAttachment(null);
     setIncomingToast(null);
     setIsAttachMenuOpen(false);
     setChatContextMenu(null);
@@ -1389,7 +1406,8 @@ export default function TeacherPage() {
 
   const openChatWithStudent = (studentName: string) => {
     setActiveChatStudent(studentName);
-    void markStudentAsRead(studentName, false);
+    setChatAttachment(null);
+    if (canReplyInRoom) void markStudentAsRead(studentName, false);
     setIncomingToast(null);
     setIsAttachMenuOpen(false);
     setMessageActionMenu(null);
@@ -1442,7 +1460,7 @@ export default function TeacherPage() {
     );
   }
 
-  if (authChecked && !isTeacherAuthorized) {
+  if (!isTeacherAuthorized) {
     return (
       <main className="flex min-h-screen items-center justify-center p-4">
         <section className="cosmo-shell w-full max-w-md rounded-[2rem] p-6 text-center">
@@ -1907,7 +1925,7 @@ export default function TeacherPage() {
                       <div className="rounded-xl border border-dashed border-slate-300 px-4 py-10 text-center">
                         <Brain className="mx-auto mb-3 h-8 w-8 text-slate-300" />
                         <p className="text-sm font-medium text-slate-700">ยังไม่มีห้องเรียนสำหรับตั้งค่าสไตล์</p>
-                        <p className="mt-1 text-xs text-slate-500">เพิ่มห้องเรียนและรายวิชาที่หน้า “จัดการโรงเรียน” ก่อน</p>
+                        <p className="mt-1 text-xs text-slate-500">สร้างห้องเรียนใหม่ที่แท็บ “ห้องเรียน & นักเรียน” ด้านบนก่อน</p>
                       </div>
                     ) : (() => {
                       const activeStyle = styles.find((item) => item.id === selectedStyleId) || styles.find((item) => item.active) || styles[0];
@@ -2292,7 +2310,7 @@ export default function TeacherPage() {
                               )}
                             </div>
                             <p className="mt-1 text-xs text-slate-500">
-                              {activeStudent.gradeLevel || school.gradeLevel || "ไม่ระบุระดับชั้น"} · อัปเดตล่าสุด {new Date(activeStudent.updatedAt).toLocaleString("th-TH")}
+                              {activeStudent.gradeLevel || school.gradeLevel || "ไม่ระบุระดับชั้น"} · {activeStudent.updatedAt ? `อัปเดตล่าสุด ${new Date(activeStudent.updatedAt).toLocaleString("th-TH")}` : "ยังไม่เริ่มใช้งาน"}
                             </p>
                             </div>
                           </div>
@@ -2511,7 +2529,7 @@ export default function TeacherPage() {
                           </button>
                           <button
                             type="button"
-                            disabled={analyzingStudentId === activeStudent.id}
+                            disabled={activeStudent.id <= 0 || analyzingStudentId === activeStudent.id}
                             onClick={() => void analyzeWeakness(activeStudent.id)}
                             className="cosmo-action-chip inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold disabled:opacity-50"
                           >
@@ -2519,7 +2537,7 @@ export default function TeacherPage() {
                           </button>
                           <button
                             type="button"
-                            disabled={loadingOralQuizId === activeStudent.id}
+                            disabled={activeStudent.id <= 0 || loadingOralQuizId === activeStudent.id}
                             onClick={() => void generateOralQuiz(activeStudent.id)}
                             className="cosmo-user-bubble inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50"
                           >
@@ -2601,7 +2619,7 @@ export default function TeacherPage() {
             {/* แชตกับนักเรียนสไตล์ Messenger (หน้ารายชื่อ -> กดเข้าไปคุยรายคน) ในพื้นที่หลัก */}
             {activeTab === "chat" && (
               <section
-                className="animate-card-rise flex h-[calc(100dvh-13.5rem)] min-h-[24rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:h-[min(42rem,calc(100vh-11rem))] lg:min-h-[30rem]"
+                className="animate-card-rise flex h-[calc(100dvh-13.5rem)] min-h-[16rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:h-[min(42rem,calc(100vh-11rem))] lg:min-h-[30rem]"
                 aria-label="แชตกับนักเรียน"
               >
                 {!selectedChatEntry ? (

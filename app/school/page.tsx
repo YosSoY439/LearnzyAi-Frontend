@@ -170,6 +170,7 @@ export default function SchoolPage() {
         const me = (await res.json()) as AuthUser;
         if (!cancelled) {
           setAuthUser(me);
+          if (token) saveAuthSession(token, me);
           if (me.schoolName) setSchoolNameBanner(me.schoolName);
         }
       } catch {
@@ -321,7 +322,10 @@ export default function SchoolPage() {
         ...course,
         ownerTeacherId: fallbackOwner,
         schoolName: course.schoolName.trim() || schoolNameBanner,
-        schoolSubjects: classrooms.map((c) => c.subjectName).join(", "),
+        schoolSubjects: classrooms
+          .map((c) => (c.id === selectedId ? course.subjectName.trim() || c.subjectName : c.subjectName))
+          .join(", ")
+          .slice(0, 1900),
       };
       const response = await authFetch(`${API_URL}/teacher/school?classroomId=${selectedId}`, {
         method: "PUT",
@@ -376,6 +380,12 @@ export default function SchoolPage() {
     const files = Array.from(event.target.files || []);
     event.target.value = "";
     if (!selectedId || files.length === 0) return;
+    const invalidFile = files.find((f) => !f.name.toLowerCase().endsWith(".pdf") || f.size > 25 * 1024 * 1024);
+    if (invalidFile) {
+      setError(`ไฟล์ "${invalidFile.name}" ต้องเป็น PDF และขนาดไม่เกิน 25 MB`);
+      return;
+    }
+    const targetRoomId = selectedId;
     setUploading(true);
     let uploadedCount = 0;
     try {
@@ -384,7 +394,7 @@ export default function SchoolPage() {
         setUploadProgress({ current: i + 1, total: files.length, fileName: file.name });
         const form = new FormData();
         form.append("file", file);
-        const res = await authFetch(`${API_URL}/teacher/materials?classroomId=${selectedId}`, {
+        const res = await authFetch(`${API_URL}/teacher/materials?classroomId=${targetRoomId}`, {
           method: "POST",
           body: form,
         });
@@ -397,7 +407,7 @@ export default function SchoolPage() {
       setError(apiErrorMessage(cause, "อัปโหลดเอกสารไม่ได้", API_URL));
     } finally {
       if (uploadedCount > 0) {
-        await loadCourseDetail(selectedId);
+        await loadCourseDetail(targetRoomId);
       }
       setUploading(false);
       setUploadProgress(null);
@@ -441,10 +451,13 @@ export default function SchoolPage() {
   };
 
   const handleArchiveAcademicYearPdpa = async () => {
-    if (!confirmPdpaArchive) {
-      setConfirmPdpaArchive(true);
-      return;
-    }
+    const ok = await feedback.confirm({
+      title: "ยืนยันปิดปีการศึกษาตาม พ.ร.บ. PDPA",
+      description: "ระบบจะลบประวัติแชตส่วนตัวและตัดข้อมูลระบุตัวตนนักเรียน (Anonymize) ในห้องเรียนนี้อย่างถาวร โดยคงไว้เฉพาะสถิติภาพรวม ดำเนินการต่อหรือไม่?",
+      confirmLabel: "ยืนยันปิดปีการศึกษา",
+      tone: "danger",
+    });
+    if (!ok) return;
     setArchivingPdpa(true);
     try {
       const query = selectedId ? `?classroomId=${selectedId}` : "";
@@ -700,7 +713,7 @@ export default function SchoolPage() {
                           </label>
                           {schoolTeachers.length === 0 ? (
                             <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                              ยังไม่มีบัญชีครูในโรงเรียนนี้ กรุณาสร้างบัญชีครูในหน้าเข้าสู่ระบบก่อน
+                              ยังไม่มีบัญชีครูในโรงเรียน กรุณาเพิ่มบัญชีครูที่แท็บ “จัดการครูผู้สอน” ด้านบนก่อน
                             </p>
                           ) : (
                             <select

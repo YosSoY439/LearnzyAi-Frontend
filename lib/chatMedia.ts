@@ -1,22 +1,36 @@
+function ensureImageExtension(file: File): File {
+  if (/\.(jpe?g|png|webp|gif)$/i.test(file.name || "")) return file;
+  const ext = file.type === "image/png" ? ".png"
+    : file.type === "image/webp" ? ".webp"
+    : file.type === "image/gif" ? ".gif"
+    : ".jpg";
+  const baseName = (file.name || "photo").replace(/\.[^.]+$/, "") || "photo";
+  return new File([file], `${baseName}${ext}`, { type: file.type || "image/jpeg" });
+}
+
 export async function optimizeChatImageFile(file: File, maxDimension = 1600, quality = 0.85): Promise<{ file: File; previewUrl: string }> {
+  const normalizedFile = ensureImageExtension(file);
   const rawPreview = await new Promise<string>((resolve) => {
     const reader = new FileReader();
     reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
     reader.onerror = () => resolve("");
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(normalizedFile);
   });
-  if (!rawPreview || file.type === "image/gif") {
-    return { file, previewUrl: rawPreview };
+  if (!rawPreview) {
+    throw new Error("ไม่สามารถอ่านไฟล์รูปภาพนี้ได้");
   }
-  return new Promise((resolve) => {
+  if (normalizedFile.type === "image/gif") {
+    return { file: normalizedFile, previewUrl: rawPreview };
+  }
+  return new Promise((resolve, reject) => {
     const img = new window.Image();
     img.onload = () => {
       let width = img.width;
       let height = img.height;
       const needsResize = width > maxDimension || height > maxDimension;
-      const needsCompress = file.size > 1_200_000;
+      const needsCompress = normalizedFile.size > 1_200_000;
       if (!needsResize && !needsCompress) {
-        resolve({ file, previewUrl: rawPreview });
+        resolve({ file: normalizedFile, previewUrl: rawPreview });
         return;
       }
       if (needsResize) {
@@ -29,7 +43,7 @@ export async function optimizeChatImageFile(file: File, maxDimension = 1600, qua
       canvas.height = height;
       const ctx = canvas.getContext("2d");
       if (!ctx) {
-        resolve({ file, previewUrl: rawPreview });
+        resolve({ file: normalizedFile, previewUrl: rawPreview });
         return;
       }
       // Fill white background before JPEG encode so transparent PNGs do not turn black.
@@ -39,10 +53,10 @@ export async function optimizeChatImageFile(file: File, maxDimension = 1600, qua
       canvas.toBlob(
         (blob) => {
           if (!blob) {
-            resolve({ file, previewUrl: rawPreview });
+            resolve({ file: normalizedFile, previewUrl: rawPreview });
             return;
           }
-          const baseName = file.name.replace(/\.[^.]+$/, "") || "photo";
+          const baseName = normalizedFile.name.replace(/\.[^.]+$/, "") || "photo";
           const optimizedFile = new File([blob], `${baseName}.jpg`, { type: "image/jpeg" });
           const reader = new FileReader();
           reader.onload = () => resolve({
@@ -56,7 +70,7 @@ export async function optimizeChatImageFile(file: File, maxDimension = 1600, qua
         quality,
       );
     };
-    img.onerror = () => resolve({ file, previewUrl: rawPreview });
+    img.onerror = () => reject(new Error("ไฟล์นี้ไม่ใช่รูปภาพที่รองรับหรือไฟล์เสียหาย"));
     img.src = rawPreview;
   });
 }

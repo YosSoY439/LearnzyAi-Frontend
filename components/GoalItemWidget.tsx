@@ -678,7 +678,7 @@ export function ProgressHubModal({
             <div className="space-y-4">
               <div className="flex flex-col items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:flex-row">
                 <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-2xl bg-white shadow-xs ring-1 ring-slate-100">
-                  <GoalItemArtwork theme={theme} stage={goalItem.stage} size={100} />
+                  <GoalItemArtwork theme={showGoalEditor ? theme : goalItem.itemTheme} stage={goalItem.stage} size={100} />
                 </div>
                 <div className="min-w-0 flex-1 text-center sm:text-left">
                   <span className="inline-flex items-center gap-1 rounded-full bg-blue-600 px-2.5 py-0.5 text-xs font-semibold text-white">
@@ -686,7 +686,7 @@ export function ProgressHubModal({
                   </span>
                   <p className="mt-2 flex items-center justify-center gap-1.5 text-sm font-bold text-slate-800 sm:justify-start">
                     <Target className="h-4 w-4 shrink-0 text-amber-600" />
-                    <span className="truncate">{major || goalItem.targetMajor}</span>
+                    <span className="truncate">{showGoalEditor ? (major || goalItem.targetMajor) : goalItem.targetMajor}</span>
                   </p>
                   <div className="mt-3">
                     <div className="mb-1 flex justify-between text-xs text-slate-600">
@@ -706,14 +706,18 @@ export function ProgressHubModal({
                 </div>
               </div>
 
+              {(() => {
+                const allParts = Array.isArray(goalItem.allParts) ? goalItem.allParts : [];
+                const unlockedParts = Array.isArray(goalItem.unlockedParts) ? goalItem.unlockedParts : [];
+                return (
               <div>
                 <h3 className="mb-2 text-xs font-bold text-slate-600">
-                  ชิ้นส่วนที่ประกอบร่างแล้ว ({goalItem.unlockedParts.length}/{goalItem.allParts.length})
+                  ชิ้นส่วนที่ประกอบร่างแล้ว ({unlockedParts.length}/{allParts.length})
                 </h3>
                 <div className="grid gap-2 sm:grid-cols-2">
-                  {goalItem.allParts.map((part, idx) => {
-                    const unlocked = Array.isArray(goalItem.unlockedParts)
-                      ? goalItem.unlockedParts.includes(part)
+                  {allParts.map((part, idx) => {
+                    const unlocked = unlockedParts.length > 0
+                      ? unlockedParts.includes(part)
                       : idx < goalItem.stage;
                     return (
                       <div
@@ -729,13 +733,23 @@ export function ProgressHubModal({
                   })}
                 </div>
               </div>
+                );
+              })()}
 
               {/* Collapsible goal/theme editor so viewing stays clutter-free */}
               {onSaveGoalItem && (
                 <div className="rounded-2xl border border-slate-200 bg-white">
                   <button
                     type="button"
-                    onClick={() => setShowGoalEditor((open) => !open)}
+                    onClick={() => {
+                      setShowGoalEditor((open) => {
+                        if (!open) {
+                          setMajor(goalItem.targetMajor || "");
+                          setTheme(goalItem.itemTheme || "rocket");
+                        }
+                        return !open;
+                      });
+                    }}
                     className="flex w-full items-center justify-between px-4 py-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
                   >
                     <span className="inline-flex items-center gap-2">

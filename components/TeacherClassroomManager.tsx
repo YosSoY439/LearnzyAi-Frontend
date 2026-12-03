@@ -161,7 +161,11 @@ export function TeacherClassroomManager({
   }, [applyRoster]);
 
   useEffect(() => {
-    void Promise.resolve().then(() => loadRoster(classroomId));
+    void Promise.resolve().then(() => {
+      setMode("none");
+      setQrModal(null);
+      void loadRoster(classroomId);
+    });
     if (!classroomId) return;
     const timer = window.setInterval(() => {
       if (typeof document !== "undefined" && document.hidden) return;
@@ -474,14 +478,21 @@ export function TeacherClassroomManager({
     setStudentBusy(true);
     const seq = ++rosterSeqRef.current;
     try {
-      const res = await authFetch(`${API_URL}/teacher/classrooms/${classroomId}/students/batch`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ studentIds: studentsToAdd.map((s) => s.id) }),
-      });
-      const data = await readJsonSafe<RosterResponse & { message?: string }>(res);
-      if (!res.ok) throw new Error(data.message || "เพิ่มนักเรียนทั้งหมดไม่สำเร็จ");
-      if (seq === rosterSeqRef.current) applyRoster(data);
+      const allIds = studentsToAdd.map((s) => s.id);
+      let latestRoster: Partial<RosterResponse> | null = null;
+      // แบ่งส่งทีละไม่เกิน 500 คนตามเพดาน API เพื่อให้โรงเรียนขนาดใหญ่กดเพิ่มทั้งหมดได้ไม่ติด 400
+      for (let i = 0; i < allIds.length; i += 500) {
+        const chunk = allIds.slice(i, i + 500);
+        const res = await authFetch(`${API_URL}/teacher/classrooms/${classroomId}/students/batch`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ studentIds: chunk }),
+        });
+        const data = await readJsonSafe<RosterResponse & { message?: string }>(res);
+        if (!res.ok) throw new Error(data.message || "เพิ่มนักเรียนทั้งหมดไม่สำเร็จ");
+        latestRoster = data;
+      }
+      if (latestRoster && seq === rosterSeqRef.current) applyRoster(latestRoster);
       onRosterChanged?.();
       onNotify(`เพิ่มนักเรียน ${count} คน (${scopeLabel}) เข้าห้องเรียนนี้เรียบร้อยแล้ว`);
     } catch (cause) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -49,6 +49,18 @@ export default function LoginPage() {
     if (msg.trim()) feedback.error(msg);
   }, [feedback]);
 
+  // รองรับ QR/ลิงก์ /login?code=XXXXXX ให้เก็บรหัสห้องเรียนไว้ใช้ทันทีหลังล็อกอิน
+  useEffect(() => {
+    try {
+      const code = (new URLSearchParams(window.location.search).get("code") || "").trim().toUpperCase();
+      if (/^[A-Z0-9]{4,12}$/.test(code)) {
+        window.sessionStorage.setItem("learnzy-pending-join-code", code);
+      }
+    } catch {
+      // ignore storage error
+    }
+  }, []);
+
   const redirectByRole = (user: AuthUser) => {
     if (user.role === "ADMIN") router.replace("/school");
     else if (user.role === "TEACHER") router.replace("/teacher");
@@ -79,6 +91,7 @@ export default function LoginPage() {
 
   const handleCheckPin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (busy) return;
     const clean = pinInput.trim();
     if (!clean) return;
     setBusy(true);
@@ -109,6 +122,7 @@ export default function LoginPage() {
 
   const handleRegisterWithPin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (busy) return;
     if (!pendingPin.trim() || !registerName.trim()) return;
     setBusy(true);
     try {
@@ -135,12 +149,13 @@ export default function LoginPage() {
 
   const handleStaffLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     try {
       const response = await fetch(`${API_URL}/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ username: username.trim(), password }),
       });
       const data = await readJsonSafe<{ token?: string; user?: AuthUser; message?: string; error?: string }>(response);
       if (!response.ok || !data.token || !data.user) {
@@ -177,15 +192,17 @@ export default function LoginPage() {
             <div className="mb-4 grid grid-cols-2 rounded-2xl bg-slate-100 p-1 text-xs sm:mb-5">
               <button
                 type="button"
-                onClick={() => setMode("student")}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 font-semibold transition sm:py-2 ${mode === "student" ? "bg-white text-blue-700 shadow-xs" : "text-slate-500 hover:text-slate-700"}`}
+                disabled={busy}
+                onClick={() => { setMode("student"); setPinStep("enter"); setPendingPin(""); setRegisterName(""); }}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 font-semibold transition disabled:opacity-50 sm:py-2 ${mode === "student" ? "bg-white text-blue-700 shadow-xs" : "text-slate-500 hover:text-slate-700"}`}
               >
                 <GraduationCap className="h-3.5 w-3.5" /> นักเรียน
               </button>
               <button
                 type="button"
-                onClick={() => setMode("login")}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 font-semibold transition sm:py-2 ${mode === "login" ? "bg-white text-blue-700 shadow-xs" : "text-slate-500 hover:text-slate-700"}`}
+                disabled={busy}
+                onClick={() => { setMode("login"); setPinStep("enter"); setPendingPin(""); setRegisterName(""); }}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 font-semibold transition disabled:opacity-50 sm:py-2 ${mode === "login" ? "bg-white text-blue-700 shadow-xs" : "text-slate-500 hover:text-slate-700"}`}
               >
                 <LogIn className="h-3.5 w-3.5" /> ครู / ผู้ดูแล รร.
               </button>
@@ -242,8 +259,9 @@ export default function LoginPage() {
                       </p>
                       <button
                         type="button"
-                        onClick={() => setPinStep("enter")}
-                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-600 hover:bg-white"
+                        disabled={busy}
+                        onClick={() => { setPinStep("enter"); setPendingPin(""); setRegisterName(""); }}
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-600 hover:bg-white disabled:opacity-40"
                       >
                         <ArrowLeft className="h-3 w-3" /> เปลี่ยน PIN
                       </button>

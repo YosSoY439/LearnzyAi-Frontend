@@ -52,15 +52,17 @@ export function getStoredUser(): AuthUser | null {
 function clearCachedStudentState() {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.removeItem("learnzy-chat-messages-v1");
     window.localStorage.removeItem("learnzy-student-profile-v1");
-    window.localStorage.removeItem("learnzy-student-activity-v1");
-    window.localStorage.removeItem("learnzy-classroom-id-v1");
     window.localStorage.removeItem("learnzy-teacher-classroom-id-v1");
     const keysToRemove: string[] = [];
     for (let i = 0; i < window.localStorage.length; i++) {
       const k = window.localStorage.key(i);
-      if (k && (k.startsWith("learnzy-topic-progress-v1") || k.startsWith("learnzy-learning-progress-v1"))) {
+      if (
+        k &&
+        (k.startsWith("learnzy-chat-archives-v1:") ||
+          k.startsWith("learnzy-archive-cursor-v1:") ||
+          k.startsWith("learnzy-gamify-v1:"))
+      ) {
         keysToRemove.push(k);
       }
     }
@@ -104,6 +106,15 @@ export function saveAuthSession(token: string, user: AuthUser) {
 
 export function clearAuthSession() {
   if (typeof window === "undefined") return;
+  const token = getAuthToken();
+  if (token) {
+    // Best-effort server token revocation on logout (protects shared computer-lab machines)
+    void fetch(`${API_URL}/auth/logout`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      keepalive: true,
+    }).catch(() => undefined);
+  }
   try {
     window.localStorage.removeItem(AUTH_TOKEN_KEY);
     window.localStorage.removeItem(AUTH_USER_KEY);

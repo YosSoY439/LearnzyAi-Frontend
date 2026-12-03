@@ -58,9 +58,8 @@ export function GuestChatbotView() {
 
   const sendGuestQuestion = async (rawText: string) => {
     const clean = rawText.trim();
-    if (!clean || isSending) return;
+    if (!clean || isSending || requestAbortRef.current) return;
 
-    requestAbortRef.current?.abort();
     const controller = new AbortController();
     requestAbortRef.current = controller;
 

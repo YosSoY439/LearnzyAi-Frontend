@@ -96,9 +96,10 @@ export function cleanLatexMath(text: string): string {
     .replace(/\$\$([^$]+)\$\$/g, "$1")
     .replace(/\$(?!\s*\d+(?:[.,]\d+)?(?:\s|$))([^$\n]+)\$/g, "$1")
     .replace(/\\\[|\\\]|\\\(|\\\)/g, "")
-    // คำสั่งข้อความและฟังก์ชันมาตรฐาน
+    // คำสั่งข้อความและฟังก์ชันมาตรฐาน (ใส่ lookahead กันตัด \left/\right ออกจาก \leftarrow/\rightarrow)
     .replace(/\\(?:text|mathrm|mathbf|mathit|operatorname)\s*\{([^{}]*)\}/g, "$1")
-    .replace(/\\(?:left|right|big|Big|quad|qquad|,|;|!)/g, "");
+    .replace(/\\(?:left|right|big|Big|quad|qquad)(?![A-Za-z])/g, "")
+    .replace(/\\[,;!]/g, "");
 
   // แปลง \sqrt ก่อน \frac (สูงสุด 3 รอบ) เพื่อรองรับรูปซ้อนเช่น \frac{\sqrt{2}}{2}
   for (let pass = 0; pass < 3; pass++) {

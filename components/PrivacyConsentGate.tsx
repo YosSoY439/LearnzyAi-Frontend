@@ -213,6 +213,7 @@ export function PrivacyConsentGate({ children }: { children?: ReactNode }) {
   const openPrintableGuardianForm = () => {
     const popup = window.open("", "_blank", "width=760,height=860");
     if (!popup) return;
+    popup.opener = null;
     const studentLabel = escapeHtml(userDisplay || "......................................................");
     const today = escapeHtml(new Date().toLocaleDateString("th-TH", { dateStyle: "long" }));
     popup.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8" />
@@ -245,10 +246,11 @@ export function PrivacyConsentGate({ children }: { children?: ReactNode }) {
         <div>ลงชื่อ ..................................................<br/>(..................................................) <br/>นักเรียน</div>
       </div>
       <p class="no-print" style="margin-top:28px;text-align:center;">
-        <button onclick="window.print()" style="padding:10px 22px;border-radius:10px;border:0;background:#2563eb;color:#fff;font-weight:700;cursor:pointer;">พิมพ์ / บันทึกเป็น PDF</button>
+        <button id="learnzy-print-btn" type="button" style="padding:10px 22px;border-radius:10px;border:0;background:#2563eb;color:#fff;font-weight:700;cursor:pointer;">พิมพ์ / บันทึกเป็น PDF</button>
       </p>
       </body></html>`);
     popup.document.close();
+    popup.document.getElementById("learnzy-print-btn")?.addEventListener("click", () => popup.print());
   };
 
   if (!isVisible) return <>{children}</>;

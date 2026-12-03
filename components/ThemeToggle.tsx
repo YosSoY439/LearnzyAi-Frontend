@@ -42,17 +42,23 @@ function subscribeTheme(callback: () => void) {
     memoryTheme = null;
     callback();
   };
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key === THEME_STORAGE_KEY || event.key === "learnzy-cookie-consent-v1") {
+      memoryTheme = null;
+      callback();
+    }
+  };
   const onThemeEvent = (event: Event) => {
     if (!(event instanceof CustomEvent) || !event.detail?.local) {
       memoryTheme = null;
     }
     callback();
   };
-  window.addEventListener("storage", onExternalReset);
+  window.addEventListener("storage", onStorage);
   window.addEventListener(COOKIE_CONSENT_CHANGE_EVENT, onExternalReset);
   window.addEventListener(THEME_EVENT, onThemeEvent);
   return () => {
-    window.removeEventListener("storage", onExternalReset);
+    window.removeEventListener("storage", onStorage);
     window.removeEventListener(COOKIE_CONSENT_CHANGE_EVENT, onExternalReset);
     window.removeEventListener(THEME_EVENT, onThemeEvent);
   };

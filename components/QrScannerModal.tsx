@@ -158,13 +158,15 @@ export function QrScannerModal({
         const found = jsQR(data.data, w, h, { inversionAttempts: "attemptBoth" });
         const code = found?.data ? extractJoinCodeFromQr(found.data) : null;
         if (code) {
-          onDetected(code);
+          onDetectedRef.current(code);
         } else {
           setCameraError("ไม่พบรหัสห้องเรียน Learnzy ในรูปภาพนี้ กรุณาลองถ่ายให้ชัดขึ้น");
         }
       };
+      img.onerror = () => setCameraError("ไม่สามารถอ่านไฟล์รูปภาพนี้ได้");
       img.src = src;
     };
+    reader.onerror = () => setCameraError("ไม่สามารถอ่านไฟล์รูปภาพนี้ได้");
     reader.readAsDataURL(file);
   };
 

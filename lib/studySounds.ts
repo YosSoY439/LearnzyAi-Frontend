@@ -12,8 +12,13 @@ function ensureResetListener() {
   if (typeof window === "undefined" || consentListenerBound) return;
   consentListenerBound = true;
   const reset = () => { memorySoundEnabled = null; };
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key === SOUND_PREF_KEY || event.key === "learnzy-cookie-consent-v1") {
+      memorySoundEnabled = null;
+    }
+  };
   window.addEventListener(COOKIE_CONSENT_CHANGE_EVENT, reset);
-  window.addEventListener("storage", reset);
+  window.addEventListener("storage", onStorage);
 }
 
 function getAudioContext(): AudioContext | null {

@@ -36,7 +36,6 @@ import { useFeedback } from "@/components/FeedbackProvider";
 import { cleanLatexMath } from "@/lib/formatMath";
 
 const MAX_HISTORY_MESSAGES = 20;
-const STUDENT_PROFILE_KEY = "learnzy-student-profile-v1";
 const CHAT_ARCHIVES_KEY = "learnzy-chat-archives-v1";
 const CHAT_ARCHIVE_CURSOR_KEY = "learnzy-archive-cursor-v1";
 const MAX_SAVED_ARCHIVES = 15;
@@ -781,6 +780,8 @@ export default function ChatPage() {
   }, [isTeacherChatOpen]);
 
   useEffect(() => () => {
+    requestControllerRef.current?.abort();
+    requestControllerRef.current = null;
     if (activitySyncTimerRef.current !== null) {
       window.clearTimeout(activitySyncTimerRef.current);
       activitySyncTimerRef.current = null;
@@ -788,8 +789,18 @@ export default function ChatPage() {
     revokeDocumentBlobUrls();
   }, [revokeDocumentBlobUrls]);
 
+  const resetTurnTelemetry = useCallback(() => {
+    messageWasPastedRef.current = false;
+    pastedCharsThisTurnRef.current = 0;
+    turnEditCountRef.current = 0;
+    turnStartMillisRef.current = 0;
+    turnTabSwitchCountRef.current = 0;
+    turnAwaySecondsRef.current = 0;
+    awayStartedAtRef.current = 0;
+  }, []);
+
   useEffect(() => {
-    if (!authUser || !isChatRestored) return;
+    if (!authUser || !classroomId) return;
     const markAway = () => {
       if (awayStartedAtRef.current > 0) return;
       awayStartedAtRef.current = nowMillis();
@@ -814,7 +825,7 @@ export default function ChatPage() {
       window.removeEventListener("focus", markReturned);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [authUser, isChatRestored]);
+  }, [authUser, classroomId]);
 
   useEffect(() => {
     const el = chatInputRef.current;
@@ -854,6 +865,8 @@ export default function ChatPage() {
         const me = (await res.json()) as AuthUser;
         if (cancelled) return;
         setAuthUser(me);
+        // ซิงก์ข้อมูลผู้ใช้กลับ localStorage เสมอเพื่อให้ PrivacyConsentGate และแท็บอื่นเห็นสถานะล่าสุด
+        if (token) saveAuthSession(token, me);
         const synced = {
           name: me.displayName,
           gradeLevel: me.gradeLevel || "ม.5",
@@ -910,13 +923,15 @@ export default function ChatPage() {
           const roomCursorKey = `${CHAT_ARCHIVE_CURSOR_KEY}:${authUserId}:${classroomId}`;
           let storedArchives: SavedChatSession[] = [];
           let storedCursor = 0;
-          try {
-            const raw = window.localStorage.getItem(roomArchiveKey);
-            const parsed = raw ? (JSON.parse(raw) as SavedChatSession[]) : [];
-            if (Array.isArray(parsed)) storedArchives = parsed;
-            storedCursor = Number(window.localStorage.getItem(roomCursorKey)) || 0;
-          } catch {
-            storedArchives = [];
+          if (hasPreferenceStorageConsent()) {
+            try {
+              const raw = window.localStorage.getItem(roomArchiveKey);
+              const parsed = raw ? (JSON.parse(raw) as SavedChatSession[]) : [];
+              if (Array.isArray(parsed)) storedArchives = parsed;
+              storedCursor = Number(window.localStorage.getItem(roomCursorKey)) || 0;
+            } catch {
+              storedArchives = [];
+            }
           }
           const maxArchivedDbId = storedArchives.reduce((maxId, session) => {
             const sessionMax = session.messages.reduce((mMax, msg) => Math.max(mMax, parseDbMessageId(msg.id)), 0);
@@ -943,10 +958,16 @@ export default function ChatPage() {
               if (hasPreferenceStorageConsent()) {
                 try {
                   window.localStorage.setItem(roomArchiveKey, JSON.stringify(nextArchives));
-                  if (nextCursor > 0) window.localStorage.setItem(roomCursorKey, String(nextCursor));
                 } catch {
                   // ignore storage quota errors
                 }
+              }
+            }
+            if (nextCursor > storedCursor && hasPreferenceStorageConsent()) {
+              try {
+                window.localStorage.setItem(roomCursorKey, String(nextCursor));
+              } catch {
+                // ignore
               }
             }
           }
@@ -1018,13 +1039,13 @@ export default function ChatPage() {
     setProfileDraft(defaultStudentProfile);
   };
 
-  const loadStudentClassrooms = useCallback(async (showFeedback = false) => {
+  const loadStudentClassrooms = useCallback(async (showFeedback = false, autoSelect = true) => {
     if (!authUser) {
       setClassrooms([]);
       setJoinRequests([]);
       setOpenClassrooms([]);
       setClassroomId(null);
-      setClassroomsLoaded(true);
+      if (authChecked) setClassroomsLoaded(true);
       setClassroomsLoading(false);
       return;
     }
@@ -1071,6 +1092,7 @@ export default function ChatPage() {
 
       setClassroomId((current) => {
         if (current && list.some((room) => room.id === current)) return current;
+        if (!autoSelect) return null;
         if (sessionRoomId && list.some((room) => room.id === sessionRoomId)) return sessionRoomId;
         // สำหรับนักเรียน: ต้องเลือกห้องเรียนเองก่อนเริ่มแชต ไม่เข้าห้องอัตโนมัติตอนล็อกอินใหม่
         if (authUser.role === "STUDENT") return null;
@@ -1081,7 +1103,7 @@ export default function ChatPage() {
     } finally {
       setClassroomsLoading(false);
     }
-  }, [authUser, feedback]);
+  }, [authChecked, authUser, feedback]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1095,7 +1117,8 @@ export default function ChatPage() {
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
-      const urlCode = (params.get("code") || "").trim().toUpperCase();
+      const rawUrlCode = (params.get("code") || "").trim().toUpperCase();
+      const urlCode = /^[A-Z0-9]{4,12}$/.test(rawUrlCode) ? rawUrlCode : "";
       if (!authUser) {
         if (urlCode) {
           window.sessionStorage.setItem("learnzy-pending-join-code", urlCode);
@@ -1103,7 +1126,8 @@ export default function ChatPage() {
         return;
       }
       if (authUser.role !== "STUDENT") return;
-      const storedCode = (window.sessionStorage.getItem("learnzy-pending-join-code") || "").trim().toUpperCase();
+      const rawStoredCode = (window.sessionStorage.getItem("learnzy-pending-join-code") || "").trim().toUpperCase();
+      const storedCode = /^[A-Z0-9]{4,12}$/.test(rawStoredCode) ? rawStoredCode : "";
       const candidate = urlCode || storedCode;
       if (candidate) {
         window.sessionStorage.removeItem("learnzy-pending-join-code");
@@ -1166,13 +1190,13 @@ export default function ChatPage() {
   };
 
   const joinOpenClassroom = async (room: StudentClassroom) => {
-    if (!room.joinCode || joiningOpenRoomId !== null) return;
+    if (!room.id || joiningOpenRoomId !== null) return;
     setJoiningOpenRoomId(room.id);
     try {
       const response = await authFetch(`${API_URL}/student/join-requests`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ joinCode: room.joinCode }),
+        body: JSON.stringify({ classroomId: room.id }),
       });
       const data = (await response.json().catch(() => ({}))) as StudentJoinRequest & { autoApproved?: boolean; message?: string; error?: string };
       if (!response.ok) {
@@ -1399,7 +1423,6 @@ export default function ChatPage() {
     };
     setStudentProfile(next);
     setProfileDraft(next);
-    try { window.localStorage.setItem(STUDENT_PROFILE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
     setIsProfileEditorOpen(false);
     if (authUser) {
       void authFetch(`${API_URL}/auth/me`, {
@@ -1535,28 +1558,34 @@ export default function ChatPage() {
     }
     const selectedClassroom = classrooms.find((classroom) => classroom.id === nextId);
     if (selectedClassroom?.gradeLevel) {
-      setStudentProfile((current) => {
-        const next = { ...current, gradeLevel: selectedClassroom.gradeLevel };
-        try { window.localStorage.setItem(STUDENT_PROFILE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-        return next;
-      });
+      setStudentProfile((current) => ({ ...current, gradeLevel: selectedClassroom.gradeLevel }));
     }
+    docReqSeqRef.current += 1;
+    resetTurnTelemetry();
     setStudentDocuments([]);
     setDocumentsLoadedForRoomId(null);
     setActiveDocumentId(null);
+    setIsDocumentOpen(false);
+    setProgressHubTab(null);
     setMessages([welcomeMessage]);
     setTopicProgress({});
     setServerActiveTopic(null);
     setIsTeacherChatOpen(false);
     setTeacherMessages([]);
+    setTeacherInput("");
+    setStudentChatAttachment(null);
+    setTeacherChatError("");
+    setTeacherChatLightbox(null);
+    setStudentMsgActionMenu(null);
     setViewingArchiveId(null);
     setIsNewChatModalOpen(false);
     try {
       const url = `${window.location.pathname}${window.location.search}`;
+      const baseState = (window.history.state && typeof window.history.state === "object") ? window.history.state : {};
       if (window.history.state?.learnzyView === "room") {
-        window.history.replaceState({ learnzyView: "room", roomId: nextId }, "", url);
+        window.history.replaceState({ ...baseState, learnzyView: "room", roomId: nextId }, "", url);
       } else {
-        window.history.pushState({ learnzyView: "room", roomId: nextId }, "", url);
+        window.history.pushState({ ...baseState, learnzyView: "room", roomId: nextId }, "", url);
       }
     } catch {
       // ignore history errors
@@ -1566,6 +1595,8 @@ export default function ChatPage() {
   const leaveClassroomSelection = useCallback(() => {
     requestControllerRef.current?.abort();
     requestControllerRef.current = null;
+    docReqSeqRef.current += 1;
+    resetTurnTelemetry();
     revokeDocumentBlobUrls();
     setIsLoading(false);
     setPendingImage(null);
@@ -1576,10 +1607,19 @@ export default function ChatPage() {
     setStudentDocuments([]);
     setDocumentsLoadedForRoomId(null);
     setActiveDocumentId(null);
+    setIsDocumentOpen(false);
+    setProgressHubTab(null);
+    setIsProfileEditorOpen(false);
+    setIsNewChatModalOpen(false);
     setClassroomId(null);
     setIsTeacherChatOpen(false);
     setIsSidebarOpen(false);
     setTeacherMessages([]);
+    setTeacherInput("");
+    setStudentChatAttachment(null);
+    setTeacherChatError("");
+    setTeacherChatLightbox(null);
+    setStudentMsgActionMenu(null);
     if (authUser) {
       try {
         window.sessionStorage.removeItem(`learnzy-active-room:${authUser.id}`);
@@ -1587,10 +1627,14 @@ export default function ChatPage() {
         // ignore
       }
     }
-    void loadStudentClassrooms(false);
-  }, [authUser, loadStudentClassrooms, revokeDocumentBlobUrls]);
+    void loadStudentClassrooms(false, false);
+  }, [authUser, loadStudentClassrooms, resetTurnTelemetry, revokeDocumentBlobUrls]);
 
   const handleBackToRooms = () => {
+    isSidebarOpenRef.current = false;
+    isTeacherChatOpenRef.current = false;
+    setIsSidebarOpen(false);
+    setIsTeacherChatOpen(false);
     if (typeof window !== "undefined" && window.history.state?.learnzyView === "room") {
       window.history.back();
       return;
@@ -1613,7 +1657,8 @@ export default function ChatPage() {
       if (hadOverlay && classroomId !== null) {
         try {
           const url = `${window.location.pathname}${window.location.search}`;
-          window.history.pushState({ learnzyView: "room", roomId: classroomId }, "", url);
+          const baseState = (window.history.state && typeof window.history.state === "object") ? window.history.state : {};
+          window.history.pushState({ ...baseState, learnzyView: "room", roomId: classroomId }, "", url);
         } catch {
           // ignore history errors
         }
@@ -2003,18 +2048,22 @@ export default function ChatPage() {
   ) => {
     const attachedImage = options?.includePendingImage === false ? null : pendingImage;
     const content = text.trim() || (attachedImage ? "ช่วยดูโจทย์ในรูปภาพนี้และชวนคิดทีละขั้นตอนหน่อยครับ" : "");
-    if ((!content && !attachedImage) || isLoading) return;
+    if ((!content && !attachedImage) || isLoading || requestControllerRef.current) return;
     if (!authUser) {
-      setError("กรุณาเข้าสู่ระบบก่อนเริ่มสนทนากับผู้ช่วยสอน (กดเข้าสู่ระบบด่วนด้านบนหรือไปหน้าเข้าสู่ระบบ)");
+      setError("กรุณาเข้าสู่ระบบก่อนเริ่มสนทนากับผู้ช่วยสอน");
       return;
     }
     if (!classroomId || !classrooms.some((room) => room.id === classroomId)) {
       setError("กรุณารอครูเพิ่มเข้าห้องเรียนและเลือกห้องเรียนก่อนเริ่มสนทนา");
       return;
     }
-    const baseMessages = options?.removeMessageId
-      ? messages.filter((item) => item.id !== options.removeMessageId)
-      : messages;
+    const baseMessages = (() => {
+      if (!options?.removeMessageId) return messages;
+      const errIdx = messages.findIndex((item) => item.id === options.removeMessageId);
+      if (errIdx < 0) return messages;
+      const prevIsSameUser = errIdx > 0 && messages[errIdx - 1].role === "user" && messages[errIdx - 1].content.trim() === content;
+      return messages.filter((_, idx) => idx !== errIdx && !(prevIsSameUser && idx === errIdx - 1));
+    })();
     const previousTopic = getCurrentTopic(baseMessages);
     const previousLearningTopic = previousTopic.turnCount > 0 ? previousTopic : null;
     const messageTopic = identifyTopic(content, previousLearningTopic);
@@ -2062,6 +2111,7 @@ export default function ChatPage() {
     const effectiveBossRound = options?.bossRoundOverride ?? (bossBattle.active ? bossBattle.round : 0);
 
     const applyServerMeta = (data: Record<string, unknown>) => {
+      if (controller.signal.aborted) return;
       const replyText = String(data.reply || "");
       let quickQuiz: QuickQuizData | undefined;
       if (data.quickQuiz && typeof data.quickQuiz === "object") {
@@ -2459,7 +2509,7 @@ export default function ChatPage() {
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
     feedback.success("ดาวน์โหลดโน้ตสรุปการเรียน (.txt) เรียบร้อยแล้ว", "บันทึกโน้ตแล้ว");
   };
 
@@ -2560,7 +2610,7 @@ export default function ChatPage() {
     setQuizAnswers({});
     setBossBattle({ active: false, hp: 3, maxHp: 3, round: 1, hitShake: false });
     setComboStreak(0);
-    messageWasPastedRef.current = false;
+    resetTurnTelemetry();
 
     if (resetProgressWithChat) {
       setTopicProgress({});
@@ -2998,7 +3048,7 @@ export default function ChatPage() {
 
             <button
               type="button"
-              disabled={isLoading}
+              disabled={isLoading || bossBattle.active}
               onClick={() => {
                 startBossBattle();
                 setIsSidebarOpen(false);
@@ -3913,7 +3963,7 @@ export default function ChatPage() {
                         )}
                       </div>
                     ) : message.role === "assistant"
-                      ? (message.content ? <AssistantContent content={message.content} onExplainStep={handleExplainStep} /> : (
+                      ? (message.content ? <AssistantContent content={message.content} onExplainStep={activeArchive ? undefined : handleExplainStep} /> : (
                         <span className="inline-flex items-center gap-2 py-0.5">
                           <span className="h-2 w-2 animate-bounce rounded-full bg-blue-500" />
                           <span className="h-2 w-2 animate-bounce rounded-full bg-teal-500 [animation-delay:120ms]" />
