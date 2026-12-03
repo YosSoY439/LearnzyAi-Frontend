@@ -23,6 +23,7 @@
  html {
    min-height: 100%;
    overflow-x: clip;
+   overscroll-behavior: none;
    background: var(--background);
  }
 
@@ -48,6 +49,7 @@
    isolation: isolate;
    min-height: 100vh;
    overflow-x: clip;
+   overscroll-behavior: none;
    background-color: var(--background);
    color: var(--foreground);
    font-family: var(--font-noto-sans-thai), "Noto Sans Thai", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -934,6 +936,12 @@
 
  @media (max-width: 639px) {
    .cosmo-shell.mobile-edge-shell {
+     position: fixed;
+     inset: 0;
+     width: 100%;
+     height: 100dvh;
+     max-height: 100dvh;
+     overscroll-behavior: none;
      border-width: 0;
      border-radius: 0;
      box-shadow: none;

@@ -3215,8 +3215,8 @@ export default function ChatPage() {
   );
 
   return (
-    <main className="flex min-h-[100dvh] flex-col items-center justify-center p-0 sm:min-h-screen sm:px-4 sm:py-3">
-      <section className="cosmo-shell mobile-edge-shell fixed inset-0 flex w-full flex-col overflow-hidden sm:static sm:mx-auto sm:h-[calc(100dvh-1.75rem)] sm:min-h-[620px] sm:max-w-[1440px] sm:rounded-[1.75rem] lg:w-[86vw] xl:w-[82vw]">
+    <main className="flex h-[100dvh] flex-col items-center justify-center overflow-hidden p-0 sm:h-auto sm:min-h-screen sm:overflow-visible sm:px-4 sm:py-3">
+      <section className="cosmo-shell mobile-edge-shell flex h-[100dvh] w-full flex-col overflow-hidden sm:mx-auto sm:h-[calc(100dvh-1.75rem)] sm:min-h-[620px] sm:max-w-[1440px] sm:rounded-[1.75rem] lg:w-[86vw] xl:w-[82vw]">
         {/* แถบสีแบรนด์ 4 ช่องแบบสีพื้นเรียบ (ไม่ไล่เฟด) เพิ่มความสดใสน่าเรียน */}
         <div className="grid h-1 w-full shrink-0 grid-cols-4 sm:h-1.5" aria-hidden="true">
           <span className="bg-blue-500" />
@@ -3767,7 +3767,7 @@ export default function ChatPage() {
         )}
 
         {/* Scrollable Study Chat Stream */}
-        <div className="flex-1 overflow-y-auto px-3 py-3.5 sm:px-8 sm:py-5">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-3.5 sm:px-8 sm:py-5">
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 sm:gap-4">
             {/* Hero Mascot Welcome Card (ย่ออัตโนมัติบนมือถือเมื่อเริ่มคุยแล้ว เพื่อคืนพื้นที่ให้แชต) */}
             {!activeArchive && (
