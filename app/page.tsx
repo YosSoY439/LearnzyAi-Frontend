@@ -3,7 +3,7 @@
 import { ChangeEvent, ClipboardEvent, DragEvent, FormEvent, KeyboardEvent, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowUp, Award, BookOpen, Camera, Check, CheckCheck, Clock3, Compass, Cookie, Copy, Download, Flame, GraduationCap, Heart, HelpCircle, History, Image as ImageIcon, KeyRound, LockOpen, LogIn, LogOut,
+  ArrowLeft, ArrowUp, Award, BookOpen, Camera, Check, CheckCheck, Clock3, Compass, Cookie, Copy, Download, Flame, GraduationCap, Heart, HelpCircle, History, Image as ImageIcon, KeyRound, LockOpen, LogIn, LogOut,
   Menu, MessageSquarePlus, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Paperclip, Plus, QrCode, RefreshCw, School, Send, ShieldAlert, Sparkles, Square, Swords, ThumbsDown, ThumbsUp, Trash2, Trophy, Undo2, UploadCloud, UserRound, FileText,
   MessageCircle, Volume2, VolumeX, X, UserRoundCog,
 } from "lucide-react";
@@ -1567,9 +1567,19 @@ export default function ChatPage() {
     setTeacherMessages([]);
     setViewingArchiveId(null);
     setIsNewChatModalOpen(false);
+    try {
+      const url = `${window.location.pathname}${window.location.search}`;
+      if (window.history.state?.learnzyView === "room") {
+        window.history.replaceState({ learnzyView: "room", roomId: nextId }, "", url);
+      } else {
+        window.history.pushState({ learnzyView: "room", roomId: nextId }, "", url);
+      }
+    } catch {
+      // ignore history errors
+    }
   };
 
-  const leaveClassroomSelection = () => {
+  const leaveClassroomSelection = useCallback(() => {
     requestControllerRef.current?.abort();
     requestControllerRef.current = null;
     revokeDocumentBlobUrls();
@@ -1584,6 +1594,7 @@ export default function ChatPage() {
     setActiveDocumentId(null);
     setClassroomId(null);
     setIsTeacherChatOpen(false);
+    setIsSidebarOpen(false);
     setTeacherMessages([]);
     if (authUser) {
       try {
@@ -1592,7 +1603,35 @@ export default function ChatPage() {
         // ignore
       }
     }
+    void loadStudentClassrooms(false);
+  }, [authUser, loadStudentClassrooms, revokeDocumentBlobUrls]);
+
+  const handleBackToRooms = () => {
+    if (typeof window !== "undefined" && window.history.state?.learnzyView === "room") {
+      window.history.back();
+      return;
+    }
+    leaveClassroomSelection();
   };
+
+  // รองรับการปัดย้อนกลับ (Swipe Back) บนมือถือให้ถอยกลับมาหน้าเลือกห้องเรียนแทนที่จะเด้งออก
+  useEffect(() => {
+    const onPopState = () => {
+      if (isTeacherChatOpen) {
+        setIsTeacherChatOpen(false);
+        return;
+      }
+      if (isSidebarOpen) {
+        setIsSidebarOpen(false);
+        return;
+      }
+      if (classroomId !== null) {
+        leaveClassroomSelection();
+      }
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [classroomId, isSidebarOpen, isTeacherChatOpen, leaveClassroomSelection]);
 
   const requestDocuments = async () => {
     setIsDocumentOpen(true);
@@ -2726,12 +2765,12 @@ export default function ChatPage() {
               <button
                 type="button"
                 onClick={() => {
-                  leaveClassroomSelection();
                   setIsSidebarOpen(false);
+                  handleBackToRooms();
                 }}
-                className="w-full rounded-xl border border-slate-200 bg-white py-1.5 text-[11px] font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-1.5 text-[11px] font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
               >
-                เปลี่ยนห้องเรียน
+                <ArrowLeft className="h-3.5 w-3.5" /> กลับไปเลือกห้องเรียนอื่น
               </button>
             </div>
           ) : (
@@ -3110,7 +3149,18 @@ export default function ChatPage() {
 
         {/* แถบหัวเว็บขนาดกะทัดรัดเฉพาะจอมือถือ/แท็บเล็ต (< lg) พร้อมปุ่มความคืบหน้า คุยกับครู และเริ่มแชตใหม่ */}
         <header className="flex shrink-0 items-center justify-between gap-1.5 border-b border-amber-200/70 bg-white px-2.5 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:gap-2 sm:px-4 sm:py-2.5 lg:hidden">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
+            {canChat && (
+              <button
+                type="button"
+                onClick={handleBackToRooms}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-blue-50 hover:text-blue-700"
+                aria-label="กลับไปเลือกห้องเรียน"
+                title="กลับไปเลือกห้องเรียนอื่น"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setIsSidebarOpen(true)}

@@ -50,9 +50,9 @@ export default function LoginPage() {
   }, [feedback]);
 
   const redirectByRole = (user: AuthUser) => {
-    if (user.role === "ADMIN") router.push("/school");
-    else if (user.role === "TEACHER") router.push("/teacher");
-    else router.push("/");
+    if (user.role === "ADMIN") router.replace("/school");
+    else if (user.role === "TEACHER") router.replace("/teacher");
+    else router.replace("/");
   };
 
   const finishStudentPinAuth = (data: PinAuthResponse) => {
@@ -75,7 +75,7 @@ export default function LoginPage() {
     } else {
       feedback.success(`ยินดีต้อนรับกลับมา ${data.user.displayName}!`, "เข้าสู่ระบบสำเร็จ");
     }
-    router.push("/");
+    router.replace("/");
   };
 
   const handleCheckPin = async (event: FormEvent<HTMLFormElement>) => {
