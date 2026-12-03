@@ -51,6 +51,40 @@ interface SavedChatSession {
   savedAt: string;
   messageCount: number;
   messages: ChatMessage[];
+  fingerprint?: string;
+}
+
+function parseDbMessageId(id: string): number {
+  const match = /^db-(\d+)$/.exec(id || "");
+  return match ? Number(match[1]) : 0;
+}
+
+function buildArchiveFingerprint(turns: ChatMessage[]): string {
+  if (turns.length === 0) return "";
+  const first = turns[0];
+  const last = turns[turns.length - 1];
+  return `${turns.length}|${first.role}:${first.content.trim().slice(0, 48)}|${last.role}:${last.content.trim().slice(0, 48)}`;
+}
+
+function createSavedSession(turns: ChatMessage[], fallbackTitle: string): SavedChatSession {
+  const firstUserTurn = turns.find((m) => m.role === "user" && m.content.trim());
+  const rawTitle = firstUserTurn?.content.trim() || fallbackTitle || "แชตทบทวนบทเรียน";
+  const cleanTitle = rawTitle.replace(/\s+/g, " ").slice(0, 44) + (rawTitle.length > 44 ? "…" : "");
+  const compactMessages: ChatMessage[] = turns.map((m) => ({
+    id: m.id,
+    role: m.role,
+    content: m.content,
+    hasImage: m.hasImage,
+    isError: m.isError,
+  }));
+  return {
+    id: `arch-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    title: cleanTitle,
+    savedAt: new Date().toISOString(),
+    messageCount: compactMessages.length,
+    messages: compactMessages,
+    fingerprint: buildArchiveFingerprint(compactMessages),
+  };
 }
 
 type ChatRole = "user" | "assistant";
@@ -859,9 +893,47 @@ export default function ChatPage() {
           activity?: Partial<StudentActivity>;
         }>(res);
         if (cancelled) return;
-        if (Array.isArray(data.messages)) {
-          setMessages(data.messages.length > 0 ? [welcomeMessage, ...data.messages] : [welcomeMessage]);
+        // เมื่อกลับมาเข้าเว็บ/เปิดห้องเรียน ให้เริ่มแชตใหม่เสมอ และย้ายประวัติแชตเดิมไปเก็บฝั่งซ้าย (คงความคืบหน้าไว้ครบ)
+        if (Array.isArray(data.messages) && data.messages.length > 0) {
+          const roomArchiveKey = `${CHAT_ARCHIVES_KEY}:${authUserId}:${classroomId}`;
+          let storedArchives: SavedChatSession[] = [];
+          try {
+            const raw = window.localStorage.getItem(roomArchiveKey);
+            const parsed = raw ? (JSON.parse(raw) as SavedChatSession[]) : [];
+            if (Array.isArray(parsed)) storedArchives = parsed;
+          } catch {
+            storedArchives = [];
+          }
+          const maxArchivedDbId = storedArchives.reduce((maxId, session) => {
+            const sessionMax = session.messages.reduce((mMax, msg) => Math.max(mMax, parseDbMessageId(msg.id)), 0);
+            return Math.max(maxId, sessionMax);
+          }, 0);
+          const unarchivedTurns = data.messages.filter((msg) => {
+            if (msg.id === "welcome") return false;
+            const dbId = parseDbMessageId(msg.id);
+            return dbId === 0 || dbId > maxArchivedDbId;
+          });
+          if (unarchivedTurns.length > 0) {
+            const fp = buildArchiveFingerprint(unarchivedTurns);
+            const alreadySaved = storedArchives.some(
+              (s) => (s.fingerprint || buildArchiveFingerprint(s.messages)) === fp,
+            );
+            if (!alreadySaved) {
+              const archived = createSavedSession(unarchivedTurns, "แชตครั้งก่อน");
+              const nextArchives = [archived, ...storedArchives].slice(0, MAX_SAVED_ARCHIVES);
+              setSavedChatSessions(nextArchives);
+              if (hasPreferenceStorageConsent()) {
+                try {
+                  window.localStorage.setItem(roomArchiveKey, JSON.stringify(nextArchives));
+                } catch {
+                  // ignore storage quota errors
+                }
+              }
+            }
+          }
         }
+        setMessages([welcomeMessage]);
+        setViewingArchiveId(null);
         const nextProgress: TopicProgressMap = {};
         if (data.progressByTopic && typeof data.progressByTopic === "object") {
           for (const [k, v] of Object.entries(data.progressByTopic)) {
@@ -2479,6 +2551,31 @@ export default function ChatPage() {
     }
   };
 
+  const openSavedArchive = (session: SavedChatSession) => {
+    const activeTurns = messages.filter((m) => m.id !== "welcome");
+    // เก็บแชตปัจจุบันเข้าประวัติฝั่งซ้ายเฉพาะเมื่อเริ่มคุยไปแล้วเท่านั้น (ถ้ายังไม่ได้เริ่มแชต ไม่ต้องเก็บ)
+    if (!viewingArchiveId && activeTurns.length > 0 && archiveStorageKey) {
+      const fp = buildArchiveFingerprint(activeTurns);
+      const alreadySaved = savedChatSessions.some(
+        (s) => (s.fingerprint || buildArchiveFingerprint(s.messages)) === fp,
+      );
+      if (!alreadySaved) {
+        const archived = createSavedSession(
+          activeTurns,
+          serverActiveTopic?.label || config.subjectName || "แชตทบทวนบทเรียน",
+        );
+        persistArchives([archived, ...savedChatSessions].slice(0, MAX_SAVED_ARCHIVES));
+      }
+      requestControllerRef.current?.abort();
+      requestControllerRef.current = null;
+      setMessages([welcomeMessage]);
+      setInput("");
+      setIsLoading(false);
+    }
+    setViewingArchiveId(session.id);
+    setIsSidebarOpen(false);
+  };
+
   const deleteSavedArchive = (sessionId: string) => {
     const next = savedChatSessions.filter((s) => s.id !== sessionId);
     persistArchives(next);
@@ -2506,26 +2603,10 @@ export default function ChatPage() {
     const shouldArchive = saveCurrentBeforeReset && nonWelcomeTurns.length > 0 && Boolean(archiveStorageKey);
 
     if (shouldArchive) {
-      const firstUserTurn = nonWelcomeTurns.find((m) => m.role === "user" && m.content.trim());
-      const rawTitle = serverActiveTopic?.label
-        || firstUserTurn?.content.trim()
-        || config.subjectName
-        || "แชตทบทวนบทเรียน";
-      const cleanTitle = rawTitle.replace(/\s+/g, " ").slice(0, 44) + (rawTitle.length > 44 ? "…" : "");
-      const compactMessages: ChatMessage[] = nonWelcomeTurns.map((m) => ({
-        id: m.id,
-        role: m.role,
-        content: m.content,
-        hasImage: m.hasImage,
-        isError: m.isError,
-      }));
-      const archived: SavedChatSession = {
-        id: `arch-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        title: cleanTitle,
-        savedAt: new Date().toISOString(),
-        messageCount: compactMessages.length,
-        messages: compactMessages,
-      };
+      const archived = createSavedSession(
+        nonWelcomeTurns,
+        serverActiveTopic?.label || config.subjectName || "แชตทบทวนบทเรียน",
+      );
       persistArchives([archived, ...savedChatSessions].slice(0, MAX_SAVED_ARCHIVES));
     }
 
@@ -3033,10 +3114,7 @@ export default function ChatPage() {
                     >
                       <button
                         type="button"
-                        onClick={() => {
-                          setViewingArchiveId(session.id);
-                          setIsSidebarOpen(false);
-                        }}
+                        onClick={() => openSavedArchive(session)}
                         className="min-w-0 flex-1 text-left"
                         title={`เปิดทบทวน: ${session.title}`}
                       >
