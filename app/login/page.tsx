@@ -189,7 +189,7 @@ export default function LoginPage() {
   });
 
   return (
-    <main className="flex min-h-[100dvh] items-center justify-center px-3 py-5 sm:px-4 sm:py-8">
+    <main className="flex min-h-[100dvh] items-center justify-center px-2.5 py-3 sm:px-4 sm:py-8">
       <div className="cosmo-shell w-full max-w-md overflow-hidden rounded-3xl sm:rounded-[2rem]">
         <div className="grid h-1.5 w-full grid-cols-4" aria-hidden="true">
           <span className="bg-blue-500" />
@@ -197,28 +197,28 @@ export default function LoginPage() {
           <span className="bg-amber-400" />
           <span className="bg-rose-400" />
         </div>
-        <div className="p-4 sm:p-7">
-          <div className="mb-4 flex flex-col items-center text-center sm:mb-5">
-            <LearnZyMascotFull size={104} className="animate-mascot-float drop-shadow-xs sm:h-[120px] sm:w-[120px]" />
+        <div className="p-3.5 sm:p-7">
+          <div className="mb-3 flex flex-col items-center text-center sm:mb-5">
+            <LearnZyMascotFull size={78} className="animate-mascot-float drop-shadow-xs sm:h-[120px] sm:w-[120px]" />
             <h1 className="sr-only">Learnzy</h1>
-            <p className="mt-1.5 text-xs font-medium text-slate-600">
+            <p className="mt-1 text-xs font-medium text-slate-600">
               ผู้ช่วยสอน AI ชวนคิดทีละขั้นสำหรับนักเรียนและคุณครู
             </p>
           </div>
 
-          <div className="cosmo-card rounded-2xl p-4 sm:rounded-3xl sm:p-6">
-            <div className="mb-5 grid grid-cols-2 rounded-2xl bg-slate-100 p-1 text-xs">
+          <div className="cosmo-card rounded-2xl p-3.5 sm:rounded-3xl sm:p-6">
+            <div className="mb-4 grid grid-cols-2 rounded-2xl bg-slate-100 p-1 text-xs sm:mb-5">
               <button
                 type="button"
                 onClick={() => setMode("student")}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 font-semibold transition ${mode === "student" ? "bg-white text-blue-700 shadow-xs" : "text-slate-500 hover:text-slate-700"}`}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 font-semibold transition sm:py-2 ${mode === "student" ? "bg-white text-blue-700 shadow-xs" : "text-slate-500 hover:text-slate-700"}`}
               >
                 <GraduationCap className="h-3.5 w-3.5" /> นักเรียน
               </button>
               <button
                 type="button"
                 onClick={() => setMode("login")}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 font-semibold transition ${mode === "login" ? "bg-white text-blue-700 shadow-xs" : "text-slate-500 hover:text-slate-700"}`}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 font-semibold transition sm:py-2 ${mode === "login" ? "bg-white text-blue-700 shadow-xs" : "text-slate-500 hover:text-slate-700"}`}
               >
                 <LogIn className="h-3.5 w-3.5" /> ครู / ผู้ดูแล รร.
               </button>

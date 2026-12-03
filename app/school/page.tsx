@@ -497,23 +497,45 @@ export default function SchoolPage() {
   }
 
   return (
-    <main className="min-h-screen px-3 py-5 pb-12 sm:px-6 sm:py-7">
+    <main className="min-h-screen px-2.5 py-3 pb-24 sm:px-6 sm:py-7 lg:pb-12">
       <div className="mx-auto max-w-7xl">
         {/* Header เรียบง่าย เน้นโรงเรียนและรายวิชา */}
-        <header className="cosmo-header-glass mb-5 flex flex-wrap items-center justify-between gap-3 rounded-3xl px-5 py-4 text-white sm:px-7">
-          <div className="flex items-center gap-3">
-            <LearnZyMascotAvatar size={44} className="shrink-0" />
-            <div>
-              <h1 className="text-lg font-extrabold tracking-tight sm:text-xl">{schoolNameBanner}</h1>
-              <p className="text-xs text-indigo-200">เพิ่มรายวิชาและกำหนดเนื้อหา เอกสาร และขอบเขตการเรียนรู้ในแต่ละวิชา</p>
+        <header className="cosmo-header-glass mb-4 flex flex-col gap-3 rounded-2xl px-4 py-3 text-white sm:mb-5 sm:rounded-3xl sm:px-7 sm:py-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+              <LearnZyMascotAvatar size={38} className="shrink-0 sm:h-11 sm:w-11" />
+              <div className="min-w-0">
+                <h1 className="truncate text-base font-extrabold tracking-tight sm:text-xl">{schoolNameBanner}</h1>
+                <p className="truncate text-[11px] text-indigo-200 sm:text-xs">จัดการรายวิชา เอกสาร ครูผู้สอน และนักเรียน</p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
+              <ThemeToggle />
+              <button
+                type="button"
+                aria-label="ออกจากระบบ"
+                onClick={() => {
+                  clearAuthSession();
+                  setAuthUser(null);
+                  setClassrooms([]);
+                  setSchoolTeachers([]);
+                  setCourse(EMPTY_COURSE);
+                  setDocuments([]);
+                  setSelectedId(null);
+                  setSchoolNameBanner("โรงเรียนสาธิต Learnzy");
+                }}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/10 text-indigo-100 hover:bg-white/20"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <ThemeToggle />
-            <Link href="/teacher" className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/20">
-              ไปหน้าครูผู้สอน <ArrowRight className="h-3.5 w-3.5" />
+            <div className="hidden lg:block"><ThemeToggle /></div>
+            <Link href="/teacher" className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20 sm:px-3.5 sm:py-2">
+              ไปหน้าครู <ArrowRight className="h-3.5 w-3.5" />
             </Link>
-            <Link href="/" className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-2 text-xs text-indigo-100 hover:bg-white/15">
+            <Link href="/" className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-indigo-100 hover:bg-white/15 sm:py-2">
               <ArrowLeft className="h-3.5 w-3.5" /> หน้าแชท
             </Link>
             <button
@@ -528,7 +550,7 @@ export default function SchoolPage() {
                 setSelectedId(null);
                 setSchoolNameBanner("โรงเรียนสาธิต Learnzy");
               }}
-              className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-3 py-2 text-xs text-indigo-200 hover:bg-white/15"
+              className="hidden items-center gap-1 rounded-full border border-white/15 bg-white/5 px-3 py-2 text-xs text-indigo-200 hover:bg-white/15 lg:inline-flex"
             >
               <LogOut className="h-3.5 w-3.5" /> ออก
             </button>
@@ -536,8 +558,8 @@ export default function SchoolPage() {
         </header>
 
         <div className="grid items-start gap-5 lg:grid-cols-[248px_minmax(0,1fr)]">
-          {/* Sidebar เมนูหลังบ้านโรงเรียน (ทรงเดียวกับหน้าครู) */}
-          <aside className="cosmo-sidebar-glass rounded-3xl p-3 lg:sticky lg:top-6">
+          {/* Sidebar เมนูหลังบ้านโรงเรียน (ซ่อนบนมือถือเพราะใช้ Bottom Nav ด้านล่างแทน) */}
+          <aside className="cosmo-sidebar-glass hidden rounded-3xl p-3 lg:sticky lg:top-6 lg:block">
             <p className="cosmo-sidebar-heading mb-2 hidden px-3 text-[11px] font-bold tracking-wide lg:block">
               เมนูผู้ดูแลโรงเรียน
             </p>
@@ -1091,6 +1113,43 @@ export default function SchoolPage() {
           </div>
         </div>
       </div>
+
+      {/* แถบเมนูล่างสไตล์แอปมือถือสำหรับหลังบ้านโรงเรียน (< lg) */}
+      <nav
+        aria-label="เมนูหลักมือถือหลังบ้านโรงเรียน"
+        className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden"
+      >
+        {[
+          { id: "courses" as const, label: "รายวิชา", icon: BookOpen, count: classrooms.length },
+          { id: "teachers" as const, label: "ครูผู้สอน", icon: UserCheck, count: schoolTeachers.length },
+          { id: "students" as const, label: "นักเรียน", icon: GraduationCap, count: 0 },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => { setActiveTab(tab.id); setError(""); setNotice(""); }}
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold transition ${
+                active ? "text-teal-700" : "text-slate-500"
+              }`}
+            >
+              <span className={`relative flex h-7 w-12 items-center justify-center rounded-full transition ${
+                active ? "bg-teal-100 text-teal-800" : ""
+              }`}>
+                <Icon className="h-4 w-4" />
+                {tab.count > 0 && (
+                  <span className="absolute -right-1 -top-0.5 rounded-full bg-slate-200 px-1.5 text-[9px] font-extrabold text-slate-700">
+                    {tab.count}
+                  </span>
+                )}
+              </span>
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </nav>
     </main>
   );
 }

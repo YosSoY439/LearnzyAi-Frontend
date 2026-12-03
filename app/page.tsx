@@ -3445,41 +3445,56 @@ export default function ChatPage() {
         {/* Scrollable Study Chat Stream */}
         <div className="flex-1 overflow-y-auto px-3 py-3.5 sm:px-8 sm:py-5">
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 sm:gap-4">
-            {/* Hero Mascot Welcome Card */}
+            {/* Hero Mascot Welcome Card (ย่ออัตโนมัติบนมือถือเมื่อเริ่มคุยแล้ว เพื่อคืนพื้นที่ให้แชต) */}
             {!activeArchive && (
-            <div className="cosmo-card relative flex flex-col gap-3 rounded-2xl rounded-bl-md border-l-4 border-l-teal-500 p-3.5 sm:flex-row sm:items-center sm:gap-5 sm:rounded-3xl sm:p-5">
-              <div className="flex items-center gap-3 sm:block sm:shrink-0">
+            <div className={`cosmo-card relative flex flex-col rounded-2xl rounded-bl-md border-l-4 border-l-teal-500 sm:flex-row sm:items-center sm:gap-5 sm:rounded-3xl sm:p-5 ${
+              messages.length > 1 ? "gap-2 px-3 py-2.5 sm:gap-5" : "gap-2.5 p-3.5"
+            }`}>
+              {messages.length > 1 && (
+                <div className="flex items-center justify-between gap-2 sm:hidden">
+                  <div className="flex min-w-0 items-center gap-2">
+                    {personaAvatar.src ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={personaAvatar.src} alt={config.teacherStyle} className="h-7 w-7 shrink-0 rounded-xl border border-teal-200 object-cover" />
+                    ) : (
+                      <LearnZyMascotAvatar size={26} className="shrink-0" />
+                    )}
+                    <p className="truncate text-xs font-bold text-slate-800">
+                      วิชา{config.subjectName} · {teacherDisplay}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileDraft(studentProfile);
+                      setProfileTab("profile");
+                      setIsProfileEditorOpen(true);
+                    }}
+                    className="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-900"
+                  >
+                    {studentProfile.interests?.trim() ? "ความสนใจ ✓" : "+ ความสนใจ"}
+                  </button>
+                </div>
+              )}
+              <div className={`${messages.length > 1 ? "hidden sm:block" : "flex"} items-center gap-3 sm:block sm:shrink-0`}>
                 {personaAvatar.src ? (
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-teal-200 bg-teal-50 p-1 shadow-xs sm:h-24 sm:w-24 sm:rounded-3xl">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-teal-200 bg-teal-50 p-1 shadow-xs sm:h-24 sm:w-24 sm:rounded-3xl">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={personaAvatar.src} alt={`คาแรกเตอร์${config.teacherStyle}`} className="h-full w-full rounded-xl object-cover sm:rounded-2xl" />
                   </div>
                 ) : (
-                  <LearnZyMascotFull size={60} className="shrink-0 animate-mascot-float drop-shadow-xs sm:h-[112px] sm:w-[98px]" />
+                  <LearnZyMascotFull size={54} className="shrink-0 animate-mascot-float drop-shadow-xs sm:h-[112px] sm:w-[98px]" />
                 )}
-                {/* แสดงป้ายชื่อ + วิชา ข้างมาสคอตเฉพาะมือถือ เพื่อประหยัดพื้นที่แนวตั้ง */}
-                <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:hidden">
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-950">
-                    <UserRound className="h-3 w-3 text-amber-700" />
-                    {studentProfile.name}
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-full border border-blue-300 bg-blue-100 px-2.5 py-0.5 text-[11px] font-extrabold text-blue-950">
-                    <BookOpen className="h-3 w-3 text-blue-700" />
-                    วิชา{config.subjectName}
-                  </span>
-                  {roomDisplay && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-teal-300 bg-teal-100 px-2.5 py-0.5 text-[11px] font-extrabold text-teal-950">
-                      <School className="h-3 w-3 text-teal-700" />
-                      {roomDisplay}
-                    </span>
-                  )}
-                  <span className="inline-flex items-center gap-1 rounded-full border border-rose-300 bg-rose-100 px-2.5 py-0.5 text-[11px] font-extrabold text-rose-950">
-                    <GraduationCap className="h-3 w-3 text-rose-700" />
-                    {teacherDisplay}
-                  </span>
+                <div className="min-w-0 sm:hidden">
+                  <p className="truncate text-sm font-extrabold text-slate-900">
+                    สวัสดี {studentProfile.name}!
+                  </p>
+                  <p className="truncate text-[11px] font-semibold text-slate-500">
+                    วิชา{config.subjectName}{roomDisplay ? ` (${roomDisplay})` : ""} · {teacherDisplay}
+                  </p>
                 </div>
               </div>
-              <div className="min-w-0 flex-1 space-y-2 sm:space-y-2.5">
+              <div className={`${messages.length > 1 ? "hidden sm:block" : "block"} min-w-0 flex-1 space-y-2 sm:space-y-2.5`}>
                 {/* แถบสรุปข้อมูลห้องเรียนให้เห็นชัดทันที (Desktop/Tablet) */}
                 <div className="hidden flex-wrap items-center gap-1.5 sm:flex">
                   <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-950">
@@ -3502,8 +3517,11 @@ export default function ChatPage() {
                   </span>
                 </div>
 
-                {/* ข้อความทักทายพร้อมไฮไลต์เน้นชื่อนักเรียน วิชา ห้องเรียน และครูผู้สอน */}
-                <p className="text-[14px] font-medium leading-[1.7] text-slate-800 sm:text-[15px] sm:leading-7">
+                {/* ข้อความทักทาย (สั้นกระชับบนมือถือ / เต็มรูปแบบบนจอใหญ่) */}
+                <p className="text-[13.5px] font-medium leading-[1.65] text-slate-800 sm:hidden">
+                  พี่ LZ ผู้ช่วยสอน AI ประจำห้องเรียนพร้อมชวนคิดทีละขั้นแล้วครับ {openingByStyle}
+                </p>
+                <p className="hidden text-[15px] font-medium leading-7 text-slate-800 sm:block">
                   สวัสดี{" "}
                   <span className="inline-block rounded-lg border-b-2 border-amber-400 bg-amber-100 px-1.5 py-0.5 font-extrabold text-amber-950">
                     {studentProfile.name}
@@ -3863,16 +3881,16 @@ export default function ChatPage() {
                         <span className="text-[11px] font-bold text-slate-400 sm:mr-0.5">
                           {modeLabel}
                         </span>
-                        <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
+                        <div className="no-scrollbar flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0">
                         {actions.map((actionId) => {
                           const item = QUICK_ACTION_CONFIG[actionId];
                           const btnClass = item.tone === "primary"
-                            ? "inline-flex items-center gap-1 rounded-full bg-teal-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-teal-700"
+                            ? "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-teal-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-teal-700 sm:py-1.5"
                             : item.tone === "hint"
-                              ? "inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 transition hover:bg-amber-100"
+                              ? "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 transition hover:bg-amber-100 sm:py-1.5"
                               : item.tone === "rose"
-                                ? "rounded-full bg-rose-100 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-200"
-                                : "cosmo-action-chip rounded-full px-3 py-1.5 text-xs font-semibold";
+                                ? "shrink-0 whitespace-nowrap rounded-full bg-rose-100 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-200 sm:py-1.5"
+                                : "cosmo-action-chip shrink-0 whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold sm:py-1.5";
                           return (
                             <button
                               key={actionId}
@@ -4313,21 +4331,42 @@ export default function ChatPage() {
         </div>
       )}
 
-      {isDocumentOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/40 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsDocumentOpen(false); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="documents-title" className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-            <header className="flex items-center justify-between border-b border-slate-200 px-5 py-4"><div><h2 id="documents-title" className="font-bold text-slate-900">เอกสารที่คุณขอดู</h2><p className="mt-0.5 text-xs text-slate-500">เปิดให้ดูหลังจากคุณขอผ่านแชทแล้ว</p></div><button type="button" onClick={() => setIsDocumentOpen(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="ปิด"><X className="h-4 w-4" /></button></header>
-            <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto p-4 md:grid-cols-[240px_1fr]">
+      {isDocumentOpen && (() => {
+        const activeDoc = studentDocuments.find((document) => document.id === activeDocumentId);
+        return (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsDocumentOpen(false); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="documents-title" className="flex h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:rounded-2xl">
+            <header className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3.5 sm:px-5 sm:py-4">
+              <div className="min-w-0">
+                <h2 id="documents-title" className="truncate font-bold text-slate-900">เอกสารประกอบการเรียน</h2>
+                <p className="mt-0.5 truncate text-xs text-slate-500">เลือกเอกสารเพื่อเปิดอ่านได้ทันที</p>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {activeDoc?.viewUrl && (
+                  <a
+                    href={activeDoc.viewUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                  >
+                    <Download className="h-3.5 w-3.5" /> เปิดเต็มจอ
+                  </a>
+                )}
+                <button type="button" onClick={() => setIsDocumentOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100" aria-label="ปิด"><X className="h-4 w-4" /></button>
+              </div>
+            </header>
+            <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto p-3.5 sm:gap-4 sm:p-4 md:grid-cols-[240px_1fr]">
               <div className="space-y-2">
                 {documentError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{documentError}</p>}
-                {!documentError && studentDocuments.length === 0 && <p className="rounded-xl bg-indigo-50 p-4 text-sm leading-6 text-indigo-900">ยังไม่มีไฟล์ PDF ที่ครูเพิ่มไว้ในวิชาและสไตล์นี้</p>}
+                {!documentError && studentDocuments.length === 0 && <p className="rounded-xl bg-indigo-50 p-4 text-sm leading-6 text-indigo-900">ยังไม่มีไฟล์ PDF ที่ครูเพิ่มไว้ในวิชานี้</p>}
                 {studentDocuments.map((document) => <button key={document.id} type="button" onClick={() => setActiveDocumentId(document.id)} className={`flex w-full items-start gap-2 rounded-xl border p-3 text-left text-sm ${activeDocumentId === document.id ? "border-indigo-400 bg-indigo-50 text-indigo-900" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}><FileText className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" /><span className="break-words">{document.fileName}</span></button>)}
               </div>
-              {studentDocuments.find((document) => document.id === activeDocumentId)?.viewUrl ? <iframe title={studentDocuments.find((document) => document.id === activeDocumentId)?.fileName || "เอกสารประกอบการเรียน"} src={studentDocuments.find((document) => document.id === activeDocumentId)?.viewUrl} className="h-[65vh] min-h-[360px] w-full rounded-xl border border-slate-200 bg-slate-50" /> : studentDocuments.find((document) => document.id === activeDocumentId) ? <div className="flex min-h-[360px] flex-col items-center justify-center rounded-xl border border-dashed border-indigo-200 bg-indigo-50/50 p-6 text-center"><FileText className="h-10 w-10 text-indigo-500" /><p className="mt-3 font-semibold text-slate-800">{studentDocuments.find((document) => document.id === activeDocumentId)?.fileName}</p><p className="mt-1 text-sm text-slate-500">กดขอเปิดไฟล์ แล้วระบบจะแจ้งครูในกล่องข้อความด้วย</p><button type="button" onClick={() => { const selected = studentDocuments.find((document) => document.id === activeDocumentId); if (selected) void requestDocumentAccess(selected); }} className="mt-4 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">ขอเปิดดูเอกสารนี้</button></div> : <div className="flex min-h-[360px] items-center justify-center rounded-xl border border-dashed border-slate-300 text-sm text-slate-500">เลือกเอกสารที่ต้องการขอดู</div>}
+              {activeDoc?.viewUrl ? <iframe title={activeDoc.fileName || "เอกสารประกอบการเรียน"} src={activeDoc.viewUrl} className="h-[58dvh] min-h-[300px] w-full rounded-xl border border-slate-200 bg-slate-50 sm:h-[65vh]" /> : activeDoc ? <div className="flex min-h-[260px] flex-col items-center justify-center rounded-xl border border-dashed border-indigo-200 bg-indigo-50/50 p-6 text-center sm:min-h-[360px]"><FileText className="h-10 w-10 text-indigo-500" /><p className="mt-3 font-semibold text-slate-800">{activeDoc.fileName}</p><p className="mt-1 text-sm text-slate-500">กดขอเปิดไฟล์ แล้วระบบจะแจ้งครูในกล่องข้อความด้วย</p><button type="button" onClick={() => { void requestDocumentAccess(activeDoc); }} className="mt-4 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">ขอเปิดดูเอกสารนี้</button></div> : <div className="flex min-h-[240px] items-center justify-center rounded-xl border border-dashed border-slate-300 text-sm text-slate-500 sm:min-h-[360px]">เลือกเอกสารที่ต้องการขอดู</div>}
             </div>
           </section>
         </div>
-      )}
+        );
+      })()}
 
       {isTeacherChatOpen && (
         <section
@@ -4398,7 +4437,7 @@ export default function ChatPage() {
                       }}
                       aria-label="ตัวเลือกข้อความ"
                       title="ยกเลิกส่ง หรือ ลบข้อความ"
-                      className="mb-5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-slate-400 opacity-0 transition hover:bg-indigo-100 hover:text-violet-700 group-hover:opacity-100 focus:opacity-100"
+                      className="mb-5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 opacity-65 transition hover:bg-indigo-100 hover:text-violet-700 sm:h-6 sm:w-6 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100"
                     >
                       <MoreHorizontal className="h-3.5 w-3.5" />
                     </button>
@@ -4501,7 +4540,7 @@ export default function ChatPage() {
                       }}
                       aria-label="ตัวเลือกข้อความ"
                       title="ลบข้อความสำหรับฉัน"
-                      className="mb-5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-slate-400 opacity-0 transition hover:bg-indigo-100 hover:text-violet-700 group-hover:opacity-100 focus:opacity-100"
+                      className="mb-5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 opacity-65 transition hover:bg-indigo-100 hover:text-violet-700 sm:h-6 sm:w-6 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100"
                     >
                       <MoreHorizontal className="h-3.5 w-3.5" />
                     </button>

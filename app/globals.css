@@ -937,6 +937,38 @@
      border-radius: 0;
      box-shadow: none;
    }
+
+   /* Hide decorative floating stickers on phones to keep screens clean and smooth */
+   .study-floating-sticker {
+     display: none;
+   }
+ }
+
+ button,
+ a,
+ [role="button"] {
+   touch-action: manipulation;
+ }
+
+ .no-scrollbar {
+   scrollbar-width: none;
+   -ms-overflow-style: none;
+ }
+
+ .no-scrollbar::-webkit-scrollbar {
+   display: none;
+ }
+
+ .mobile-bottom-nav {
+   background: rgba(255, 255, 255, 0.96);
+   border-top: 1px solid #e2e8f0;
+   box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.08);
+ }
+
+ html[data-theme="dark"] .mobile-bottom-nav {
+   background: rgba(17, 24, 39, 0.96);
+   border-top-color: #2e3e59;
+   box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.45);
  }
 
  html[data-theme="dark"] .bg-\[\#FFFDF9\]\/95 {

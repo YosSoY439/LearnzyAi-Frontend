@@ -244,6 +244,7 @@ export default function TeacherPage() {
   const [loadingAiClassSummary, setLoadingAiClassSummary] = useState(false);
   const [analyzingStudentId, setAnalyzingStudentId] = useState<number | null>(null);
   const [selectedStudentId, setSelectedStudentId] = useState<number | null>(null);
+  const [mobileShowStudentDetail, setMobileShowStudentDetail] = useState(false);
   const [studentSearch, setStudentSearch] = useState("");
   const [showTranscript, setShowTranscript] = useState(false);
   const [riskTimelineFilter, setRiskTimelineFilter] = useState<"ALL" | "RISK">("ALL");
@@ -843,6 +844,7 @@ export default function TeacherPage() {
   const openStudentDetail = useCallback((activityId: number) => {
     transcriptSeqRef.current += 1;
     setSelectedStudentId(activityId);
+    setMobileShowStudentDetail(true);
     setShowTranscript(false);
     setLoadingTranscript(false);
     setTranscriptMessages([]);
@@ -1439,64 +1441,95 @@ export default function TeacherPage() {
   }
 
   return (
-    <main className="min-h-screen px-3 py-5 pb-12 sm:px-6 sm:py-8 sm:pb-12">
+    <main className="min-h-screen px-2.5 py-3 pb-24 sm:px-6 sm:py-8 lg:pb-12">
       <div className="mx-auto max-w-7xl">
-        <header className="cosmo-header-glass mb-6 flex flex-wrap items-center justify-between gap-4 rounded-3xl px-5 py-4 text-white sm:px-7">
-          <div className="flex items-center gap-3">
-            <input
-              ref={avatarInputRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp,image/*"
-              className="hidden"
-              onChange={handleSelectTeacherAvatar}
-            />
-            <button
-              type="button"
-              disabled={savingAvatar}
-              onClick={() => avatarInputRef.current?.click()}
-              title="คลิกเพื่อเปลี่ยนรูปโปรไฟล์ส่วนตัวของคุณ"
-              className="group relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/15 ring-2 ring-white/40 transition hover:ring-white disabled:opacity-50"
-            >
-              {teacherAvatarData ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={teacherAvatarData} alt={`รูปโปรไฟล์ ${authUser?.displayName || "ครู"}`} className="h-full w-full object-cover" />
-              ) : (
-                <LearnZyMascotAvatar size={44} className="shrink-0" />
-              )}
-              <span className="absolute inset-0 flex items-center justify-center bg-slate-950/45 opacity-0 transition group-hover:opacity-100">
-                <Camera className="h-4 w-4 text-white" />
-              </span>
-            </button>
-            <div>
-              <h1 className="text-lg font-extrabold tracking-tight sm:text-xl">Learnzy · หลังบ้านครู</h1>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-indigo-200">
-                <span>
-                  {teacherFormattedName} ({authUser?.role === "ADMIN" ? "ผู้ดูแลโรงเรียน" : "ครูผู้สอน"}) · {subjectName}
+        <header className="cosmo-header-glass mb-4 flex flex-col gap-3 rounded-2xl px-3.5 py-3 text-white sm:mb-6 sm:rounded-3xl sm:px-7 sm:py-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/*"
+                className="hidden"
+                onChange={handleSelectTeacherAvatar}
+              />
+              <button
+                type="button"
+                disabled={savingAvatar}
+                onClick={() => avatarInputRef.current?.click()}
+                title="คลิกเพื่อเปลี่ยนรูปโปรไฟล์ส่วนตัวของคุณ"
+                className="group relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/15 ring-2 ring-white/40 transition hover:ring-white disabled:opacity-50 sm:h-12 sm:w-12"
+              >
+                {teacherAvatarData ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={teacherAvatarData} alt={`รูปโปรไฟล์ ${authUser?.displayName || "ครู"}`} className="h-full w-full object-cover" />
+                ) : (
+                  <LearnZyMascotAvatar size={38} className="shrink-0 sm:h-11 sm:w-11" />
+                )}
+                <span className="absolute inset-0 flex items-center justify-center bg-slate-950/45 opacity-0 transition group-hover:opacity-100">
+                  <Camera className="h-4 w-4 text-white" />
                 </span>
-                <button
-                  type="button"
-                  onClick={openProfileTab}
-                  className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold text-white transition hover:bg-white/25"
-                >
-                  <UserRoundCog className="h-3 w-3" /> แก้ไขโปรไฟล์
-                </button>
+              </button>
+              <div className="min-w-0">
+                <h1 className="truncate text-base font-extrabold tracking-tight sm:text-xl">Learnzy · หลังบ้านครู</h1>
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-indigo-200 sm:text-xs">
+                  <span className="truncate">
+                    {teacherFormattedName} · {subjectName}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={openProfileTab}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-semibold text-white transition hover:bg-white/25"
+                  >
+                    <UserRoundCog className="h-3 w-3" /> โปรไฟล์
+                  </button>
+                </div>
               </div>
             </div>
+            <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
+              <ThemeToggle />
+              <button
+                type="button"
+                onClick={() => { clearAuthSession(); setAuthUser(null); }}
+                aria-label="ออกจากระบบ"
+                title="ออกจากระบบ"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/10 text-indigo-100 hover:bg-white/20"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
           </div>
+
           <div className="flex flex-wrap items-center gap-2">
-            {classrooms.length > 0 && <select aria-label="เลือกห้องเรียนสำหรับจัดการชั้นเรียน" value={classroomId ?? ""} onChange={(event) => { const id = Number(event.target.value); setClassroomId(id); classroomIdRef.current = id; resetRoomViewState(); void loadSchoolDashboard(id); }} className="max-w-56 rounded-full border border-indigo-300/30 bg-white/10 px-3.5 py-2 text-xs font-medium text-white backdrop-blur-md [&>option]:text-slate-900">{classrooms.map((room) => <option key={room.id} value={room.id}>{room.subjectName} · {room.gradeLevel} {room.roomName}</option>)}</select>}
-            <ThemeToggle />
-            {authUser?.role === "ADMIN" && (
-              <Link href="/school" className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/40 bg-sky-500/15 px-3.5 py-2 text-xs font-semibold text-sky-100 transition hover:bg-sky-500/25"><School className="h-4 w-4" />จัดการโรงเรียน</Link>
+            {classrooms.length > 0 && (
+              <select
+                aria-label="เลือกห้องเรียนสำหรับจัดการชั้นเรียน"
+                value={classroomId ?? ""}
+                onChange={(event) => {
+                  const id = Number(event.target.value);
+                  setClassroomId(id);
+                  classroomIdRef.current = id;
+                  setMobileShowStudentDetail(false);
+                  resetRoomViewState();
+                  void loadSchoolDashboard(id);
+                }}
+                className="min-w-0 flex-1 rounded-full border border-indigo-300/30 bg-white/10 px-3.5 py-2 text-base font-medium text-white backdrop-blur-md sm:flex-initial sm:max-w-56 sm:text-xs [&>option]:text-slate-900"
+              >
+                {classrooms.map((room) => <option key={room.id} value={room.id}>{room.subjectName} · {room.gradeLevel} {room.roomName}</option>)}
+              </select>
             )}
-            <Link href="/" className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/20"><ArrowLeft className="h-4 w-4" />หน้าแชท</Link>
-            <button type="button" onClick={() => { clearAuthSession(); setAuthUser(null); }} className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-2 text-xs text-indigo-200 hover:bg-white/15"><LogOut className="h-4 w-4" />ออก</button>
+            <div className="hidden lg:block"><ThemeToggle /></div>
+            {authUser?.role === "ADMIN" && (
+              <Link href="/school" className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/40 bg-sky-500/15 px-3 py-2 text-xs font-semibold text-sky-100 transition hover:bg-sky-500/25 sm:px-3.5"><School className="h-3.5 w-3.5 sm:h-4 sm:w-4" /><span className="hidden sm:inline">จัดการ</span>โรงเรียน</Link>
+            )}
+            <Link href="/" className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20 sm:px-3.5"><ArrowLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" />หน้าแชท</Link>
+            <button type="button" onClick={() => { clearAuthSession(); setAuthUser(null); }} className="hidden items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-2 text-xs text-indigo-200 hover:bg-white/15 lg:inline-flex"><LogOut className="h-4 w-4" />ออก</button>
           </div>
         </header>
 
         <div className="grid items-start gap-5 lg:grid-cols-[248px_minmax(0,1fr)]">
-          {/* แถบเมนูด้านข้าง (Sidebar) หลังบ้านครู */}
-          <aside className="cosmo-sidebar-glass rounded-3xl p-3 lg:sticky lg:top-6">
+          {/* แถบเมนูด้านข้าง (Sidebar) หลังบ้านครู — ซ่อนบนมือถือเพราะใช้ Bottom Nav ด้านล่างแทน */}
+          <aside className="cosmo-sidebar-glass hidden rounded-3xl p-3 lg:sticky lg:top-6 lg:block">
             <p className="cosmo-sidebar-heading mb-2 hidden px-3 text-[11px] font-bold tracking-wide lg:block">
               เมนูหลังบ้านครู
             </p>
@@ -2098,8 +2131,8 @@ export default function TeacherPage() {
                   </div>
                 ) : (
                   <div className="grid items-start gap-4 xl:grid-cols-[290px_minmax(0,1fr)]">
-                    {/* ซ้าย: ช่องค้นหาชื่อ/รหัสนักเรียน + รายชื่อเลือกดูทีละคน */}
-                    <div className="rounded-2xl border border-indigo-100 bg-indigo-50/35 p-3">
+                    {/* ซ้าย: ช่องค้นหาชื่อ/รหัสนักเรียน + รายชื่อเลือกดูทีละคน (บนมือถือซ่อนเมื่อกำลังดูรายละเอียด) */}
+                    <div className={`${mobileShowStudentDetail && activeStudent ? "hidden xl:block" : "block"} rounded-2xl border border-indigo-100 bg-indigo-50/35 p-3`}>
                       <div className="relative">
                         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-indigo-400" />
                         <input
@@ -2107,7 +2140,7 @@ export default function TeacherPage() {
                           value={studentSearch}
                           onChange={(e) => setStudentSearch(e.target.value)}
                           placeholder="ค้นหาชื่อ หรือ รหัสนักเรียน…"
-                          className="w-full rounded-xl border border-indigo-200 bg-white py-2 pl-9 pr-8 text-xs text-slate-800 outline-none placeholder:text-slate-400 focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                          className="w-full rounded-xl border border-indigo-200 bg-white py-2.5 pl-9 pr-8 text-base text-slate-800 outline-none placeholder:text-slate-400 focus:border-violet-400 focus:ring-2 focus:ring-violet-100 sm:py-2 sm:text-xs"
                         />
                         {studentSearch && (
                           <button
@@ -2195,9 +2228,21 @@ export default function TeacherPage() {
                       )}
                     </div>
 
-                    {/* ขวา: รายละเอียดการวินิจฉัยของนักเรียนที่เลือกทีละ 1 คน */}
+                    {/* ขวา: รายละเอียดการวินิจฉัยของนักเรียนที่เลือกทีละ 1 คน (บนมือถือโชว์เต็มหน้าพร้อมปุ่มกลับรายชื่อ) */}
                     {activeStudent ? (
-                      <div key={activeStudent.id} className="animate-card-rise rounded-2xl border border-indigo-100 bg-white p-4 shadow-xs sm:p-5">
+                      <div key={activeStudent.id} className={`${mobileShowStudentDetail ? "block" : "hidden xl:block"} animate-card-rise rounded-2xl border border-indigo-100 bg-white p-3.5 shadow-xs sm:p-5`}>
+                        <div className="mb-3 flex items-center justify-between gap-2 xl:hidden">
+                          <button
+                            type="button"
+                            onClick={() => setMobileShowStudentDetail(false)}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50/70 px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100"
+                          >
+                            <ArrowLeft className="h-3.5 w-3.5" /> กลับรายชื่อนักเรียน
+                          </button>
+                          <span className="text-[11px] font-semibold text-slate-400">
+                            คนที่ {activeIndex + 1}/{filteredStudents.length}
+                          </span>
+                        </div>
                         <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-indigo-100 pb-4">
                           <div className="flex items-start gap-3">
                             <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-indigo-200 bg-indigo-100 text-sm font-extrabold text-indigo-700">
@@ -2535,7 +2580,7 @@ export default function TeacherPage() {
             {/* แชตกับนักเรียนสไตล์ Messenger (หน้ารายชื่อ -> กดเข้าไปคุยรายคน) ในพื้นที่หลัก */}
             {activeTab === "chat" && (
               <section
-                className="animate-card-rise flex h-[min(42rem,calc(100vh-11rem))] min-h-[30rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+                className="animate-card-rise flex h-[calc(100dvh-13.5rem)] min-h-[24rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:h-[min(42rem,calc(100vh-11rem))] lg:min-h-[30rem]"
                 aria-label="แชตกับนักเรียน"
               >
                 {!selectedChatEntry ? (
@@ -2754,7 +2799,7 @@ export default function TeacherPage() {
                                   }}
                                   aria-label="ตัวเลือกข้อความ"
                                   title="ยกเลิกส่ง หรือ ลบข้อความ"
-                                  className="mb-5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 opacity-0 transition hover:bg-indigo-100 hover:text-violet-700 group-hover:opacity-100 focus:opacity-100"
+                                  className="mb-5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 opacity-65 transition hover:bg-indigo-100 hover:text-violet-700 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100"
                                 >
                                   <MoreHorizontal className="h-4 w-4" />
                                 </button>
@@ -2860,7 +2905,7 @@ export default function TeacherPage() {
                                   }}
                                   aria-label="ตัวเลือกข้อความ"
                                   title="ลบข้อความสำหรับฉัน"
-                                  className="mb-5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 opacity-0 transition hover:bg-indigo-100 hover:text-violet-700 group-hover:opacity-100 focus:opacity-100"
+                                  className="mb-5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 opacity-65 transition hover:bg-indigo-100 hover:text-violet-700 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100"
                                 >
                                   <MoreHorizontal className="h-4 w-4" />
                                 </button>
@@ -3421,6 +3466,54 @@ export default function TeacherPage() {
           </section>
         </div>
       )}
+
+      {/* แถบเมนูล่างสไตล์แอปมือถือสำหรับหลังบ้านครู (< lg) */}
+      <nav
+        aria-label="เมนูหลักมือถือหลังบ้านครู"
+        className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 px-1 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden"
+      >
+        {[
+          { id: "chat" as const, label: "แชต", icon: MessageCircle, badge: totalUnreadCount > 0 ? totalUnreadCount : 0, badgeTone: "bg-rose-500 text-white" },
+          { id: "overview" as const, label: "ภาพรวม", icon: BarChart3, badge: 0, badgeTone: "" },
+          { id: "classroom" as const, label: "ห้องเรียน", icon: Users, badge: pendingJoinRequestCount, badgeTone: "bg-amber-400 text-amber-950" },
+          { id: "students" as const, label: "นักเรียน", icon: ShieldAlert, badge: 0, badgeTone: "" },
+          { id: "ai" as const, label: "AI/ไฟล์", icon: Sparkles, badge: 0, badgeTone: "" },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                if (tab.id === "chat") {
+                  openChatList();
+                } else {
+                  setActiveTab(tab.id);
+                  if (tab.id === "students") setMobileShowStudentDetail(false);
+                }
+                setError("");
+                setNotice("");
+              }}
+              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition ${
+                active ? "text-teal-700" : "text-slate-500"
+              }`}
+            >
+              <span className={`relative flex h-7 w-11 items-center justify-center rounded-full transition ${
+                active ? "bg-teal-100 text-teal-800" : ""
+              }`}>
+                <Icon className="h-4 w-4" />
+                {tab.badge > 0 && (
+                  <span className={`absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-extrabold ${tab.badgeTone}`}>
+                    {tab.badge}
+                  </span>
+                )}
+              </span>
+              <span className="truncate">{tab.label}</span>
+            </button>
+          );
+        })}
+      </nav>
     </main>
   );
 }
