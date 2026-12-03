@@ -22,6 +22,7 @@ interface RosterStudent {
   avatarData?: string;
   passwordless: boolean;
   classroomIds: number[];
+  roomNames?: string[];
 }
 
 interface PendingJoinRequest {
@@ -98,6 +99,8 @@ export function TeacherClassroomManager({
   const [available, setAvailable] = useState<RosterStudent[]>([]);
   const [pendingRequests, setPendingRequests] = useState<PendingJoinRequest[]>([]);
   const [availableQuery, setAvailableQuery] = useState("");
+  const [gradeFilter, setGradeFilter] = useState<string>("ALL");
+  const [roomFilter, setRoomFilter] = useState<string>("ALL");
   const [studentBusy, setStudentBusy] = useState(false);
 
   // Join Code & QR Modal
@@ -358,6 +361,66 @@ export function TeacherClassroomManager({
     }
   };
 
+  const handleApproveAllJoinRequests = async () => {
+    if (!classroomId || pendingRequests.length === 0) return;
+    const count = pendingRequests.length;
+    if (count > 1) {
+      const ok = await feedback.confirm({
+        title: `อนุมัติคำขอเข้าห้องทั้งหมด ${count} คน`,
+        description: "นักเรียนที่ส่งคำขอเข้าห้องเรียนนี้ทุกคนจะได้รับการอนุมัติเข้าห้องทันที",
+        confirmLabel: `อนุมัติทั้งหมด (${count} คน)`,
+      });
+      if (!ok) return;
+    }
+    setStudentBusy(true);
+    const seq = ++rosterSeqRef.current;
+    try {
+      const res = await authFetch(`${API_URL}/teacher/classrooms/${classroomId}/join-requests/approve-all`, {
+        method: "POST",
+      });
+      const data = await readJsonSafe<RosterResponse & { message?: string }>(res);
+      if (!res.ok) throw new Error(data.message || "อนุมัติคำขอทั้งหมดไม่สำเร็จ");
+      if (seq === rosterSeqRef.current) applyRoster(data);
+      onRosterChanged?.();
+      onNotify(`อนุมัติคำขอเข้าห้องเรียนทั้งหมด ${count} คนเรียบร้อยแล้ว`);
+    } catch (cause) {
+      onError(apiErrorMessage(cause, "อนุมัติคำขอทั้งหมดไม่ได้", API_URL));
+    } finally {
+      setStudentBusy(false);
+    }
+  };
+
+  const handleBatchEnrollFiltered = async (studentsToAdd: RosterStudent[], scopeLabel: string) => {
+    if (!classroomId || studentsToAdd.length === 0) return;
+    const count = studentsToAdd.length;
+    if (count > 1) {
+      const ok = await feedback.confirm({
+        title: `เพิ่มนักเรียนทั้งหมด ${count} คนเข้าห้องนี้`,
+        description: `ยืนยันเพิ่มรายชื่อนักเรียนกลุ่ม "${scopeLabel}" จำนวน ${count} คน เข้าห้องเรียนนี้พร้อมกัน?`,
+        confirmLabel: `เพิ่มทั้งหมด (${count} คน)`,
+      });
+      if (!ok) return;
+    }
+    setStudentBusy(true);
+    const seq = ++rosterSeqRef.current;
+    try {
+      const res = await authFetch(`${API_URL}/teacher/classrooms/${classroomId}/students/batch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ studentIds: studentsToAdd.map((s) => s.id) }),
+      });
+      const data = await readJsonSafe<RosterResponse & { message?: string }>(res);
+      if (!res.ok) throw new Error(data.message || "เพิ่มนักเรียนทั้งหมดไม่สำเร็จ");
+      if (seq === rosterSeqRef.current) applyRoster(data);
+      onRosterChanged?.();
+      onNotify(`เพิ่มนักเรียน ${count} คน (${scopeLabel}) เข้าห้องเรียนนี้เรียบร้อยแล้ว`);
+    } catch (cause) {
+      onError(apiErrorMessage(cause, "เพิ่มนักเรียนทั้งหมดไม่ได้", API_URL));
+    } finally {
+      setStudentBusy(false);
+    }
+  };
+
   const handleRejectJoinRequest = async (req: PendingJoinRequest) => {
     if (!classroomId) return;
     setStudentBusy(true);
@@ -397,13 +460,86 @@ export function TeacherClassroomManager({
     }
   };
 
-  const filteredAvailable = available.filter((student) => {
+  const roomNameByClassroomId = new Map(
+    classrooms
+      .filter((c) => c.roomName?.trim())
+      .map((c) => [c.id, c.roomName.trim()]),
+  );
+
+  const getStudentRoomNames = (student: RosterStudent): string[] => {
+    if (Array.isArray(student.roomNames) && student.roomNames.length > 0) {
+      return student.roomNames;
+    }
+    const fallback = (student.classroomIds || [])
+      .map((id) => roomNameByClassroomId.get(id))
+      .filter((name): name is string => Boolean(name));
+    return Array.from(new Set(fallback));
+  };
+
+  const gradeCounts = new Map<string, number>();
+  for (const student of available) {
+    const g = (student.gradeLevel || "").trim();
+    if (g) gradeCounts.set(g, (gradeCounts.get(g) || 0) + 1);
+  }
+  const availableGrades = Array.from(gradeCounts.entries()).sort((a, b) => {
+    const idxA = GRADES.indexOf(a[0] as (typeof GRADES)[number]);
+    const idxB = GRADES.indexOf(b[0] as (typeof GRADES)[number]);
+    if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+    if (idxA !== -1) return -1;
+    if (idxB !== -1) return 1;
+    return a[0].localeCompare(b[0], "th");
+  });
+  const effectiveGradeFilter = gradeFilter !== "ALL" && !gradeCounts.has(gradeFilter) ? "ALL" : gradeFilter;
+
+  const availableAfterGrade = effectiveGradeFilter === "ALL"
+    ? available
+    : available.filter((s) => (s.gradeLevel || "").trim() === effectiveGradeFilter);
+
+  const roomCounts = new Map<string, number>();
+  let unassignedRoomCount = 0;
+  for (const student of availableAfterGrade) {
+    const rooms = getStudentRoomNames(student);
+    if (rooms.length === 0) {
+      unassignedRoomCount += 1;
+    } else {
+      for (const r of rooms) {
+        roomCounts.set(r, (roomCounts.get(r) || 0) + 1);
+      }
+    }
+  }
+  const availableRooms = Array.from(roomCounts.entries()).sort((a, b) => a[0].localeCompare(b[0], "th"));
+  const effectiveRoomFilter =
+    roomFilter === "ALL"
+      ? "ALL"
+      : roomFilter === "UNASSIGNED"
+        ? (unassignedRoomCount > 0 ? "UNASSIGNED" : "ALL")
+        : roomCounts.has(roomFilter)
+          ? roomFilter
+          : "ALL";
+
+  const filteredAvailable = availableAfterGrade.filter((student) => {
+    if (effectiveRoomFilter === "UNASSIGNED") {
+      if (getStudentRoomNames(student).length > 0) return false;
+    } else if (effectiveRoomFilter !== "ALL") {
+      if (!getStudentRoomNames(student).includes(effectiveRoomFilter)) return false;
+    }
     const q = availableQuery.trim().toLowerCase();
     if (!q) return true;
+    const rooms = getStudentRoomNames(student).join(" ").toLowerCase();
     return student.displayName.toLowerCase().includes(q)
       || (student.studentCode || "").toLowerCase().includes(q)
-      || (student.gradeLevel || "").toLowerCase().includes(q);
+      || (student.gradeLevel || "").toLowerCase().includes(q)
+      || rooms.includes(q);
   });
+
+  const addAllScopeLabel = (() => {
+    const parts: string[] = [];
+    if (effectiveGradeFilter !== "ALL") parts.push(effectiveGradeFilter);
+    if (effectiveRoomFilter === "UNASSIGNED") parts.push("ยังไม่อยู่ห้องใด");
+    else if (effectiveRoomFilter !== "ALL") parts.push(`ห้อง ${effectiveRoomFilter}`);
+    if (availableQuery.trim()) parts.push(`ค้นหา "${availableQuery.trim()}"`);
+    return parts.length > 0 ? parts.join(" · ") : "รายชื่อทั้งหมด";
+  })();
 
   return (
     <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
@@ -535,13 +671,24 @@ export function TeacherClassroomManager({
       {classroomId && pendingRequests.length > 0 && (
         <div className="mb-4 rounded-2xl border-2 border-amber-300 bg-amber-50/80 p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="flex items-center gap-2 text-xs font-extrabold text-amber-950">
-              <Clock3 className="h-4 w-4 text-amber-600" />
-              คำขอเข้าห้องเรียนที่รออนุมัติ ({pendingRequests.length} คน)
-            </p>
-            <span className="rounded-full bg-amber-200/80 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
-              ส่งคำขอด้วยรหัสห้อง {activeJoinCode}
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="flex items-center gap-2 text-xs font-extrabold text-amber-950">
+                <Clock3 className="h-4 w-4 text-amber-600" />
+                คำขอเข้าห้องเรียนที่รออนุมัติ ({pendingRequests.length} คน)
+              </p>
+              <span className="rounded-full bg-amber-200/80 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
+                รหัสห้อง {activeJoinCode}
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled={studentBusy}
+              onClick={() => void handleApproveAllJoinRequests()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-teal-700 disabled:opacity-40"
+            >
+              <UserCheck className="h-3.5 w-3.5" />
+              อนุมัติทั้งหมด ({pendingRequests.length} คน)
+            </button>
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
             {pendingRequests.map((req) => (
@@ -588,21 +735,67 @@ export function TeacherClassroomManager({
         <div className="grid gap-4 border-t border-slate-200 pt-4 lg:grid-cols-2">
           {/* ซ้าย: เลือกนักเรียนที่มีในระบบโรงเรียนเพิ่มเข้าห้องนี้ */}
           <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
-            <div className="mb-2.5 flex items-center justify-between gap-2">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <p className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
                 <UserPlus className="h-4 w-4 text-blue-600" /> เพิ่มนักเรียนเข้าห้องนี้ ({available.length} คนพร้อมเพิ่ม)
               </p>
+              {filteredAvailable.length > 0 && (
+                <button
+                  type="button"
+                  disabled={studentBusy}
+                  onClick={() => void handleBatchEnrollFiltered(filteredAvailable, addAllScopeLabel)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-1.5 text-[11px] font-bold text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-40"
+                  title={`เพิ่มนักเรียนทั้งหมดในกลุ่ม: ${addAllScopeLabel}`}
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  เพิ่มทั้งหมด ({filteredAvailable.length} คน)
+                </button>
+              )}
             </div>
             <p className="mb-2.5 text-[11px] text-slate-500">
-              เลือกจากรายชื่อนักเรียนในโรงเรียน (เฉพาะผู้ดูแลโรงเรียน Admin เท่านั้นที่เพิ่มหรือลบบัญชีนักเรียนใหม่ในระบบได้)
+              กรองตามระดับชั้นหรือห้องเดิม แล้วกดเพิ่มทั้งหมดทีเดียว หรือกดเพิ่มทีละคนได้เลย
             </p>
+            <div className="mb-2 grid grid-cols-2 gap-2">
+              <select
+                value={effectiveGradeFilter}
+                onChange={(e) => {
+                  setGradeFilter(e.target.value);
+                  setRoomFilter("ALL");
+                }}
+                aria-label="กรองตามระดับชั้น"
+                className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-base font-medium text-slate-700 outline-none focus:border-blue-500 sm:text-xs"
+              >
+                <option value="ALL">ทุกระดับชั้น ({available.length})</option>
+                {availableGrades.map(([grade, count]) => (
+                  <option key={grade} value={grade}>
+                    {grade} ({count} คน)
+                  </option>
+                ))}
+              </select>
+              <select
+                value={effectiveRoomFilter}
+                onChange={(e) => setRoomFilter(e.target.value)}
+                aria-label="กรองตามห้อง"
+                className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-base font-medium text-slate-700 outline-none focus:border-blue-500 sm:text-xs"
+              >
+                <option value="ALL">ทุกห้อง ({availableAfterGrade.length})</option>
+                {availableRooms.map(([room, count]) => (
+                  <option key={room} value={room}>
+                    ห้อง {room} ({count} คน)
+                  </option>
+                ))}
+                {unassignedRoomCount > 0 && (
+                  <option value="UNASSIGNED">ยังไม่อยู่ห้องใด ({unassignedRoomCount} คน)</option>
+                )}
+              </select>
+            </div>
             <div className="relative mb-2.5">
               <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
               <input
                 value={availableQuery}
                 onChange={(e) => setAvailableQuery(e.target.value)}
-                placeholder="ค้นหาชื่อ รหัสนักเรียน หรือระดับชั้น…"
-                className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-3 text-xs outline-none focus:border-blue-500"
+                placeholder="ค้นหาชื่อ รหัสนักเรียน ห้อง หรือระดับชั้น…"
+                className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-3 text-base outline-none focus:border-blue-500 sm:text-xs"
               />
             </div>
             {filteredAvailable.length === 0 ? (
@@ -633,7 +826,14 @@ export function TeacherClassroomManager({
                           </span>
                         )}
                       </p>
-                      <p className="truncate text-[10px] text-slate-500">{student.gradeLevel}</p>
+                      <p className="truncate text-[10px] text-slate-500">
+                        {student.gradeLevel}
+                        {getStudentRoomNames(student).length > 0 && (
+                          <span className="ml-1.5 text-indigo-600">
+                            · ห้อง {getStudentRoomNames(student).join(", ")}
+                          </span>
+                        )}
+                      </p>
                       </div>
                     </div>
                     <button
