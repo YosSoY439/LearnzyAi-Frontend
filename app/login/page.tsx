@@ -12,6 +12,7 @@ import {
   Lock,
   LockOpen,
   LogIn,
+  QrCode,
   Search,
   ShieldCheck,
   UserPlus,
@@ -23,6 +24,7 @@ import { GRADE_LEVELS } from "@/lib/constants";
 import { openCookieSettingsModal } from "@/lib/cookieConsent";
 import { LearnZyLoadingCard } from "@/components/LearnZyLoadingCard";
 import { LearnZyMascotFull } from "@/components/LearnZyMascot";
+import { QrScannerModal } from "@/components/QrScannerModal";
 import { useFeedback } from "@/components/FeedbackProvider";
 import { openPrivacyPolicyModal } from "@/components/PrivacyConsentGate";
 
@@ -71,6 +73,7 @@ export default function LoginPage() {
 
   // ข้อมูลห้องเรียนจากการสแกน QR หรือค้นหารหัสห้อง 6 หลัก
   const [qrJoinCode, setQrJoinCode] = useState("");
+  const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
   const [roomCodeInput, setRoomCodeInput] = useState("");
   const [matchedRoom, setMatchedRoom] = useState<JoinClassroomInfo | null>(null);
   const [showRoomRoster, setShowRoomRoster] = useState(false);
@@ -330,6 +333,16 @@ export default function LoginPage() {
 
             {mode === "student" ? (
               <div className="space-y-3">
+                {/* ปุ่มสแกน QR ห้องเรียนในแอปโดยตรง */}
+                <button
+                  type="button"
+                  onClick={() => setIsQrScannerOpen(true)}
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl border border-teal-200 bg-teal-50/80 px-4 py-2.5 text-xs font-extrabold text-teal-900 shadow-xs transition hover:bg-teal-100"
+                >
+                  <QrCode className="h-4 w-4 text-teal-600" />
+                  สแกน QR Code ห้องเรียน
+                </button>
+
                 {/* แบนเนอร์ห้องเรียนเมื่อสแกน QR Code หรือกรอกรหัสห้อง */}
                 {matchedRoom ? (
                   <div className={`rounded-2xl border px-3.5 py-2.5 text-xs ${
@@ -634,6 +647,24 @@ export default function LoginPage() {
           </div>
         </div>
       </div>
+
+      {isQrScannerOpen && (
+        <QrScannerModal
+          onClose={() => setIsQrScannerOpen(false)}
+          onDetected={(code) => {
+            setIsQrScannerOpen(false);
+            setQrJoinCode(code);
+            setRoomCodeInput(code);
+            try {
+              window.sessionStorage.setItem(PENDING_JOIN_CODE_KEY, code);
+            } catch {
+              // ignore storage error
+            }
+            feedback.success(`สแกนพบรหัสห้องเรียน ${code} แล้ว กรอก PIN เพื่อเข้าเรียนได้เลย`, "สแกน QR สำเร็จ");
+            void lookupRoomStudents(code);
+          }}
+        />
+      )}
     </main>
   );
 }

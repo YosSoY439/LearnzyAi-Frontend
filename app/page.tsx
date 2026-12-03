@@ -4,7 +4,7 @@ import { ChangeEvent, ClipboardEvent, DragEvent, FormEvent, KeyboardEvent, React
 import Link from "next/link";
 import {
   ArrowUp, Award, BookOpen, Camera, Check, CheckCheck, Clock3, Compass, Cookie, Copy, Download, Flame, GraduationCap, Heart, HelpCircle, History, Image as ImageIcon, KeyRound, LockOpen, LogIn, LogOut,
-  Menu, MessageSquarePlus, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Paperclip, Plus, RefreshCw, School, Send, ShieldAlert, Sparkles, Square, Swords, ThumbsDown, ThumbsUp, Trash2, Trophy, Undo2, UploadCloud, UserRound, FileText,
+  Menu, MessageSquarePlus, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Paperclip, Plus, QrCode, RefreshCw, School, Send, ShieldAlert, Sparkles, Square, Swords, ThumbsDown, ThumbsUp, Trash2, Trophy, Undo2, UploadCloud, UserRound, FileText,
   MessageCircle, Volume2, VolumeX, X, UserRoundCog,
 } from "lucide-react";
 import { apiErrorMessage, readJsonSafe } from "@/lib/apiError";
@@ -30,6 +30,7 @@ import {
 import { GuestChatbotView } from "@/components/GuestChatbotView";
 import { LearnZyLoadingCard } from "@/components/LearnZyLoadingCard";
 import { LearnZyMascotAvatar, LearnZyMascotFull } from "@/components/LearnZyMascot";
+import { QrScannerModal } from "@/components/QrScannerModal";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useFeedback } from "@/components/FeedbackProvider";
 import { cleanLatexMath } from "@/lib/formatMath";
@@ -653,6 +654,7 @@ export default function ChatPage() {
   const [openClassrooms, setOpenClassrooms] = useState<StudentClassroom[]>([]);
   const [joiningOpenRoomId, setJoiningOpenRoomId] = useState<number | null>(null);
   const [joinCodeInput, setJoinCodeInput] = useState("");
+  const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
   const [submittingJoinRequest, setSubmittingJoinRequest] = useState(false);
   const [cancellingRequestId, setCancellingRequestId] = useState<number | null>(null);
   const [goalItem, setGoalItem] = useState<GoalItemData | null>(null);
@@ -1015,9 +1017,8 @@ export default function ChatPage() {
     }
   }, [authUser]);
 
-  const submitJoinCodeRequest = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const cleanCode = joinCodeInput.trim().toUpperCase();
+  const submitJoinCodeValue = async (rawCode: string) => {
+    const cleanCode = rawCode.trim().toUpperCase();
     if (!cleanCode || submittingJoinRequest) return;
     setSubmittingJoinRequest(true);
     try {
@@ -1047,6 +1048,11 @@ export default function ChatPage() {
     } finally {
       setSubmittingJoinRequest(false);
     }
+  };
+
+  const submitJoinCodeRequest = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    await submitJoinCodeValue(joinCodeInput);
   };
 
   const joinOpenClassroom = async (room: StudentClassroom) => {
@@ -3282,13 +3288,24 @@ export default function ChatPage() {
                           className="w-full rounded-xl bg-white py-2 pl-9 pr-3 font-mono text-base font-bold uppercase tracking-wider text-slate-900 outline-none ring-1 ring-slate-200 focus:ring-blue-500 sm:text-xs"
                         />
                       </div>
-                      <button
-                        type="submit"
-                        disabled={submittingJoinRequest || !joinCodeInput.trim()}
-                        className="cosmo-user-bubble shrink-0 rounded-xl px-4 py-2.5 text-xs font-bold text-white disabled:opacity-40 sm:py-2"
-                      >
-                        {submittingJoinRequest ? "กำลังส่ง…" : "ส่งคำขอเข้าห้อง"}
-                      </button>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setIsQrScannerOpen(true)}
+                          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-teal-200 bg-white px-3 py-2.5 text-xs font-bold text-teal-800 transition hover:bg-teal-50 sm:py-2"
+                          title="สแกน QR Code ห้องเรียน"
+                        >
+                          <QrCode className="h-4 w-4 text-teal-600" />
+                          <span>สแกน QR</span>
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={submittingJoinRequest || !joinCodeInput.trim()}
+                          className="cosmo-user-bubble flex-1 shrink-0 rounded-xl px-4 py-2.5 text-xs font-bold text-white disabled:opacity-40 sm:flex-none sm:py-2"
+                        >
+                          {submittingJoinRequest ? "กำลังส่ง…" : "เข้าห้อง / ส่งคำขอ"}
+                        </button>
+                      </div>
                     </form>
 
                     {joinRequests.length > 0 && (
@@ -3414,13 +3431,24 @@ export default function ChatPage() {
                           className="w-full rounded-xl bg-white py-2 pl-9 pr-3 font-mono text-base font-bold uppercase tracking-wider text-slate-900 outline-none ring-1 ring-slate-200 focus:ring-blue-500 sm:text-xs"
                         />
                       </div>
-                      <button
-                        type="submit"
-                        disabled={submittingJoinRequest || !joinCodeInput.trim()}
-                        className="cosmo-user-bubble shrink-0 rounded-xl px-4 py-2.5 text-xs font-bold text-white disabled:opacity-40 sm:py-2"
-                      >
-                        {submittingJoinRequest ? "กำลังส่ง…" : "ส่งคำขอเข้าห้อง"}
-                      </button>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setIsQrScannerOpen(true)}
+                          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-teal-200 bg-white px-3 py-2.5 text-xs font-bold text-teal-800 transition hover:bg-teal-50 sm:py-2"
+                          title="สแกน QR Code ห้องเรียน"
+                        >
+                          <QrCode className="h-4 w-4 text-teal-600" />
+                          <span>สแกน QR</span>
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={submittingJoinRequest || !joinCodeInput.trim()}
+                          className="cosmo-user-bubble flex-1 shrink-0 rounded-xl px-4 py-2.5 text-xs font-bold text-white disabled:opacity-40 sm:flex-none sm:py-2"
+                        >
+                          {submittingJoinRequest ? "กำลังส่ง…" : "เข้าห้อง / ส่งคำขอ"}
+                        </button>
+                      </div>
                     </form>
 
                     {joinRequests.length > 0 && (
@@ -4857,6 +4885,16 @@ export default function ChatPage() {
         </button>
       )}
 
+      {isQrScannerOpen && (
+        <QrScannerModal
+          onClose={() => setIsQrScannerOpen(false)}
+          onDetected={(code) => {
+            setIsQrScannerOpen(false);
+            setJoinCodeInput(code);
+            void submitJoinCodeValue(code);
+          }}
+        />
+      )}
     </main>
   );
 }
