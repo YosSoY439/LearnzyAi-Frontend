@@ -504,13 +504,14 @@ export function SchoolPersonnelManager({
               </select>
             </label>
             <label className="block text-xs font-semibold text-slate-700">
-              รหัสนักเรียน / PIN
+              รหัสนักเรียน / PIN (ตัวเลข 5 หลัก)
               <input
+                inputMode="numeric"
                 value={studentCode ?? ""}
-                onChange={(e) => setStudentCode(e.target.value)}
-                maxLength={40}
-                placeholder="ไม่บังคับ"
-                className="mt-1 w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-violet-500"
+                onChange={(e) => setStudentCode(e.target.value.replace(/\D/g, "").slice(0, 5))}
+                maxLength={5}
+                placeholder="ตัวเลข 5 หลัก (ไม่บังคับ)"
+                className="mt-1 w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 font-mono text-sm font-normal outline-none focus:border-violet-500"
               />
             </label>
           </div>
@@ -572,10 +573,12 @@ export function SchoolPersonnelManager({
                           className="rounded-xl border border-indigo-200 px-3 py-2 text-xs outline-none focus:border-violet-500"
                         />
                         <input
+                          inputMode="numeric"
                           value={editStudentCode ?? ""}
-                          onChange={(e) => setEditStudentCode(e.target.value)}
-                          placeholder="รหัสนักเรียน / PIN (เว้นว่างได้)"
-                          className="rounded-xl border border-indigo-200 px-3 py-2 text-xs outline-none focus:border-violet-500"
+                          onChange={(e) => setEditStudentCode(e.target.value.replace(/\D/g, "").slice(0, 5))}
+                          maxLength={5}
+                          placeholder="PIN ตัวเลข 5 หลัก (เว้นว่างได้)"
+                          className="rounded-xl border border-indigo-200 px-3 py-2 font-mono text-xs outline-none focus:border-violet-500"
                         />
                         <select
                           value={editStudentGrade ?? "ม.5"}

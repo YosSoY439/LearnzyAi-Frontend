@@ -203,29 +203,34 @@ export default function LoginPage() {
                         เข้าสู่ระบบนักเรียนด้วย PIN
                       </p>
                       <p className="mt-1 text-xs leading-5 text-slate-600">
-                        ป้อน PIN ประจำตัวของคุณ (เช่น เลขประจำตัวนักเรียน) — หากเคยใช้แล้วจะเข้าสู่ระบบทันที หากเป็น PIN ใหม่ระบบจะให้ตั้งชื่อและระดับชั้นเพื่อใช้ครั้งถัดไป
+                        ป้อน <strong>PIN ตัวเลข 5 หลัก</strong> ของคุณ — หากเคยใช้แล้วจะเข้าสู่ระบบทันที หากเป็น PIN ใหม่ระบบจะให้ตั้งชื่อและระดับชั้นเพื่อใช้ครั้งถัดไป
                       </p>
                     </div>
                     <div className="flex gap-2">
                       <input
                         autoFocus
                         required
+                        inputMode="numeric"
+                        pattern="[0-9]{5}"
                         value={pinInput}
-                        onChange={(e) => setPinInput(e.target.value)}
-                        maxLength={40}
-                        placeholder="กรอก PIN ของคุณ เช่น 65001"
-                        className="min-w-0 flex-1 rounded-xl border border-blue-200 bg-white px-3.5 py-2.5 text-base font-bold outline-none focus:border-blue-500 sm:text-sm"
+                        onChange={(e) => setPinInput(e.target.value.replace(/\D/g, "").slice(0, 5))}
+                        maxLength={5}
+                        placeholder="00000"
+                        className="min-w-0 flex-1 rounded-xl border border-blue-200 bg-white px-3.5 py-2.5 text-center font-mono text-lg font-extrabold tracking-[0.3em] outline-none focus:border-blue-500"
                       />
                       <button
                         type="submit"
-                        disabled={busy || !pinInput.trim()}
+                        disabled={busy || pinInput.length !== 5}
                         className="cosmo-user-bubble shrink-0 rounded-xl px-5 py-2.5 text-xs font-bold text-white disabled:opacity-40"
                       >
                         {busy ? "ตรวจ…" : "ถัดไป"}
                       </button>
                     </div>
-                    <p className="text-[11px] text-slate-500">
-                      หลังเข้าสู่ระบบแล้ว คุณสามารถเลือกเข้าห้องเรียนที่เปิดอิสระ หรือกรอก/สแกนรหัสห้องเรียนจากครูได้เอง
+                    <p className="flex items-center justify-between text-[11px] text-slate-500">
+                      <span>กรอกตัวเลข 5 หลักเท่านั้น (เช่น 65001)</span>
+                      <span className={`font-mono font-bold ${pinInput.length === 5 ? "text-emerald-600" : "text-slate-400"}`}>
+                        {pinInput.length}/5
+                      </span>
                     </p>
                   </form>
                 ) : (
