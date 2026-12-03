@@ -19,7 +19,14 @@ import {
   isSoundEnabled, playBossHitSound, playComboChime, playCorrectChime, playVictoryFanfare, playWrongTone, setSoundEnabled,
 } from "@/lib/studySounds";
 import { ChatImageLightbox, LightboxImage } from "@/components/ChatImageLightbox";
-import { GoalItemArtwork, GoalItemData, GoalItemModal } from "@/components/GoalItemWidget";
+import {
+  buildAchievements,
+  GoalItemArtwork,
+  GoalItemData,
+  ProgressHubModal,
+  ProgressHubTab,
+  TopicProgressEntry,
+} from "@/components/GoalItemWidget";
 import { GuestChatbotView } from "@/components/GuestChatbotView";
 import { LearnZyLoadingCard } from "@/components/LearnZyLoadingCard";
 import { LearnZyMascotAvatar, LearnZyMascotFull } from "@/components/LearnZyMascot";
@@ -619,7 +626,6 @@ export default function ChatPage() {
   const [classroomsLoading, setClassroomsLoading] = useState(false);
   const [classroomsLoaded, setClassroomsLoaded] = useState(false);
   const [isProfileEditorOpen, setIsProfileEditorOpen] = useState(false);
-  const [profileTab, setProfileTab] = useState<"profile" | "progress">("profile");
   const [profileDraft, setProfileDraft] = useState<StudentProfile>(defaultStudentProfile);
   const [activity, setActivity] = useState<StudentActivity>(defaultActivity);
   const [topicProgress, setTopicProgress] = useState<TopicProgressMap>({});
@@ -646,7 +652,7 @@ export default function ChatPage() {
   const [submittingJoinRequest, setSubmittingJoinRequest] = useState(false);
   const [cancellingRequestId, setCancellingRequestId] = useState<number | null>(null);
   const [goalItem, setGoalItem] = useState<GoalItemData | null>(null);
-  const [isGoalModalOpen, setIsGoalModalOpen] = useState(false);
+  const [progressHubTab, setProgressHubTab] = useState<ProgressHubTab | null>(null);
   const feedback = useFeedback();
   const setGoalBanner = useCallback((msg: string) => {
     if (!msg.trim()) return;
@@ -2511,6 +2517,24 @@ export default function ChatPage() {
       || (topKey === GENERAL_TOPIC.key ? config.subjectName : topKey.startsWith("lesson-") ? topKey.slice(7).replace(/-/g, " ") : topKey);
     progress = topValue;
   }
+  const allTopicEntries: TopicProgressEntry[] = Object.entries(topicProgress)
+    .filter(([, value]) => typeof value === "number" && Number.isFinite(value))
+    .sort((left, right) => right[1] - left[1])
+    .map(([key, value]) => ({
+      key,
+      label: TOPIC_LABELS[key]
+        || (key === GENERAL_TOPIC.key ? config.subjectName : key.startsWith("lesson-") ? key.slice(7).replace(/-/g, " ") : key),
+      value: Math.max(0, Math.min(100, Math.round(value))),
+    }));
+  const achievements = buildAchievements({
+    selfSolvedCount: activity.selfSolvedCount,
+    honestTurns: goalItem?.honestTurns,
+    bestCombo,
+    defeatedBossCount,
+    maxTopicProgress: allTopicEntries[0]?.value ?? 0,
+    goalStage: goalItem?.stage,
+  });
+  const unlockedAchievementsCount = achievements.filter((badge) => badge.unlocked).length;
   const openingByStyle = config.teacherStyle.includes("เกม")
     ? "พร้อมเริ่มภารกิจเรียนรู้ด่านแรกกับพี่ LZ กันหรือยัง?"
     : config.teacherStyle.includes("นักสำรวจ")
@@ -2620,7 +2644,6 @@ export default function ChatPage() {
                     type="button"
                     onClick={() => {
                       setProfileDraft(studentProfile);
-                      setProfileTab("profile");
                       setIsProfileEditorOpen(true);
                       setIsSidebarOpen(false);
                     }}
@@ -2682,13 +2705,21 @@ export default function ChatPage() {
           )}
         </div>
 
-        {/* ความคืบหน้า & ไอเทมเป้าหมาย (เฉพาะตอนอยู่ในห้องเรียน) */}
+        {/* ความคืบหน้า & ความสำเร็จ (ศูนย์รวมกดเข้าได้ในคลิกเดียว) */}
         {canChat && (
-          <div className="space-y-2.5">
-            <div className="rounded-2xl border border-emerald-200/80 bg-white p-3 shadow-xs">
+          <div className="overflow-hidden rounded-2xl border border-emerald-200/80 bg-white shadow-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setProgressHubTab("progress");
+                setIsSidebarOpen(false);
+              }}
+              className="block w-full p-3 text-left transition hover:bg-emerald-50/40"
+              title="ดูความคืบหน้าและหัวข้อทั้งหมด"
+            >
               <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px]">
                 <span className="truncate font-bold text-slate-700">{progressLabel}</span>
-                <span className="shrink-0 font-extrabold text-emerald-700">{progress}%</span>
+                <span className="shrink-0 font-extrabold text-emerald-700">{progress}% ›</span>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-emerald-50 ring-1 ring-emerald-200/80">
                 <div className="h-full rounded-full bg-emerald-500 transition-all duration-700" style={{ width: `${progress}%` }} />
@@ -2699,29 +2730,48 @@ export default function ChatPage() {
                   {comboStreak}x Combo ต่อเนื่อง!
                 </div>
               )}
-            </div>
+            </button>
 
-            {goalItem && (
+            <div className="grid grid-cols-2 divide-x divide-slate-100 border-t border-slate-100 bg-slate-50/60 text-[11px]">
               <button
                 type="button"
                 onClick={() => {
-                  setIsGoalModalOpen(true);
+                  setProgressHubTab("achievements");
                   setIsSidebarOpen(false);
                 }}
-                className="flex w-full items-center gap-2.5 rounded-2xl border border-amber-300 bg-white p-2.5 text-left shadow-xs transition hover:border-amber-400 hover:bg-amber-50/70"
-                title="เปิดไอเทมเป้าหมายสู่มหาวิทยาลัย"
+                className="flex items-center justify-center gap-1.5 px-2 py-2 font-bold text-amber-800 transition hover:bg-amber-50/70"
+                title="ดูเหรียญตราความสำเร็จ"
               >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100/80">
-                  <GoalItemArtwork theme={goalItem.itemTheme} stage={goalItem.stage} size={30} />
-                </div>
-                <div className="min-w-0 leading-tight">
-                  <p className="flex items-center gap-1 text-[11px] font-extrabold text-amber-800">
-                    <Award className="h-3.5 w-3.5 text-amber-500" /> ขั้น {goalItem.stage}/5 · {goalItem.xp} XP
-                  </p>
-                  <p className="mt-0.5 truncate text-[10px] font-medium text-slate-500">{goalItem.targetMajor}</p>
-                </div>
+                <Trophy className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                <span>{unlockedAchievementsCount}/{achievements.length} เหรียญ</span>
               </button>
-            )}
+              {goalItem ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProgressHubTab("goal");
+                    setIsSidebarOpen(false);
+                  }}
+                  className="flex items-center justify-center gap-1.5 px-2 py-2 font-bold text-indigo-800 transition hover:bg-indigo-50/70"
+                  title={`ไอเทมเป้าหมาย: ${goalItem.targetMajor}`}
+                >
+                  <GoalItemArtwork theme={goalItem.itemTheme} stage={goalItem.stage} size={18} />
+                  <span className="truncate">ขั้น {goalItem.stage}/5 · {goalItem.xp}XP</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProgressHubTab("progress");
+                    setIsSidebarOpen(false);
+                  }}
+                  className="flex items-center justify-center gap-1 px-2 py-2 font-bold text-emerald-700 transition hover:bg-emerald-50/70"
+                >
+                  <Award className="h-3.5 w-3.5 shrink-0" />
+                  <span>{allTopicEntries.length} หัวข้อ</span>
+                </button>
+              )}
+            </div>
           </div>
         )}
 
@@ -2836,14 +2886,13 @@ export default function ChatPage() {
               type="button"
               onClick={() => {
                 setProfileDraft(studentProfile);
-                setProfileTab("profile");
                 setIsProfileEditorOpen(true);
                 setIsSidebarOpen(false);
               }}
               className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-white hover:text-blue-700"
             >
               <UserRoundCog className="h-4 w-4 text-teal-600" />
-              โปรไฟล์ & เหรียญตรา
+              แก้ไขโปรไฟล์
             </button>
           )}
           {canChat && (() => {
@@ -3047,6 +3096,16 @@ export default function ChatPage() {
               <>
                 <button
                   type="button"
+                  onClick={() => setProgressHubTab("progress")}
+                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-extrabold text-emerald-800 transition hover:bg-emerald-100"
+                  aria-label="เปิดความคืบหน้าและความสำเร็จ"
+                  title="ความคืบหน้า & เหรียญตรา"
+                >
+                  <Trophy className="h-3.5 w-3.5 text-amber-500" />
+                  <span>{progress}%</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => setIsTeacherChatOpen((open) => !open)}
                   className="relative inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0f4c5c] px-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#155e75]"
                   aria-label={`เปิดแชตกับ ${teacherDisplay}`}
@@ -3129,6 +3188,17 @@ export default function ChatPage() {
                     </span>
                   )}
                 </button>
+                {canChat && (
+                  <button
+                    type="button"
+                    onClick={() => setProgressHubTab("progress")}
+                    className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-white/95 px-3 py-1.5 text-xs font-bold text-emerald-800 shadow-sm transition hover:bg-emerald-50"
+                    title="เปิดความคืบหน้าและความสำเร็จ"
+                  >
+                    <Trophy className="h-3.5 w-3.5 text-amber-500" />
+                    <span>{progress}%</span>
+                  </button>
+                )}
               </div>
             )}
 
@@ -3467,7 +3537,6 @@ export default function ChatPage() {
                     type="button"
                     onClick={() => {
                       setProfileDraft(studentProfile);
-                      setProfileTab("profile");
                       setIsProfileEditorOpen(true);
                     }}
                     className="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-900"
@@ -3555,7 +3624,6 @@ export default function ChatPage() {
                     type="button"
                     onClick={() => {
                       setProfileDraft(studentProfile);
-                      setProfileTab("profile");
                       setIsProfileEditorOpen(true);
                     }}
                     className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 transition hover:bg-amber-100"
@@ -4151,14 +4219,9 @@ export default function ChatPage() {
       )}
 
       {isProfileEditorOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-3 sm:p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsProfileEditorOpen(false); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="student-profile-title" className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:p-5">
-            <div className="mb-4 flex items-center justify-between"><h2 id="student-profile-title" className="font-bold text-slate-900">โปรไฟล์และการเรียนรู้</h2><button type="button" onClick={() => setIsProfileEditorOpen(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="ปิด"><X className="h-4 w-4" /></button></div>
-            <div className="mb-5 grid grid-cols-2 rounded-xl bg-slate-100 p-1">
-              <button type="button" onClick={() => setProfileTab("profile")} className={`rounded-lg px-3 py-2 text-sm font-medium ${profileTab === "profile" ? "bg-white text-indigo-700 shadow-sm" : "text-slate-500"}`}>โปรไฟล์</button>
-              <button type="button" onClick={() => setProfileTab("progress")} className={`rounded-lg px-3 py-2 text-sm font-medium ${profileTab === "progress" ? "bg-white text-indigo-700 shadow-sm" : "text-slate-500"}`}>ความคืบหน้า</button>
-            </div>
-            {profileTab === "profile" ? <>
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/45 p-0 sm:items-center sm:p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsProfileEditorOpen(false); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="student-profile-title" className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-2xl sm:p-5">
+            <div className="mb-4 flex items-center justify-between"><h2 id="student-profile-title" className="font-bold text-slate-900">แก้ไขโปรไฟล์ของฉัน</h2><button type="button" onClick={() => setIsProfileEditorOpen(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="ปิด"><X className="h-4 w-4" /></button></div>
               {authUser && (
                 <div className="mb-4 flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
                   <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-amber-300 bg-amber-100 text-amber-800 shadow-xs">
@@ -4250,75 +4313,27 @@ export default function ChatPage() {
                 </div>
               </div>
               <button type="button" onClick={saveStudentProfile} className="w-full rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">บันทึกโปรไฟล์</button>
-            </> : <div className="max-h-[55vh] space-y-3 overflow-y-auto pr-1">
-              {/* เหรียญตราความสำเร็จในการเรียนรู้ */}
-              <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5">
-                <p className="mb-2 flex items-center gap-1.5 text-xs font-extrabold text-amber-950">
-                  <Trophy className="h-4 w-4 text-amber-600" /> เหรียญตราการเรียนรู้ของคุณ
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    {
-                      id: "honest",
-                      title: "นักคิดไม่พึ่งเฉลย",
-                      desc: "คิดตอบเองอย่างซื่อสัตย์",
-                      unlocked: activity.selfSolvedCount >= 3 && activity.cheatAlertCount === 0,
-                    },
-                    {
-                      id: "combo",
-                      title: `ไฟคอมโบ 3 รวด (สูงสุด ${bestCombo}x)`,
-                      desc: "ตอบถูกติดต่อกัน 3 ข้อขึ้นไป",
-                      unlocked: bestCombo >= 3,
-                    },
-                    {
-                      id: "mastery",
-                      title: "พิชิตบทแรก 100%",
-                      desc: "เข้าใจบทเรียนครบเต็ม 100%",
-                      unlocked: Object.values(topicProgress).some((v) => v >= 100),
-                    },
-                    {
-                      id: "boss",
-                      title: `ผู้ปราบบอส (${defeatedBossCount} ครั้ง)`,
-                      desc: "ชนะดวลบอสท้ายบทครบ 3 ข้อ",
-                      unlocked: defeatedBossCount >= 1,
-                    },
-                  ].map((badge) => (
-                    <div
-                      key={badge.id}
-                      className={`rounded-xl border px-2.5 py-2 text-xs ${
-                        badge.unlocked
-                          ? "border-teal-300 bg-white text-slate-900 shadow-xs"
-                          : "border-slate-200 bg-slate-50/80 text-slate-400"
-                      }`}
-                    >
-                      <p className="flex items-center gap-1 font-bold">
-                        <span>{badge.unlocked ? "🏅" : "🔒"}</span>
-                        <span className="truncate">{badge.title}</span>
-                      </p>
-                      <p className="mt-0.5 text-[10px] opacity-80">{badge.desc}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="rounded-xl bg-blue-50 px-4 py-3"><p className="text-sm font-semibold text-blue-950">ความคืบหน้าแยกตามบทเรียนหลัก</p><p className="mt-1 text-xs leading-5 text-blue-800">แถบจะเพิ่มขึ้นเฉพาะเมื่อคุณอธิบายหรือตอบคำถามได้ถูกต้อง และลดลงหากตอบคลาดเคลื่อน การถามให้อธิบายหรือขอคำใบ้จะไม่เพิ่มคะแนน</p></div>
-              {Object.keys(topicProgress).length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-500">เริ่มคุยเรื่องที่อยากเรียน แล้วความคืบหน้าของแต่ละหัวข้อจะแสดงที่นี่</p> : Object.entries(topicProgress).sort((left, right) => right[1] - left[1]).map(([key, value]) => {
-                const label = TOPIC_LABELS[key] || (key.startsWith("lesson-") ? key.slice(7).replace(/-/g, " ") : key);
-                return <article key={key} className="rounded-xl border border-slate-200 p-3.5">
-                  <div className="mb-2 flex items-center justify-between gap-3"><h3 className="truncate text-sm font-semibold text-slate-800">{label}</h3><span className="shrink-0 text-sm font-bold text-indigo-700">{value}%</span></div>
-                  <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-blue-600 transition-all" style={{ width: `${value}%` }} /></div>
-                </article>;
-              })}
-            </div>}
           </section>
         </div>
       )}
 
-      {isGoalModalOpen && goalItem && (
-        <GoalItemModal
-          item={goalItem}
-          onClose={() => setIsGoalModalOpen(false)}
-          onSave={saveGoalItem}
+      {progressHubTab && (
+        <ProgressHubModal
+          initialTab={progressHubTab}
+          topics={allTopicEntries}
+          achievements={achievements}
+          goalItem={goalItem}
+          comboStreak={comboStreak}
+          bestCombo={bestCombo}
+          selfSolvedCount={activity.selfSolvedCount}
+          bossActive={bossBattle.active}
+          canChat={canChat}
+          onClose={() => setProgressHubTab(null)}
+          onSaveGoalItem={saveGoalItem}
+          onPracticeTopic={(topicLabel) => {
+            void sendMessage(`ช่วยทบทวนและตั้งโจทย์ชวนคิดต่อเรื่อง ${topicLabel} ให้หน่อยครับ`, { includePendingImage: false });
+          }}
+          onStartBoss={startBossBattle}
         />
       )}
 

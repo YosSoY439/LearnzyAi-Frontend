@@ -1,7 +1,22 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { Award, CheckCircle2, Lock, Sparkles, Target, X } from "lucide-react";
+import {
+  Award,
+  BarChart3,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Flame,
+  Lock,
+  Play,
+  SlidersHorizontal,
+  Sparkles,
+  Swords,
+  Target,
+  Trophy,
+  X,
+} from "lucide-react";
 import { useFeedback } from "@/components/FeedbackProvider";
 
 export interface GoalItemData {
@@ -23,6 +38,25 @@ export interface GoalItemData {
   notice: string;
 }
 
+export interface TopicProgressEntry {
+  key: string;
+  label: string;
+  value: number;
+}
+
+export interface AchievementItem {
+  id: string;
+  title: string;
+  desc: string;
+  current: number;
+  target: number;
+  unit: string;
+  unlocked: boolean;
+  action?: "boss";
+}
+
+export type ProgressHubTab = "progress" | "achievements" | "goal";
+
 const MAJOR_PRESETS = [
   "คณะวิศวกรรมศาสตร์",
   "คณะแพทยศาสตร์",
@@ -38,6 +72,124 @@ const THEMES = [
   { key: "robot", label: "หุ่นยนต์นักคิด" },
   { key: "tree", label: "ต้นไม้ความรู้" },
 ];
+
+export function getProgressStatus(value: number): {
+  label: string;
+  badgeClass: string;
+  barClass: string;
+} {
+  const safe = Math.max(0, Math.min(100, Math.round(value)));
+  if (safe >= 100) {
+    return {
+      label: "เชี่ยวชาญแล้ว",
+      badgeClass: "border-emerald-200 bg-emerald-50 text-emerald-700",
+      barClass: "bg-emerald-500",
+    };
+  }
+  if (safe >= 70) {
+    return {
+      label: "ใกล้ครบแล้ว",
+      badgeClass: "border-teal-200 bg-teal-50 text-teal-700",
+      barClass: "bg-teal-500",
+    };
+  }
+  if (safe >= 30) {
+    return {
+      label: "กำลังเข้าใจ",
+      badgeClass: "border-blue-200 bg-blue-50 text-blue-700",
+      barClass: "bg-blue-600",
+    };
+  }
+  return {
+    label: "เพิ่งเริ่ม",
+    badgeClass: "border-slate-200 bg-slate-100 text-slate-600",
+    barClass: "bg-blue-500",
+  };
+}
+
+export function buildAchievements(input: {
+  selfSolvedCount: number;
+  honestTurns?: number;
+  bestCombo: number;
+  defeatedBossCount: number;
+  maxTopicProgress: number;
+  goalStage?: number;
+}): AchievementItem[] {
+  const honestCount = Math.max(0, input.selfSolvedCount, input.honestTurns ?? 0);
+  const combo = Math.max(0, input.bestCombo);
+  const bossWins = Math.max(0, input.defeatedBossCount);
+  const maxPct = Math.max(0, Math.min(100, Math.round(input.maxTopicProgress)));
+  const hasGoal = typeof input.goalStage === "number" && input.goalStage > 0;
+  const stage = Math.max(0, input.goalStage ?? 0);
+
+  return [
+    {
+      id: "first-step",
+      title: "ก้าวแรกนักคิด",
+      desc: "คิดและตอบคำถามด้วยตนเองสำเร็จ 1 ข้อ",
+      current: Math.min(honestCount, 1),
+      target: 1,
+      unit: "ข้อ",
+      unlocked: honestCount >= 1,
+    },
+    {
+      id: "honest",
+      title: "นักคิดไม่พึ่งเฉลย",
+      desc: "คิดแก้โจทย์ด้วยตนเองสำเร็จครบ 3 ข้อ",
+      current: Math.min(honestCount, 3),
+      target: 3,
+      unit: "ข้อ",
+      unlocked: honestCount >= 3,
+    },
+    {
+      id: "combo",
+      title: "ไฟคอมโบ 3 รวด",
+      desc: "ตอบถูกติดต่อกัน 3 ข้อขึ้นไป",
+      current: Math.min(combo, 3),
+      target: 3,
+      unit: "x",
+      unlocked: combo >= 3,
+    },
+    {
+      id: "boss",
+      title: "ผู้ปราบบอสประจำบท",
+      desc: "ชนะท้าดวลบอสครบ 3 ข้ออย่างน้อย 1 ครั้ง",
+      current: Math.min(bossWins, 1),
+      target: 1,
+      unit: "ครั้ง",
+      unlocked: bossWins >= 1,
+      action: "boss",
+    },
+    {
+      id: "mastery",
+      title: "พิชิตบทแรก 100%",
+      desc: "ทำความเข้าใจบทเรียนใดก็ได้เต็ม 100%",
+      current: maxPct,
+      target: 100,
+      unit: "%",
+      unlocked: maxPct >= 100,
+    },
+    hasGoal
+      ? {
+          id: "goal-stage",
+          title: "อัปเกรดไอเทมขั้น 3",
+          desc: "สะสม XP จากการคิดเองจนไอเทมถึงขั้นที่ 3",
+          current: Math.min(stage, 3),
+          target: 3,
+          unit: "ขั้น",
+          unlocked: stage >= 3,
+        }
+      : {
+          id: "deep-thinker",
+          title: "นักคิดตัวจริง",
+          desc: "คิดแก้โจทย์ด้วยตนเองสะสมครบ 10 ข้อ",
+          current: Math.min(honestCount, 10),
+          target: 10,
+          unit: "ข้อ",
+          unlocked: honestCount >= 10,
+        },
+  ];
+}
 
 export function GoalItemArtwork({ theme, stage, size = 120 }: { theme: string; stage: number; size?: number }) {
   const activeStage = Math.max(1, Math.min(5, stage));
@@ -143,27 +295,22 @@ export function GoalItemArtwork({ theme, stage, size = 120 }: { theme: string; s
         </linearGradient>
       </defs>
       {activeStage >= 5 && <circle cx="60" cy="58" r="52" fill="#eef2ff" />}
-      {/* Stage 1: Base / Blueprint core */}
       <rect x="48" y="64" width="24" height="24" rx="6" fill={activeStage >= 2 ? `url(#${rocketBodyId})` : "#94a3b8"} />
-      {/* Stage 2: Nose Cone + Window */}
       {activeStage >= 2 && (
         <>
           <path d="M48 66 Q48 32 60 20 Q72 32 72 66 Z" fill={`url(#${rocketBodyId})`} />
           <circle cx="60" cy="48" r="7" fill="#38bdf8" stroke="#ffffff" strokeWidth="2.5" />
         </>
       )}
-      {/* Stage 3: Analysis Wings */}
       {activeStage >= 3 && (
         <>
           <path d="M48 68 L30 88 L48 86 Z" fill="#ec4899" />
           <path d="M72 68 L90 88 L72 86 Z" fill="#ec4899" />
         </>
       )}
-      {/* Stage 4: Integrity Thruster Flame */}
       {activeStage >= 4 && (
         <path d="M52 90 Q60 112 68 90 Q60 100 52 90 Z" fill="#f59e0b" />
       )}
-      {/* Stage 5: Mastery Crown Stars */}
       {activeStage >= 5 && (
         <>
           <circle cx="28" cy="30" r="4" fill="#fbbf24" />
@@ -176,17 +323,40 @@ export function GoalItemArtwork({ theme, stage, size = 120 }: { theme: string; s
   );
 }
 
-export function GoalItemModal({
-  item,
+export function ProgressHubModal({
+  initialTab = "progress",
+  topics,
+  achievements,
+  goalItem,
+  comboStreak,
+  bestCombo,
+  selfSolvedCount,
+  bossActive,
+  canChat,
   onClose,
-  onSave,
+  onSaveGoalItem,
+  onPracticeTopic,
+  onStartBoss,
 }: {
-  item: GoalItemData;
+  initialTab?: ProgressHubTab;
+  topics: TopicProgressEntry[];
+  achievements: AchievementItem[];
+  goalItem: GoalItemData | null;
+  comboStreak: number;
+  bestCombo: number;
+  selfSolvedCount: number;
+  bossActive: boolean;
+  canChat: boolean;
   onClose: () => void;
-  onSave: (targetMajor: string, itemTheme: string) => Promise<void>;
+  onSaveGoalItem?: (targetMajor: string, itemTheme: string) => Promise<void>;
+  onPracticeTopic?: (topicLabel: string) => void;
+  onStartBoss?: () => void;
 }) {
-  const [major, setMajor] = useState(item.targetMajor);
-  const [theme, setTheme] = useState(item.itemTheme || "rocket");
+  const safeInitialTab: ProgressHubTab = initialTab === "goal" && !goalItem ? "progress" : initialTab;
+  const [activeTab, setActiveTab] = useState<ProgressHubTab>(safeInitialTab);
+  const [major, setMajor] = useState(goalItem?.targetMajor || "");
+  const [theme, setTheme] = useState(goalItem?.itemTheme || "rocket");
+  const [showGoalEditor, setShowGoalEditor] = useState(false);
   const [saving, setSaving] = useState(false);
   const feedback = useFeedback();
 
@@ -198,11 +368,19 @@ export function GoalItemModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const handleSave = async () => {
+  const unlockedCount = achievements.filter((a) => a.unlocked).length;
+  const masteredTopics = topics.filter((t) => t.value >= 100).length;
+  const avgProgress = topics.length > 0
+    ? Math.round(topics.reduce((sum, t) => sum + t.value, 0) / topics.length)
+    : 0;
+  const honestCount = Math.max(selfSolvedCount, goalItem?.honestTurns ?? 0);
+
+  const handleSaveGoal = async () => {
+    if (!goalItem || !onSaveGoalItem) return;
     setSaving(true);
     try {
-      await onSave(major.trim() || item.targetMajor, theme);
-      onClose();
+      await onSaveGoalItem(major.trim() || goalItem.targetMajor, theme);
+      setShowGoalEditor(false);
     } catch (cause) {
       feedback.error(cause instanceof Error ? cause.message : "บันทึกเป้าหมายไม่สำเร็จ");
     } finally {
@@ -212,130 +390,419 @@ export function GoalItemModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4"
       role="presentation"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <section role="dialog" aria-modal="true" className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
-        <div className="mb-4 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
-              <Award className="h-5 w-5" />
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="progress-hub-title"
+        className="flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[88dvh] sm:rounded-3xl"
+      >
+        {/* Header + Summary Strip */}
+        <div className="shrink-0 border-b border-slate-100 px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                <Trophy className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 id="progress-hub-title" className="text-base font-extrabold text-slate-900">
+                  ความคืบหน้า & ความสำเร็จ
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  ติดตามบทเรียน เหรียญตรา และไอเทมเป้าหมายในที่เดียว
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="font-bold text-slate-900">ไอเทมเป้าหมายประจำตัวสู่มหาวิทยาลัย</h2>
-              <p className="text-xs text-slate-500">วิวัฒนาการและประกอบร่างสมบูรณ์จากการคิดแก้โจทย์ด้วยตนเอง</p>
-            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl p-2 text-slate-500 transition hover:bg-slate-100"
+              aria-label="ปิด"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
-          <button type="button" onClick={onClose} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="ปิด">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
 
-        <div className="mb-5 flex flex-col items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:flex-row">
-          <div className="flex h-32 w-32 shrink-0 items-center justify-center rounded-2xl bg-white shadow-xs ring-1 ring-slate-100">
-            <GoalItemArtwork theme={theme} stage={item.stage} size={112} />
-          </div>
-          <div className="min-w-0 flex-1 text-center sm:text-left">
-            <span className="inline-flex items-center gap-1 rounded-full bg-blue-600 px-2.5 py-0.5 text-xs font-semibold text-white">
-              <Sparkles className="h-3 w-3" /> {item.stageTitle}
-            </span>
-            <p className="mt-2 flex items-center justify-center gap-1.5 text-sm font-semibold text-slate-800 sm:justify-start">
-              <Target className="h-4 w-4 text-amber-600" /> เป้าหมาย: {major || item.targetMajor}
-            </p>
-            <div className="mt-3">
-              <div className="mb-1 flex justify-between text-xs text-slate-600">
-                <span>พลังการคิดเอง: <strong>{item.xp} XP</strong></span>
-                <span>{item.stage >= 5 ? "ร่างสมบูรณ์แล้ว!" : `ขั้นถัดไป ${item.nextStageXp} XP`}</span>
-              </div>
-              <div className="h-2.5 overflow-hidden rounded-full bg-slate-200/80">
-                <div
-                  className="h-full rounded-full bg-blue-600 transition-all duration-700"
-                  style={{ width: `${item.stageProgressPercent}%` }}
-                />
-              </div>
-              <p className="mt-1.5 text-[11px] text-slate-500">
-                รอบที่คิดตอบเองสำเร็จ: {item.honestTurns} ครั้ง (การวางข้อความจะไม่เพิ่ม XP)
+          {/* 3 Glanceable KPI Chips */}
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-2.5 py-2 text-center">
+              <p className="text-[10px] font-bold text-emerald-800">เข้าใจเฉลี่ย</p>
+              <p className="mt-0.5 text-sm font-extrabold text-emerald-900">
+                {avgProgress}%
+                {topics.length > 0 && (
+                  <span className="ml-1 text-[10px] font-semibold text-emerald-700">
+                    ({masteredTopics}/{topics.length} บท)
+                  </span>
+                )}
+              </p>
+            </div>
+            <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-2.5 py-2 text-center">
+              <p className="text-[10px] font-bold text-amber-800">ความสำเร็จ</p>
+              <p className="mt-0.5 text-sm font-extrabold text-amber-900">
+                {unlockedCount}/{achievements.length} เหรียญ
+              </p>
+            </div>
+            <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-2.5 py-2 text-center">
+              <p className="text-[10px] font-bold text-blue-800">
+                {goalItem ? `ไอเทม ขั้น ${goalItem.stage}/5` : "คิดแก้โจทย์เอง"}
+              </p>
+              <p className="mt-0.5 text-sm font-extrabold text-blue-900">
+                {goalItem ? `${goalItem.xp} XP` : `${honestCount} ข้อ`}
               </p>
             </div>
           </div>
-        </div>
 
-        <div className="mb-5">
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">ชิ้นส่วนที่ประกอบร่างแล้ว ({item.unlockedParts.length}/{item.allParts.length})</h3>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {item.allParts.map((part, idx) => {
-              const unlocked = Array.isArray(item.unlockedParts)
-                ? item.unlockedParts.includes(part)
-                : idx < item.stage;
-              return (
-                <div
-                  key={part}
-                  className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs ${
-                    unlocked ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-slate-200 bg-slate-50 text-slate-400"
-                  }`}
-                >
-                  {unlocked ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> : <Lock className="h-3.5 w-3.5 shrink-0" />}
-                  <span className="font-medium">{part}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="space-y-3 border-t border-slate-100 pt-4">
-          <label className="block text-sm font-medium text-slate-700">
-            คณะ/สาขาเป้าหมายในการศึกษาต่อ
-            <input
-              value={major}
-              onChange={(e) => setMajor(e.target.value)}
-              maxLength={120}
-              placeholder="เช่น คณะวิศวกรรมศาสตร์ มหาวิทยาลัยแม่โจ้"
-              className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-400"
-            />
-          </label>
-          <div className="flex flex-wrap gap-1.5">
-            {MAJOR_PRESETS.map((preset) => (
+          {/* Tabs */}
+          <div className={`mt-3 grid rounded-xl bg-slate-100 p-1 ${goalItem ? "grid-cols-3" : "grid-cols-2"}`}>
+            <button
+              type="button"
+              onClick={() => setActiveTab("progress")}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition ${
+                activeTab === "progress" ? "bg-white text-blue-700 shadow-xs" : "text-slate-500 hover:text-slate-700"
+              }`}
+            >
+              <BarChart3 className="h-3.5 w-3.5" />
+              ความคืบหน้า
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("achievements")}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition ${
+                activeTab === "achievements" ? "bg-white text-amber-700 shadow-xs" : "text-slate-500 hover:text-slate-700"
+              }`}
+            >
+              <Trophy className="h-3.5 w-3.5" />
+              เหรียญตรา ({unlockedCount}/{achievements.length})
+            </button>
+            {goalItem && (
               <button
-                key={preset}
                 type="button"
-                onClick={() => setMajor(preset)}
-                className="rounded-full border border-slate-200 px-2.5 py-1 text-[11px] text-slate-600 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+                onClick={() => setActiveTab("goal")}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition ${
+                  activeTab === "goal" ? "bg-white text-indigo-700 shadow-xs" : "text-slate-500 hover:text-slate-700"
+                }`}
               >
-                {preset}
+                <Award className="h-3.5 w-3.5" />
+                ไอเทมเป้าหมาย
               </button>
-            ))}
+            )}
           </div>
+        </div>
 
-          <div>
-            <p className="mb-1.5 text-sm font-medium text-slate-700">รูปแบบไอเทมประจำตัว</p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {THEMES.map((t) => (
-                <button
-                  key={t.key}
-                  type="button"
-                  onClick={() => setTheme(t.key)}
-                  className={`flex flex-col items-center rounded-xl border p-2 text-xs transition ${
-                    theme === t.key ? "border-indigo-500 bg-indigo-50 font-semibold text-indigo-800" : "border-slate-200 text-slate-600 hover:bg-slate-50"
-                  }`}
-                >
-                  <GoalItemArtwork theme={t.key} stage={item.stage} size={44} />
-                  <span className="mt-1 text-center">{t.label}</span>
-                </button>
-              ))}
+        {/* Scrollable Tab Body */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6">
+          {activeTab === "progress" && (
+            <div className="space-y-3">
+              {/* Mini stat pills */}
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
+                <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                  คิดตอบเองสำเร็จ {honestCount} ข้อ
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-amber-900">
+                  <Flame className="h-3.5 w-3.5 text-amber-600" />
+                  คอมโบปัจจุบัน {comboStreak}x (สูงสุด {bestCombo}x)
+                </span>
+              </div>
+
+              {topics.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 px-4 py-8 text-center">
+                  <p className="text-sm font-bold text-slate-700">ยังไม่มีความคืบหน้าในห้องเรียนนี้</p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    เริ่มถามหรือตอบคำถามกับพี่ LZ แล้วระบบจะแยกความเข้าใจของแต่ละหัวข้อให้อัตโนมัติ
+                  </p>
+                  {canChat && (
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-blue-700"
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      กลับไปเริ่มคุยกับพี่ LZ
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {topics.map((topic) => {
+                    const status = getProgressStatus(topic.value);
+                    return (
+                      <article key={topic.key} className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <h3 className="truncate text-sm font-bold text-slate-900">{topic.label}</h3>
+                            <span className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold ${status.badgeClass}`}>
+                              {status.label}
+                            </span>
+                          </div>
+                          <span className="shrink-0 text-base font-extrabold text-slate-900">{topic.value}%</span>
+                        </div>
+                        <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-slate-100">
+                          <div
+                            className={`h-full rounded-full transition-all duration-500 ${status.barClass}`}
+                            style={{ width: `${topic.value}%` }}
+                          />
+                        </div>
+                        {canChat && (onPracticeTopic || (topic.value >= 60 && onStartBoss && !bossActive)) && (
+                          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                            {onPracticeTopic && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onPracticeTopic(topic.label);
+                                  onClose();
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[11px] font-bold text-blue-700 transition hover:bg-blue-100"
+                              >
+                                <Play className="h-3 w-3" />
+                                {topic.value >= 100 ? "ทบทวนหัวข้อนี้" : "เรียนต่อหัวข้อนี้"}
+                              </button>
+                            )}
+                            {topic.value >= 60 && onStartBoss && !bossActive && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onStartBoss();
+                                  onClose();
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg bg-rose-500 px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-rose-600"
+                              >
+                                <Swords className="h-3 w-3" />
+                                ท้าดวลบอส
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+
+              <p className="rounded-xl bg-slate-50 px-3 py-2 text-[11px] leading-5 text-slate-500">
+                ความคืบหน้าเพิ่มขึ้นเมื่ออธิบายหรือตอบคำถามถูกต้องด้วยตนเอง และลดลงหากตอบคลาดเคลื่อน (การขอคำใบ้หรือให้สรุปจะไม่เพิ่มคะแนน)
+              </p>
             </div>
-          </div>
+          )}
 
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => void handleSave()}
-            className="w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
-          >
-            {saving ? "กำลังบันทึก…" : "บันทึกเป้าหมายและไอเทม"}
-          </button>
+          {activeTab === "achievements" && (
+            <div className="space-y-3">
+              <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5">
+                <div className="flex items-center justify-between text-xs font-bold text-amber-950">
+                  <span>ปลดล็อกเหรียญตราแล้ว</span>
+                  <span>{unlockedCount} / {achievements.length} เหรียญ</span>
+                </div>
+                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-amber-200/70">
+                  <div
+                    className="h-full rounded-full bg-amber-500 transition-all duration-500"
+                    style={{ width: `${achievements.length > 0 ? Math.round((unlockedCount / achievements.length) * 100) : 0}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {achievements.map((badge) => {
+                  const pct = badge.target > 0 ? Math.min(100, Math.round((badge.current / badge.target) * 100)) : 0;
+                  return (
+                    <div
+                      key={badge.id}
+                      className={`flex flex-col justify-between rounded-2xl border p-3.5 transition ${
+                        badge.unlocked
+                          ? "border-emerald-300 bg-emerald-50/40 shadow-xs"
+                          : "border-slate-200 bg-white"
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-sm ${
+                                badge.unlocked ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-400"
+                              }`}
+                            >
+                              {badge.unlocked ? "🏅" : <Lock className="h-3.5 w-3.5" />}
+                            </span>
+                            <h3 className="text-xs font-extrabold text-slate-900">{badge.title}</h3>
+                          </div>
+                          {badge.unlocked && (
+                            <span className="shrink-0 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                              สำเร็จ
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-2 text-[11px] leading-4 text-slate-600">{badge.desc}</p>
+                      </div>
+
+                      <div className="mt-3">
+                        <div className="mb-1 flex items-center justify-between text-[10px] font-bold">
+                          <span className={badge.unlocked ? "text-emerald-700" : "text-slate-500"}>
+                            {badge.unlocked
+                              ? "ปลดล็อกเรียบร้อย"
+                              : `ความคืบหน้า ${badge.current}/${badge.target}${badge.unit === "%" || badge.unit === "x" ? badge.unit : ` ${badge.unit}`}`}
+                          </span>
+                          <span className="text-slate-500">{pct}%</span>
+                        </div>
+                        <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
+                          <div
+                            className={`h-full rounded-full transition-all duration-500 ${badge.unlocked ? "bg-emerald-500" : "bg-amber-400"}`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        {!badge.unlocked && badge.action === "boss" && canChat && onStartBoss && !bossActive && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onStartBoss();
+                              onClose();
+                            }}
+                            className="mt-2.5 inline-flex items-center gap-1 rounded-lg bg-rose-500 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-rose-600"
+                          >
+                            <Swords className="h-3 w-3" />
+                            ท้าดวลบอสเลย
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {activeTab === "goal" && goalItem && (
+            <div className="space-y-4">
+              <div className="flex flex-col items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:flex-row">
+                <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-2xl bg-white shadow-xs ring-1 ring-slate-100">
+                  <GoalItemArtwork theme={theme} stage={goalItem.stage} size={100} />
+                </div>
+                <div className="min-w-0 flex-1 text-center sm:text-left">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-blue-600 px-2.5 py-0.5 text-xs font-semibold text-white">
+                    <Sparkles className="h-3 w-3" /> {goalItem.stageTitle}
+                  </span>
+                  <p className="mt-2 flex items-center justify-center gap-1.5 text-sm font-bold text-slate-800 sm:justify-start">
+                    <Target className="h-4 w-4 shrink-0 text-amber-600" />
+                    <span className="truncate">{major || goalItem.targetMajor}</span>
+                  </p>
+                  <div className="mt-3">
+                    <div className="mb-1 flex justify-between text-xs text-slate-600">
+                      <span>พลังการคิดเอง: <strong>{goalItem.xp} XP</strong></span>
+                      <span>{goalItem.stage >= 5 ? "ร่างสมบูรณ์แล้ว!" : `ขั้นถัดไป ${goalItem.nextStageXp} XP`}</span>
+                    </div>
+                    <div className="h-2.5 overflow-hidden rounded-full bg-slate-200/80">
+                      <div
+                        className="h-full rounded-full bg-blue-600 transition-all duration-700"
+                        style={{ width: `${goalItem.stageProgressPercent}%` }}
+                      />
+                    </div>
+                    <p className="mt-1.5 text-[11px] text-slate-500">
+                      รอบที่คิดตอบเองสำเร็จ: {goalItem.honestTurns} ครั้ง (การวางข้อความจะไม่เพิ่ม XP)
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h3 className="mb-2 text-xs font-bold text-slate-600">
+                  ชิ้นส่วนที่ประกอบร่างแล้ว ({goalItem.unlockedParts.length}/{goalItem.allParts.length})
+                </h3>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {goalItem.allParts.map((part, idx) => {
+                    const unlocked = Array.isArray(goalItem.unlockedParts)
+                      ? goalItem.unlockedParts.includes(part)
+                      : idx < goalItem.stage;
+                    return (
+                      <div
+                        key={part}
+                        className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs ${
+                          unlocked ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-slate-200 bg-slate-50 text-slate-400"
+                        }`}
+                      >
+                        {unlocked ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> : <Lock className="h-3.5 w-3.5 shrink-0" />}
+                        <span className="font-medium">{part}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Collapsible goal/theme editor so viewing stays clutter-free */}
+              {onSaveGoalItem && (
+                <div className="rounded-2xl border border-slate-200 bg-white">
+                  <button
+                    type="button"
+                    onClick={() => setShowGoalEditor((open) => !open)}
+                    className="flex w-full items-center justify-between px-4 py-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <SlidersHorizontal className="h-3.5 w-3.5 text-indigo-600" />
+                      ปรับแต่งคณะเป้าหมาย / เปลี่ยนรูปแบบไอเทม
+                    </span>
+                    {showGoalEditor ? <ChevronUp className="h-4 w-4 text-slate-400" /> : <ChevronDown className="h-4 w-4 text-slate-400" />}
+                  </button>
+
+                  {showGoalEditor && (
+                    <div className="space-y-3 border-t border-slate-100 p-4">
+                      <label className="block text-xs font-bold text-slate-700">
+                        คณะ/สาขาเป้าหมายในการศึกษาต่อ
+                        <input
+                          value={major}
+                          onChange={(e) => setMajor(e.target.value)}
+                          maxLength={120}
+                          placeholder="เช่น คณะวิศวกรรมศาสตร์ มหาวิทยาลัยแม่โจ้"
+                          className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-base outline-none focus:border-indigo-400 sm:text-sm"
+                        />
+                      </label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {MAJOR_PRESETS.map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => setMajor(preset)}
+                            className="rounded-full border border-slate-200 px-2.5 py-1 text-[11px] text-slate-600 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+                          >
+                            {preset}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div>
+                        <p className="mb-1.5 text-xs font-bold text-slate-700">รูปแบบไอเทมประจำตัว</p>
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                          {THEMES.map((t) => (
+                            <button
+                              key={t.key}
+                              type="button"
+                              onClick={() => setTheme(t.key)}
+                              className={`flex flex-col items-center rounded-xl border p-2 text-xs transition ${
+                                theme === t.key ? "border-indigo-500 bg-indigo-50 font-semibold text-indigo-800" : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                              }`}
+                            >
+                              <GoalItemArtwork theme={t.key} stage={goalItem.stage} size={44} />
+                              <span className="mt-1 text-center">{t.label}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => void handleSaveGoal()}
+                        className="w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                      >
+                        {saving ? "กำลังบันทึก…" : "บันทึกเป้าหมายและไอเทม"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </section>
     </div>
