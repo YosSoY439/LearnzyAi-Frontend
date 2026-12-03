@@ -1,8 +1,8 @@
 "use client";
 
 import { ChangeEvent, FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import QRCode from "qrcode";
 import {
   ArrowLeft, ArrowRight, BookOpen, Check, FileText, GraduationCap, Loader2, LogIn, LogOut,
   Plus, QrCode, ShieldCheck, Sparkles, Trash2, UploadCloud, UserCheck, X,
@@ -12,9 +12,13 @@ import { API_URL, authFetch, AuthUser, clearAuthSession, getAuthToken, getStored
 import { GRADE_LEVELS } from "@/lib/constants";
 import { LearnZyLoadingCard } from "@/components/LearnZyLoadingCard";
 import { LearnZyMascotAvatar, LearnZyMascotFull } from "@/components/LearnZyMascot";
-import { SchoolPersonnelManager } from "@/components/SchoolPersonnelManager";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useFeedback } from "@/components/FeedbackProvider";
+
+const SchoolPersonnelManager = dynamic(
+  () => import("@/components/SchoolPersonnelManager").then((m) => m.SchoolPersonnelManager),
+  { ssr: false },
+);
 
 const TEACHER_CLASSROOM_KEY = "learnzy-teacher-classroom-id-v1";
 const GRADES = GRADE_LEVELS;
@@ -135,6 +139,7 @@ export default function SchoolPage() {
   const openLoginQrModal = async () => {
     const url = typeof window === "undefined" ? "/login" : `${window.location.origin}/login`;
     try {
+      const { default: QRCode } = await import("qrcode");
       const dataUrl = await QRCode.toDataURL(url, {
         width: 280,
         margin: 2,

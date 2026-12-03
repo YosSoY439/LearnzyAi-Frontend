@@ -1,6 +1,7 @@
 "use client";
 
 import { ChangeEvent, ClipboardEvent, DragEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -14,14 +15,22 @@ import { setBackdropSubject } from "@/lib/backdropEvents";
 import { formatChatTime, optimizeChatImageFile } from "@/lib/chatMedia";
 import { isAllowedChatDocFile, isAllowedChatImageFile, openBlobSafely } from "@/lib/constants";
 import { playTeacherNotificationBeep, playTeacherStyleChime } from "@/lib/studySounds";
-import { ChatImageLightbox, LightboxImage } from "@/components/ChatImageLightbox";
+import type { LightboxImage } from "@/components/ChatImageLightbox";
 import { GoalItemArtwork, GoalItemData } from "@/components/GoalItemWidget";
 import { LearnZyLoadingCard } from "@/components/LearnZyLoadingCard";
 import { LearnZyMascotAvatar, LearnZyMascotFull } from "@/components/LearnZyMascot";
 import { RichMarkdown } from "@/components/RichMarkdown";
-import { TeacherClassroomManager } from "@/components/TeacherClassroomManager";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useFeedback } from "@/components/FeedbackProvider";
+
+const ChatImageLightbox = dynamic(
+  () => import("@/components/ChatImageLightbox").then((m) => m.ChatImageLightbox),
+  { ssr: false },
+);
+const TeacherClassroomManager = dynamic(
+  () => import("@/components/TeacherClassroomManager").then((m) => m.TeacherClassroomManager),
+  { ssr: false },
+);
 
 const TEACHER_CLASSROOM_KEY = "learnzy-teacher-classroom-id-v1";
 const TITLE_PREFIX_PRESETS = ["นาย", "นาง", "นางสาว", "Mr.", "Ms.", "Mrs.", "ดร.", "ครู", "อาจารย์"];

@@ -1,6 +1,7 @@
 "use client";
 
 import { ChangeEvent, ClipboardEvent, DragEvent, FormEvent, KeyboardEvent, ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -19,22 +20,33 @@ import { COOKIE_CONSENT_CHANGE_EVENT, hasPreferenceStorageConsent, openCookieSet
 import {
   isSoundEnabled, playBossHitSound, playComboChime, playCorrectChime, playVictoryFanfare, playWrongTone, setSoundEnabled,
 } from "@/lib/studySounds";
-import { ChatImageLightbox, LightboxImage } from "@/components/ChatImageLightbox";
+import type { LightboxImage } from "@/components/ChatImageLightbox";
 import {
   buildAchievements,
   GoalItemArtwork,
   GoalItemData,
-  ProgressHubModal,
   ProgressHubTab,
   TopicProgressEntry,
 } from "@/components/GoalItemWidget";
 import { GuestChatbotView } from "@/components/GuestChatbotView";
 import { LearnZyLoadingCard } from "@/components/LearnZyLoadingCard";
 import { LearnZyMascotAvatar, LearnZyMascotFull } from "@/components/LearnZyMascot";
-import { QrScannerModal } from "@/components/QrScannerModal";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useFeedback } from "@/components/FeedbackProvider";
 import { cleanLatexMath } from "@/lib/formatMath";
+
+const ChatImageLightbox = dynamic(
+  () => import("@/components/ChatImageLightbox").then((m) => m.ChatImageLightbox),
+  { ssr: false },
+);
+const ProgressHubModal = dynamic(
+  () => import("@/components/GoalItemWidget").then((m) => m.ProgressHubModal),
+  { ssr: false },
+);
+const QrScannerModal = dynamic(
+  () => import("@/components/QrScannerModal").then((m) => m.QrScannerModal),
+  { ssr: false },
+);
 
 const MAX_HISTORY_MESSAGES = 20;
 const CHAT_ARCHIVES_KEY = "learnzy-chat-archives-v1";
@@ -758,6 +770,7 @@ export default function ChatPage() {
   const isTeacherChatOpenRef = useRef(isTeacherChatOpen);
   const changeClassroomRef = useRef<(nextId: number) => void>(() => undefined);
   const authUserId = authUser?.id ?? null;
+  const authUserRole = authUser?.role ?? null;
 
   const revokeDocumentBlobUrls = useCallback(() => {
     for (const url of docBlobUrlsRef.current) {
@@ -1043,7 +1056,7 @@ export default function ChatPage() {
   };
 
   const loadStudentClassrooms = useCallback(async (showFeedback = false, autoSelect = true) => {
-    if (!authUser) {
+    if (!authUserId) {
       setClassrooms([]);
       setJoinRequests([]);
       setOpenClassrooms([]);
@@ -1056,8 +1069,8 @@ export default function ChatPage() {
     try {
       const [response, reqResponse, openResponse] = await Promise.all([
         authFetch(`${API_URL}/student/classrooms`),
-        authUser.role === "STUDENT" ? authFetch(`${API_URL}/student/join-requests`) : Promise.resolve(null),
-        authUser.role === "STUDENT" ? authFetch(`${API_URL}/student/open-classrooms`) : Promise.resolve(null),
+        authUserRole === "STUDENT" ? authFetch(`${API_URL}/student/join-requests`) : Promise.resolve(null),
+        authUserRole === "STUDENT" ? authFetch(`${API_URL}/student/open-classrooms`) : Promise.resolve(null),
       ]);
       if (reqResponse && reqResponse.ok) {
         const reqData = (await reqResponse.json()) as StudentJoinRequest[];
@@ -1073,7 +1086,7 @@ export default function ChatPage() {
       setClassrooms(list);
       setClassroomsLoaded(true);
 
-      const sessionKey = `learnzy-active-room:${authUser.id}`;
+      const sessionKey = `learnzy-active-room:${authUserId}`;
       let sessionRoomId = 0;
       try {
         sessionRoomId = Number(window.sessionStorage.getItem(sessionKey)) || 0;
@@ -1098,7 +1111,7 @@ export default function ChatPage() {
         if (!autoSelect) return null;
         if (sessionRoomId && list.some((room) => room.id === sessionRoomId)) return sessionRoomId;
         // สำหรับนักเรียน: ต้องเลือกห้องเรียนเองก่อนเริ่มแชต ไม่เข้าห้องอัตโนมัติตอนล็อกอินใหม่
-        if (authUser.role === "STUDENT") return null;
+        if (authUserRole === "STUDENT") return null;
         return list[0].id;
       });
     } catch {
@@ -1106,7 +1119,7 @@ export default function ChatPage() {
     } finally {
       setClassroomsLoading(false);
     }
-  }, [authChecked, authUser, feedback]);
+  }, [authChecked, authUserId, authUserRole, feedback]);
 
   useEffect(() => {
     let cancelled = false;
