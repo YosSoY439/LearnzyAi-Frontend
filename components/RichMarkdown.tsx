@@ -13,7 +13,7 @@ function renderInline(text: string): ReactNode[] {
     if (!part) continue;
     if (part.startsWith("`") && part.endsWith("`") && part.length >= 2) {
       tokens.push(
-        <code key={key++} className="rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-[0.9em] text-indigo-800">
+        <code key={key++} className="break-all rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-[0.9em] text-indigo-800 sm:break-words">
           {part.slice(1, -1)}
         </code>,
       );

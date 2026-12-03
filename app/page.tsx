@@ -3137,8 +3137,8 @@ export default function ChatPage() {
   );
 
   return (
-    <main className="flex h-[100dvh] flex-col items-center justify-center p-0 sm:h-auto sm:min-h-screen sm:px-4 sm:py-3">
-      <section className="cosmo-shell mobile-edge-shell mx-auto flex h-[100dvh] w-full max-w-[1440px] flex-col overflow-hidden sm:h-[calc(100dvh-1.75rem)] sm:min-h-[620px] sm:rounded-[1.75rem] lg:w-[86vw] xl:w-[82vw]">
+    <main className="flex min-h-[100dvh] flex-col items-center justify-center p-0 sm:min-h-screen sm:px-4 sm:py-3">
+      <section className="cosmo-shell mobile-edge-shell fixed inset-0 flex w-full flex-col overflow-hidden sm:static sm:mx-auto sm:h-[calc(100dvh-1.75rem)] sm:min-h-[620px] sm:max-w-[1440px] sm:rounded-[1.75rem] lg:w-[86vw] xl:w-[82vw]">
         {/* แถบสีแบรนด์ 4 ช่องแบบสีพื้นเรียบ (ไม่ไล่เฟด) เพิ่มความสดใสน่าเรียน */}
         <div className="grid h-1 w-full shrink-0 grid-cols-4 sm:h-1.5" aria-hidden="true">
           <span className="bg-blue-500" />
@@ -3147,14 +3147,14 @@ export default function ChatPage() {
           <span className="bg-rose-400" />
         </div>
 
-        {/* แถบหัวเว็บขนาดกะทัดรัดเฉพาะจอมือถือ/แท็บเล็ต (< lg) พร้อมปุ่มความคืบหน้า คุยกับครู และเริ่มแชตใหม่ */}
-        <header className="flex shrink-0 items-center justify-between gap-1.5 border-b border-amber-200/70 bg-white px-2.5 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:gap-2 sm:px-4 sm:py-2.5 lg:hidden">
+        {/* แถบหัวเว็บขนาดกะทัดรัดเฉพาะจอมือถือ/แท็บเล็ต (< lg) พอดีทุกขนาดจอตั้งแต่ 320px ขึ้นไป */}
+        <header className="flex w-full shrink-0 items-center justify-between gap-1.5 border-b border-amber-200/70 bg-white px-2.5 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:gap-2 sm:px-4 sm:py-2.5 lg:hidden">
           <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
             {canChat && (
               <button
                 type="button"
                 onClick={handleBackToRooms}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-blue-50 hover:text-blue-700"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-blue-50 hover:text-blue-700 sm:h-9 sm:w-9"
                 aria-label="กลับไปเลือกห้องเรียน"
                 title="กลับไปเลือกห้องเรียนอื่น"
               >
@@ -3164,18 +3164,18 @@ export default function ChatPage() {
             <button
               type="button"
               onClick={() => setIsSidebarOpen(true)}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-blue-50 hover:text-blue-700"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-blue-50 hover:text-blue-700 sm:h-9 sm:w-9"
               aria-label="เปิดแถบเมนู"
             >
               <Menu className="h-4 w-4" />
             </button>
             <LearnZyMascotAvatar size={28} className="hidden shrink-0 sm:block" />
             <div className="min-w-0 leading-tight">
-              <p className="flex items-center gap-1 truncate text-sm font-extrabold text-blue-700">
-                <span>Learnzy</span>
+              <p className="flex items-center gap-1 truncate text-[13px] font-extrabold text-blue-700 sm:text-sm">
+                <span className="truncate">Learnzy</span>
                 <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" aria-hidden="true" />
               </p>
-              <p className="truncate text-[11px] font-medium text-slate-500">
+              <p className="truncate text-[10px] font-medium text-slate-500 sm:text-[11px]">
                 {canChat ? (activeEnrolledRoom?.subjectName || config.subjectName) : "ผู้ช่วยสอน AI"}
               </p>
             </div>
@@ -3192,7 +3192,7 @@ export default function ChatPage() {
                 <button
                   type="button"
                   onClick={() => setProgressHubTab("progress")}
-                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2 text-xs font-extrabold text-emerald-800 transition hover:bg-emerald-100 sm:px-2.5"
+                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-extrabold text-emerald-800 transition hover:bg-emerald-100 sm:h-9 sm:px-2.5 sm:text-xs"
                   aria-label="เปิดความคืบหน้าและความสำเร็จ"
                   title="ความคืบหน้า & เหรียญตรา"
                 >
@@ -3202,13 +3202,13 @@ export default function ChatPage() {
                 <button
                   type="button"
                   onClick={() => setIsTeacherChatOpen((open) => !open)}
-                  className="relative inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-[#0f4c5c] px-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#155e75] sm:gap-1.5 sm:px-2.5"
+                  className="relative inline-flex h-8 shrink-0 items-center gap-1 rounded-xl bg-[#0f4c5c] px-2 text-[11px] font-bold text-white shadow-xs transition hover:bg-[#155e75] sm:h-9 sm:gap-1.5 sm:px-2.5 sm:text-xs"
                   aria-label={`เปิดแชตกับ ${teacherDisplay}`}
                   title={`คุยกับ ${teacherDisplay}`}
                 >
                   {config.teacherPhotoData ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={config.teacherPhotoData} alt={teacherDisplay} className="h-5 w-5 rounded-full object-cover ring-1 ring-white/60" />
+                    <img src={config.teacherPhotoData} alt={teacherDisplay} className="h-4 w-4 rounded-full object-cover ring-1 ring-white/60 sm:h-5 sm:w-5" />
                   ) : (
                     <MessageCircle className="h-3.5 w-3.5 text-sky-300" />
                   )}
@@ -3226,7 +3226,7 @@ export default function ChatPage() {
                   onClick={openNewChatConfirmation}
                   title={viewingArchiveId ? "กลับแชตปัจจุบัน" : "เริ่มแชตใหม่"}
                   aria-label={viewingArchiveId ? "กลับแชตปัจจุบัน" : "เริ่มแชตใหม่"}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-blue-700 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-blue-700 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:w-9"
                 >
                   <MessageSquarePlus className="h-4 w-4" />
                 </button>
@@ -3251,14 +3251,14 @@ export default function ChatPage() {
             {sidebarContent}
           </aside>
 
-          {/* Mobile Drawer Sidebar */}
+          {/* Mobile Drawer Sidebar (เว้นขอบบน-ล่างตาม Safe Area ไม่ให้หัว/ปุ่มออกจากระบบโดนตัด) */}
           {isSidebarOpen && (
             <div
               className="fixed inset-0 z-50 flex bg-slate-950/45 lg:hidden"
               role="presentation"
               onMouseDown={(e) => { if (e.target === e.currentTarget) setIsSidebarOpen(false); }}
             >
-              <aside className="animate-card-rise h-full w-72 max-w-[85vw] overflow-y-auto bg-[#FAF7F0] p-4 shadow-2xl">
+              <aside className="animate-card-rise h-[100dvh] w-[min(18rem,84vw)] overflow-y-auto overscroll-contain bg-[#FAF7F0] px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] shadow-2xl">
                 {sidebarContent}
               </aside>
             </div>
@@ -3934,10 +3934,10 @@ export default function ChatPage() {
                       </div>
                     )}
                     <div
-                      className={`min-w-0 whitespace-pre-wrap break-words text-[14.5px] leading-[1.68] sm:text-sm sm:leading-7 ${
+                      className={`min-w-0 max-w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[14.5px] leading-[1.68] sm:text-sm sm:leading-7 ${
                         message.role === "user"
                           ? "cosmo-user-bubble max-w-[86%] rounded-2xl rounded-br-md px-3.5 py-2.5 text-white sm:max-w-[78%] sm:rounded-[1.5rem] sm:px-4 sm:py-3"
-                          : "cosmo-card w-full rounded-2xl rounded-tl-md px-3.5 py-3 text-slate-800 sm:w-auto sm:max-w-[82%] sm:rounded-[1.5rem] sm:px-4 sm:py-3.5"
+                          : "cosmo-card w-full overflow-x-hidden rounded-2xl rounded-tl-md px-3.5 py-3 text-slate-800 sm:w-auto sm:max-w-[82%] sm:rounded-[1.5rem] sm:px-4 sm:py-3.5"
                       }`}
                     >
                       {/* หัวการ์ดผู้ช่วยสอนแบบกะทัดรัดเฉพาะมือถือ ช่วยให้เนื้อหาแชตขยายเต็ม 100% ของหน้าจอ */}
