@@ -57,7 +57,6 @@ function clearCachedStudentState() {
     window.localStorage.removeItem("learnzy-student-activity-v1");
     window.localStorage.removeItem("learnzy-classroom-id-v1");
     window.localStorage.removeItem("learnzy-teacher-classroom-id-v1");
-    window.sessionStorage.removeItem("learnzy-pending-join-code");
     const keysToRemove: string[] = [];
     for (let i = 0; i < window.localStorage.length; i++) {
       const k = window.localStorage.key(i);
@@ -108,6 +107,7 @@ export function clearAuthSession() {
   try {
     window.localStorage.removeItem(AUTH_TOKEN_KEY);
     window.localStorage.removeItem(AUTH_USER_KEY);
+    window.sessionStorage.removeItem("learnzy-pending-join-code");
   } catch {
     // ignore
   }

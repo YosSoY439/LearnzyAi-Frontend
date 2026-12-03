@@ -757,6 +757,12 @@ export default function TeacherPage() {
       });
       const data = await readJsonSafe<{ message?: string; error?: string }>(res);
       if (!res.ok) throw new Error(data.message || data.error || "บันทึกระดับคำใบ้ไม่สำเร็จ");
+      setSchool((cur) => ({
+        ...cur,
+        scaffoldingLevel,
+        customRules: customRulesDraft,
+        coreProblemSet: coreProblemSetDraft,
+      }));
       setNotice(`บันทึกระดับการให้คำใบ้ (ระดับ ${scaffoldingLevel}/3), กติกา และโจทย์กลางประจำบทแล้ว`);
     } catch (cause) {
       setError(apiErrorMessage(cause, "บันทึกระดับคำใบ้ไม่ได้", API_URL));
@@ -781,6 +787,10 @@ export default function TeacherPage() {
   };
 
   const analyzeWeakness = async (activityId: number) => {
+    if (!activityId || activityId <= 0) {
+      setError("นักเรียนคนนี้ยังไม่ได้เริ่มแชตกับ AI ในห้องเรียนนี้");
+      return;
+    }
     setAnalyzingStudentId(activityId);
     setError("");
     try {
@@ -796,6 +806,10 @@ export default function TeacherPage() {
   };
 
   const generateOralQuiz = async (activityId: number) => {
+    if (!activityId || activityId <= 0) {
+      setError("นักเรียนคนนี้ยังไม่ได้เริ่มแชตกับ AI ในห้องเรียนนี้");
+      return;
+    }
     setLoadingOralQuizId(activityId);
     setError("");
     try {
@@ -856,6 +870,12 @@ export default function TeacherPage() {
       transcriptSeqRef.current += 1;
       setShowTranscript(false);
       setLoadingTranscript(false);
+      return;
+    }
+    if (!activityId || activityId <= 0) {
+      setShowTranscript(true);
+      setLoadingTranscript(false);
+      setTranscriptMessages([]);
       return;
     }
     const seq = ++transcriptSeqRef.current;
@@ -2767,8 +2787,8 @@ export default function TeacherPage() {
                             setChatContextMenu(null);
                             setMessageActionMenu({
                               message,
-                              x: Math.min(x, window.innerWidth - 210),
-                              y: Math.min(y, window.innerHeight - 130),
+                              x: Math.max(8, Math.min(x, window.innerWidth - 205)),
+                              y: Math.max(8, Math.min(y, window.innerHeight - 125)),
                             });
                           };
                           return (
@@ -2867,7 +2887,7 @@ export default function TeacherPage() {
                                     {message.hasAttachment && message.attachmentKind === "DOCUMENT" && (
                                       <button
                                         type="button"
-                                        onClick={() => void openChatAttachment(message.id)}
+                                        onClick={() => void openChatAttachment(message.id, message.attachmentName)}
                                         className={`mb-1.5 flex items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold transition ${isTeacher
                                           ? "bg-white/20 text-white hover:bg-white/30"
                                           : "border border-indigo-100 bg-indigo-50/70 text-indigo-800 hover:bg-indigo-100"
@@ -2974,7 +2994,7 @@ export default function TeacherPage() {
                           <input
                             ref={chatDocInputRef}
                             type="file"
-                            accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,application/pdf"
+                            accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.txt,application/pdf"
                             className="hidden"
                             onChange={handleSelectChatDocument}
                           />
@@ -3085,7 +3105,7 @@ export default function TeacherPage() {
                               onPaste={handleChatPaste}
                               maxLength={4000}
                               placeholder={chatAttachment ? `พิมพ์ข้อความประกอบไฟล์ถึง ${chatStudentName}…` : `พิมพ์ตอบ หรือวางรูป (Ctrl+V) ถึง ${chatStudentName}…`}
-                              className="min-w-0 flex-1 rounded-full border border-indigo-200 px-4 py-2 text-sm outline-none focus:border-violet-400"
+                              className="min-w-0 flex-1 rounded-full border border-indigo-200 px-4 py-2 text-base outline-none focus:border-violet-400 sm:text-sm"
                             />
                             <button
                               type="submit"

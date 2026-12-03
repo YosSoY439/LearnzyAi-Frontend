@@ -13,8 +13,8 @@ import {
 } from "@/lib/auth";
 import { setBackdropSubject, triggerStudyCelebration } from "@/lib/backdropEvents";
 import { formatChatTime, optimizeChatImageFile } from "@/lib/chatMedia";
-import { isAllowedChatDocFile, isAllowedChatImageFile, openBlobSafely } from "@/lib/constants";
-import { hasPreferenceStorageConsent, openCookieSettingsModal } from "@/lib/cookieConsent";
+import { GRADE_LEVELS, isAllowedChatDocFile, isAllowedChatImageFile, openBlobSafely } from "@/lib/constants";
+import { COOKIE_CONSENT_CHANGE_EVENT, hasPreferenceStorageConsent, openCookieSettingsModal } from "@/lib/cookieConsent";
 import {
   isSoundEnabled, playBossHitSound, playComboChime, playCorrectChime, playVictoryFanfare, playWrongTone, setSoundEnabled,
 } from "@/lib/studySounds";
@@ -36,13 +36,9 @@ import { useFeedback } from "@/components/FeedbackProvider";
 import { cleanLatexMath } from "@/lib/formatMath";
 
 const MAX_HISTORY_MESSAGES = 20;
-const CHAT_STORAGE_KEY = "learnzy-chat-messages-v1";
 const STUDENT_PROFILE_KEY = "learnzy-student-profile-v1";
-const ACTIVITY_KEY = "learnzy-student-activity-v1";
-const CLASSROOM_KEY = "learnzy-classroom-id-v1";
-const PROGRESS_KEY = "learnzy-learning-progress-v1";
-const TOPIC_PROGRESS_KEY = "learnzy-topic-progress-v1";
 const CHAT_ARCHIVES_KEY = "learnzy-chat-archives-v1";
+const CHAT_ARCHIVE_CURSOR_KEY = "learnzy-archive-cursor-v1";
 const MAX_SAVED_ARCHIVES = 15;
 
 interface SavedChatSession {
@@ -646,7 +642,7 @@ function nowMillis() {
 
 export default function ChatPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([welcomeMessage]);
-  const [isChatRestored, setIsChatRestored] = useState(false);
+  const isChatRestored = true;
   const [config, setConfig] = useState<ChatConfig>({
     subjectName: "คณิตศาสตร์",
     schoolName: "",
@@ -756,6 +752,9 @@ export default function ChatPage() {
   const activitySyncTimerRef = useRef<number | null>(null);
   const docBlobUrlsRef = useRef<string[]>([]);
   const docReqSeqRef = useRef(0);
+  const bossBattleRef = useRef(bossBattle);
+  const isSidebarOpenRef = useRef(isSidebarOpen);
+  const isTeacherChatOpenRef = useRef(isTeacherChatOpen);
   const authUserId = authUser?.id ?? null;
 
   const revokeDocumentBlobUrls = useCallback(() => {
@@ -768,6 +767,18 @@ export default function ChatPage() {
   useEffect(() => {
     activityRef.current = activity;
   }, [activity]);
+
+  useEffect(() => {
+    bossBattleRef.current = bossBattle;
+  }, [bossBattle]);
+
+  useEffect(() => {
+    isSidebarOpenRef.current = isSidebarOpen;
+  }, [isSidebarOpen]);
+
+  useEffect(() => {
+    isTeacherChatOpenRef.current = isTeacherChatOpen;
+  }, [isTeacherChatOpen]);
 
   useEffect(() => () => {
     if (activitySyncTimerRef.current !== null) {
@@ -860,9 +871,9 @@ export default function ChatPage() {
   }, []);
 
   useEffect(() => {
-    if (!authUser || !isChatRestored) return;
+    if (!authUser || !isChatRestored || !classroomId) return;
     let cancelled = false;
-    void authFetch(`${API_URL}/student/goal-item?studentName=${encodeURIComponent(studentProfile.name)}${classroomId ? `&classroomId=${classroomId}` : ""}`)
+    void authFetch(`${API_URL}/student/goal-item?studentName=${encodeURIComponent(studentProfile.name)}&classroomId=${classroomId}`)
       .then(async (res) => {
         if (!res.ok || cancelled) return;
         const data = (await res.json()) as GoalItemData;
@@ -896,27 +907,34 @@ export default function ChatPage() {
         // เมื่อกลับมาเข้าเว็บ/เปิดห้องเรียน ให้เริ่มแชตใหม่เสมอ และย้ายประวัติแชตเดิมไปเก็บฝั่งซ้าย (คงความคืบหน้าไว้ครบ)
         if (Array.isArray(data.messages) && data.messages.length > 0) {
           const roomArchiveKey = `${CHAT_ARCHIVES_KEY}:${authUserId}:${classroomId}`;
+          const roomCursorKey = `${CHAT_ARCHIVE_CURSOR_KEY}:${authUserId}:${classroomId}`;
           let storedArchives: SavedChatSession[] = [];
+          let storedCursor = 0;
           try {
             const raw = window.localStorage.getItem(roomArchiveKey);
             const parsed = raw ? (JSON.parse(raw) as SavedChatSession[]) : [];
             if (Array.isArray(parsed)) storedArchives = parsed;
+            storedCursor = Number(window.localStorage.getItem(roomCursorKey)) || 0;
           } catch {
             storedArchives = [];
           }
           const maxArchivedDbId = storedArchives.reduce((maxId, session) => {
             const sessionMax = session.messages.reduce((mMax, msg) => Math.max(mMax, parseDbMessageId(msg.id)), 0);
             return Math.max(maxId, sessionMax);
-          }, 0);
+          }, storedCursor);
           const unarchivedTurns = data.messages.filter((msg) => {
             if (msg.id === "welcome") return false;
             const dbId = parseDbMessageId(msg.id);
-            return dbId === 0 || dbId > maxArchivedDbId;
+            return dbId > maxArchivedDbId || (dbId === 0 && maxArchivedDbId === 0);
           });
           if (unarchivedTurns.length > 0) {
             const fp = buildArchiveFingerprint(unarchivedTurns);
             const alreadySaved = storedArchives.some(
               (s) => (s.fingerprint || buildArchiveFingerprint(s.messages)) === fp,
+            );
+            const nextCursor = unarchivedTurns.reduce(
+              (mMax, msg) => Math.max(mMax, parseDbMessageId(msg.id)),
+              maxArchivedDbId,
             );
             if (!alreadySaved) {
               const archived = createSavedSession(unarchivedTurns, "แชตครั้งก่อน");
@@ -925,6 +943,7 @@ export default function ChatPage() {
               if (hasPreferenceStorageConsent()) {
                 try {
                   window.localStorage.setItem(roomArchiveKey, JSON.stringify(nextArchives));
+                  if (nextCursor > 0) window.localStorage.setItem(roomCursorKey, String(nextCursor));
                 } catch {
                   // ignore storage quota errors
                 }
@@ -932,7 +951,6 @@ export default function ChatPage() {
             }
           }
         }
-        setMessages([welcomeMessage]);
         setViewingArchiveId(null);
         const nextProgress: TopicProgressMap = {};
         if (data.progressByTopic && typeof data.progressByTopic === "object") {
@@ -1073,16 +1091,36 @@ export default function ChatPage() {
     return () => { cancelled = true; };
   }, [loadStudentClassrooms]);
 
-  // รับรหัสห้องเรียนที่สแกนมาจาก QR Code (/login?code=XXXXXX หรือ /?code=XXXXXX) มาเติมรอไว้ที่หน้าเลือกห้อง
+  // รับรหัสห้องเรียนที่สแกนมาจาก QR Code (/login?code=XXXXXX หรือ /?code=XXXXXX) เก็บไว้รอหลังล็อกอินและเติมที่หน้าเลือกห้อง
   useEffect(() => {
-    if (!authUser || authUser.role !== "STUDENT") return;
     try {
-      const urlCode = (new URLSearchParams(window.location.search).get("code") || "").trim().toUpperCase();
+      const params = new URLSearchParams(window.location.search);
+      const urlCode = (params.get("code") || "").trim().toUpperCase();
+      if (!authUser) {
+        if (urlCode) {
+          window.sessionStorage.setItem("learnzy-pending-join-code", urlCode);
+        }
+        return;
+      }
+      if (authUser.role !== "STUDENT") return;
       const storedCode = (window.sessionStorage.getItem("learnzy-pending-join-code") || "").trim().toUpperCase();
       const candidate = urlCode || storedCode;
       if (candidate) {
         window.sessionStorage.removeItem("learnzy-pending-join-code");
-        void Promise.resolve().then(() => setJoinCodeInput(candidate));
+        window.sessionStorage.removeItem(`learnzy-active-room:${authUser.id}`);
+        if (urlCode) {
+          params.delete("code");
+          const nextSearch = params.toString();
+          window.history.replaceState(
+            window.history.state,
+            "",
+            `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}`,
+          );
+        }
+        void Promise.resolve().then(() => {
+          setClassroomId(null);
+          setJoinCodeInput(candidate);
+        });
       }
     } catch {
       // ignore storage error
@@ -1214,114 +1252,6 @@ export default function ChatPage() {
     };
   }, [authUserId, classroomId]);
 
-  useEffect(() => {
-    if (!isChatRestored || authUser) return;
-    const key = `${TOPIC_PROGRESS_KEY}:${classroomId ?? 0}:${encodeURIComponent(studentProfile.name)}`;
-    if (loadedProgressKeyRef.current === key) return;
-    const legacyKey = `${PROGRESS_KEY}:${classroomId ?? 0}:${encodeURIComponent(studentProfile.name)}`;
-    let cancelled = false;
-    const timer = window.setTimeout(() => {
-      if (cancelled) return;
-      let saved: TopicProgressMap = {};
-      try {
-        const parsed: unknown = JSON.parse(window.localStorage.getItem(key) || "null");
-        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-          saved = Object.fromEntries(Object.entries(parsed).filter((entry): entry is [string, number] =>
-            typeof entry[1] === "number" && Number.isFinite(entry[1])
-            && (entry[0] === GENERAL_TOPIC.key || entry[0] in TOPIC_LABELS || entry[0].startsWith("lesson-")),
-          ).map(([topicKey, value]) => [topicKey, Math.max(0, Math.min(100, value))]));
-        }
-      } catch { /* Invalid saved topic data is replaced with a clean map. */ }
-      if (Object.keys(saved).length === 0) {
-        const legacyProgress = Number(window.localStorage.getItem(legacyKey));
-        if (Number.isFinite(legacyProgress)) {
-          const currentTopic = getCurrentTopic(messages);
-          if (currentTopic.turnCount > 0) saved[currentTopic.key] = Math.max(0, Math.min(100, legacyProgress));
-          window.localStorage.removeItem(legacyKey);
-        }
-      }
-      loadedProgressKeyRef.current = key;
-      setTopicProgress(saved);
-    }, 0);
-    return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [isChatRestored, authUser, classroomId, studentProfile.name, messages]);
-
-  useEffect(() => {
-    if (!isChatRestored || authUser) return;
-    const key = `${TOPIC_PROGRESS_KEY}:${classroomId ?? 0}:${encodeURIComponent(studentProfile.name)}`;
-    if (loadedProgressKeyRef.current !== key) return;
-    try {
-      window.localStorage.setItem(key, JSON.stringify(topicProgress));
-    } catch { /* ignore storage quota/privacy errors */ }
-  }, [isChatRestored, authUser, classroomId, studentProfile.name, topicProgress]);
-
-  useEffect(() => {
-    void Promise.resolve().then(() => {
-      const hasSession = Boolean(getStoredUser());
-      if (!hasSession) {
-        try {
-          const stored = window.localStorage.getItem(CHAT_STORAGE_KEY);
-          if (stored) {
-            const parsed: unknown = JSON.parse(stored);
-            if (Array.isArray(parsed)) {
-              const validMessages = parsed.filter((message): message is ChatMessage =>
-                message !== null
-                && typeof message === "object"
-                && typeof message.id === "string"
-                && (message.role === "user" || message.role === "assistant")
-                && typeof message.content === "string",
-              );
-              if (validMessages.length > 0) setMessages([welcomeMessage, ...validMessages]);
-            }
-          }
-        } catch {
-          try { window.localStorage.removeItem(CHAT_STORAGE_KEY); } catch { /* ignore */ }
-        }
-      }
-      setIsChatRestored(true);
-      try {
-        if (!hasSession) {
-          const profileRaw = window.localStorage.getItem(STUDENT_PROFILE_KEY);
-          if (profileRaw) {
-            const parsed = JSON.parse(profileRaw) as Partial<StudentProfile>;
-            if (typeof parsed.name === "string" && typeof parsed.gradeLevel === "string") {
-              const restoredProfile: StudentProfile = {
-                name: parsed.name,
-                gradeLevel: parsed.gradeLevel,
-                interests: typeof parsed.interests === "string" ? parsed.interests : "",
-              };
-              setStudentProfile(restoredProfile);
-              setProfileDraft(restoredProfile);
-            }
-          }
-        }
-        if (!hasSession) {
-          const activityRaw = window.localStorage.getItem(ACTIVITY_KEY);
-          if (activityRaw) {
-            const parsed = JSON.parse(activityRaw) as Partial<StudentActivity>;
-            const restoredActivity: StudentActivity = {
-              pasteCount: Number(parsed.pasteCount) || 0,
-              editCount: Number(parsed.editCount) || 0,
-              deleteCount: Number(parsed.deleteCount) || 0,
-              answerCount: Number(parsed.answerCount) || 0,
-              tabSwitchCount: Number(parsed.tabSwitchCount) || 0,
-              activeSeconds: Number(parsed.activeSeconds) || 0,
-              hintRequestCount: Number(parsed.hintRequestCount) || 0,
-              cheatAlertCount: Number(parsed.cheatAlertCount) || 0,
-              selfSolvedCount: Number(parsed.selfSolvedCount) || 0,
-              riskScore: Number(parsed.riskScore) || 0,
-              riskFlags: Array.isArray(parsed.riskFlags) ? parsed.riskFlags : [],
-              hintSequence: Array.isArray(parsed.hintSequence) ? parsed.hintSequence : [],
-            };
-            setActivity(restoredActivity);
-          }
-        }
-      } catch {
-        try { window.localStorage.removeItem(STUDENT_PROFILE_KEY); } catch { /* ignore */ }
-      }
-    });
-  }, []);
-
   const syncActivityToServer = useCallback((snapshot: StudentActivity) => {
     if (!authUserId || !classroomId || !isChatRestored) return;
     if (loadedProgressKeyRef.current !== `db:${authUserId}:${classroomId}`) return;
@@ -1343,22 +1273,18 @@ export default function ChatPage() {
   }, [authUserId, classroomId, isChatRestored, studentProfile.name, studentProfile.gradeLevel]);
 
   useEffect(() => {
-    if (!isChatRestored) return;
+    if (!isChatRestored || !authUserId || !classroomId) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState !== "visible") return;
       setActivity((current) => ({ ...current, activeSeconds: current.activeSeconds + 60 }));
     }, 60_000);
     return () => window.clearInterval(timer);
-  }, [isChatRestored]);
+  }, [isChatRestored, authUserId, classroomId]);
 
   // Debounce activity sync (15s) instead of firing POST on every keystroke
   useEffect(() => {
-    if (!isChatRestored) return;
-    if (!authUserId) {
-      try { window.localStorage.setItem(ACTIVITY_KEY, JSON.stringify(activity)); } catch { /* ignore */ }
-      return;
-    }
-    if (!classroomId || loadedProgressKeyRef.current !== `db:${authUserId}:${classroomId}`) return;
+    if (!isChatRestored || !authUserId || !classroomId) return;
+    if (loadedProgressKeyRef.current !== `db:${authUserId}:${classroomId}`) return;
     if (activitySyncTimerRef.current !== null) {
       window.clearTimeout(activitySyncTimerRef.current);
     }
@@ -1447,18 +1373,6 @@ export default function ChatPage() {
   }, [isStudentAttachMenuOpen]);
 
   useEffect(() => {
-    if (!isChatRestored || authUser || isLoading) return;
-    try {
-      const compact = messages
-        .filter((message) => message.id !== "welcome")
-        .map((message) => ({ ...message, imagePreview: undefined }));
-      window.localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(compact));
-    } catch {
-      // Keep the current conversation usable if browser storage is disabled or full.
-    }
-  }, [messages, isChatRestored, authUser, isLoading]);
-
-  useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: isLoading ? "auto" : "smooth", block: "end" });
   }, [messages, isLoading]);
 
@@ -1468,9 +1382,7 @@ export default function ChatPage() {
     const next: StudentActivity = { ...current, ...patch };
     activityRef.current = next;
     setActivity(next);
-    if (!authUserId) {
-      try { window.localStorage.setItem(ACTIVITY_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-    } else if (sync) {
+    if (authUserId && sync) {
       if (activitySyncTimerRef.current !== null) {
         window.clearTimeout(activitySyncTimerRef.current);
         activitySyncTimerRef.current = null;
@@ -1612,8 +1524,8 @@ export default function ChatPage() {
     setQuizAnswers({});
     setBossBattle({ active: false, hp: 3, maxHp: 3, round: 1, hitShake: false });
     setComboStreak(0);
+    setGoalItem(null);
     setClassroomId(nextId);
-    try { window.localStorage.setItem(CLASSROOM_KEY, String(nextId)); } catch { /* ignore */ }
     if (authUser) {
       try {
         window.sessionStorage.setItem(`learnzy-active-room:${authUser.id}`, String(nextId));
@@ -1689,21 +1601,27 @@ export default function ChatPage() {
   // รองรับการปัดย้อนกลับ (Swipe Back) บนมือถือให้ถอยกลับมาหน้าเลือกห้องเรียนแทนที่จะเด้งออก
   useEffect(() => {
     const onPopState = () => {
-      if (isTeacherChatOpen) {
+      const hadOverlay = isTeacherChatOpenRef.current || isSidebarOpenRef.current;
+      if (isTeacherChatOpenRef.current) {
         setIsTeacherChatOpen(false);
-        return;
-      }
-      if (isSidebarOpen) {
+      } else if (isSidebarOpenRef.current) {
         setIsSidebarOpen(false);
+      } else if (classroomId !== null) {
+        leaveClassroomSelection();
         return;
       }
-      if (classroomId !== null) {
-        leaveClassroomSelection();
+      if (hadOverlay && classroomId !== null) {
+        try {
+          const url = `${window.location.pathname}${window.location.search}`;
+          window.history.pushState({ learnzyView: "room", roomId: classroomId }, "", url);
+        } catch {
+          // ignore history errors
+        }
       }
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, [classroomId, isSidebarOpen, isTeacherChatOpen, leaveClassroomSelection]);
+  }, [classroomId, leaveClassroomSelection]);
 
   const requestDocuments = async () => {
     setIsDocumentOpen(true);
@@ -2008,30 +1926,39 @@ export default function ChatPage() {
   };
 
   useEffect(() => {
-    void Promise.resolve().then(() => {
+    const syncPreferenceState = () => {
       setSoundOn(isSoundEnabled());
-    });
-  }, []);
-
-  useEffect(() => {
-    let nextBest = 0;
-    let nextWins = 0;
-    if (authUserId) {
-      try {
-        const raw = window.localStorage.getItem(`learnzy-gamify-v1:${authUserId}`);
-        if (raw) {
-          const parsed = JSON.parse(raw) as { bestCombo?: number; defeatedBossCount?: number };
-          nextBest = typeof parsed.bestCombo === "number" ? parsed.bestCombo : 0;
-          nextWins = typeof parsed.defeatedBossCount === "number" ? parsed.defeatedBossCount : 0;
-        }
-      } catch {
-        // ignore storage errors
+      if (!hasPreferenceStorageConsent()) {
+        setBestCombo(0);
+        setDefeatedBossCount(0);
+        setSavedChatSessions([]);
+        setViewingArchiveId(null);
+        return;
       }
-    }
-    void Promise.resolve().then(() => {
-      setBestCombo(nextBest);
-      setDefeatedBossCount(nextWins);
-    });
+      if (authUserId) {
+        let nextBest = 0;
+        let nextWins = 0;
+        try {
+          const raw = window.localStorage.getItem(`learnzy-gamify-v1:${authUserId}`);
+          if (raw) {
+            const parsed = JSON.parse(raw) as { bestCombo?: number; defeatedBossCount?: number };
+            nextBest = typeof parsed.bestCombo === "number" ? parsed.bestCombo : 0;
+            nextWins = typeof parsed.defeatedBossCount === "number" ? parsed.defeatedBossCount : 0;
+          }
+        } catch {
+          // ignore storage errors
+        }
+        setBestCombo(nextBest);
+        setDefeatedBossCount(nextWins);
+      }
+    };
+    void Promise.resolve().then(syncPreferenceState);
+    window.addEventListener(COOKIE_CONSENT_CHANGE_EVENT, syncPreferenceState);
+    window.addEventListener("storage", syncPreferenceState);
+    return () => {
+      window.removeEventListener(COOKIE_CONSENT_CHANGE_EVENT, syncPreferenceState);
+      window.removeEventListener("storage", syncPreferenceState);
+    };
   }, [authUserId]);
 
   const toggleSoundFx = () => {
@@ -2190,15 +2117,10 @@ export default function ChatPage() {
       const answeredRight = !meta.questionPivoted && (selfSolved || masteryDelta > 0);
       const answeredWrong = masteryDelta < 0;
 
-      // อัปเดตคอมโบตอบถูกติดกัน + เสียงเอฟเฟกต์ (ใช้ functional updater กัน stale closure)
-      let computedStreak = comboStreak;
+      // อัปเดตคอมโบตอบถูกติดกัน + เสียงเอฟเฟกต์
+      const expectedStreak = answeredRight ? comboStreak + 1 : 0;
       if (answeredRight) {
-        setComboStreak((cur) => {
-          const nextStreak = cur + 1;
-          computedStreak = nextStreak;
-          return nextStreak;
-        });
-        const expectedStreak = comboStreak + 1;
+        setComboStreak((cur) => cur + 1);
         setBestCombo((curBest) => {
           const nextBest = Math.max(curBest, expectedStreak);
           if (nextBest > curBest && authUserId && hasPreferenceStorageConsent()) {
@@ -2222,18 +2144,17 @@ export default function ChatPage() {
         if (!options?.suppressSound && answeredWrong) playWrongTone();
       }
 
-      // อัปเดตพลังชีวิตบอสเมื่ออยู่ในโหมดดวลบอส (เช็ก cur.active กันปลุกบอสที่ถูกยกเลิกไปแล้ว)
+      // อัปเดตพลังชีวิตบอสเมื่ออยู่ในโหมดดวลบอส (อ่านจาก bossBattleRef ก่อน setState กัน React batching กลืนเอฟเฟกต์)
       if (effectiveLearningMode === "BOSS" && answeredRight) {
-        let bossDefeatedNow = false;
-        let bossHitNow = false;
+        const curBoss = bossBattleRef.current;
+        const willDefeat = curBoss.active && curBoss.hp <= 1;
+        const willHit = curBoss.active && curBoss.hp > 1;
         setBossBattle((cur) => {
           if (!cur.active) return cur;
           const nextHp = Math.max(0, cur.hp - 1);
           if (nextHp === 0) {
-            bossDefeatedNow = true;
             return { active: false, hp: 0, maxHp: cur.maxHp, round: 3, hitShake: false };
           }
-          bossHitNow = true;
           return {
             active: true,
             hp: nextHp,
@@ -2242,14 +2163,14 @@ export default function ChatPage() {
             hitShake: true,
           };
         });
-        if (bossDefeatedNow) {
+        if (willDefeat) {
           setDefeatedBossCount((curWins) => {
             const nextWins = curWins + 1;
             if (authUserId && hasPreferenceStorageConsent()) {
               try {
                 window.localStorage.setItem(
                   `learnzy-gamify-v1:${authUserId}`,
-                  JSON.stringify({ bestCombo: Math.max(bestCombo, computedStreak), defeatedBossCount: nextWins }),
+                  JSON.stringify({ bestCombo: Math.max(bestCombo, expectedStreak), defeatedBossCount: nextWins }),
                 );
               } catch { /* ignore */ }
             }
@@ -2258,7 +2179,7 @@ export default function ChatPage() {
           playVictoryFanfare();
           triggerStudyCelebration("big");
           feedback.success("🏆 ปราบบอสประจำบทสำเร็จครบ 3 ข้อ! ปลดล็อกเหรียญตราผู้ปราบบอสแล้ว", "ชัยชนะดวลบอส!");
-        } else if (bossHitNow) {
+        } else if (willHit) {
           playBossHitSound();
           window.setTimeout(() => {
             setBossBattle((cur) => (cur.active ? { ...cur, hitShake: false } : cur));
@@ -2577,6 +2498,21 @@ export default function ChatPage() {
   };
 
   const deleteSavedArchive = (sessionId: string) => {
+    const removed = savedChatSessions.find((s) => s.id === sessionId);
+    if (removed && authUserId && classroomId && hasPreferenceStorageConsent()) {
+      const removedMaxDbId = removed.messages.reduce((mMax, msg) => Math.max(mMax, parseDbMessageId(msg.id)), 0);
+      if (removedMaxDbId > 0) {
+        const roomCursorKey = `${CHAT_ARCHIVE_CURSOR_KEY}:${authUserId}:${classroomId}`;
+        try {
+          const prevCursor = Number(window.localStorage.getItem(roomCursorKey)) || 0;
+          if (removedMaxDbId > prevCursor) {
+            window.localStorage.setItem(roomCursorKey, String(removedMaxDbId));
+          }
+        } catch {
+          // ignore storage errors
+        }
+      }
+    }
     const next = savedChatSessions.filter((s) => s.id !== sessionId);
     persistArchives(next);
     if (viewingArchiveId === sessionId) {
@@ -2633,17 +2569,6 @@ export default function ChatPage() {
 
     if (authUser && classroomId) {
       void authFetch(`${API_URL}/chat/history?classroomId=${classroomId}&resetProgress=${resetProgressWithChat}`, { method: "DELETE" }).catch(() => undefined);
-    }
-    const progressKey = `${TOPIC_PROGRESS_KEY}:${classroomId ?? 0}:${encodeURIComponent(studentProfile.name)}`;
-    const legacyProgressKey = `${PROGRESS_KEY}:${classroomId ?? 0}:${encodeURIComponent(studentProfile.name)}`;
-    try {
-      window.localStorage.removeItem(CHAT_STORAGE_KEY);
-      if (resetProgressWithChat) {
-        window.localStorage.removeItem(progressKey);
-        window.localStorage.removeItem(legacyProgressKey);
-      }
-    } catch {
-      // The fresh chat still works for this session if browser storage is unavailable.
     }
 
     const savedToLocal = shouldArchive && hasPreferenceStorageConsent();
@@ -2752,6 +2677,108 @@ export default function ChatPage() {
   const roomDisplay = [config.gradeLevel?.trim(), config.roomName?.trim()].filter(Boolean).join(" ");
   const handleExplainStep = (stepNum: string) => {
     void sendMessage(`ช่วยอธิบาย Step ${stepNum} ให้เข้าใจง่ายขึ้นอีกนิดได้ไหมครับ`, { includePendingImage: false });
+  };
+
+  const renderJoinClassroomSection = (compactGrid: boolean) => {
+    if (authUser?.role !== "STUDENT") return null;
+    const listLayoutClass = compactGrid ? "grid gap-2 sm:grid-cols-2" : "space-y-2";
+    return (
+      <div className={compactGrid ? "mb-4 space-y-2.5 sm:mb-5" : "mt-5 space-y-3 text-left"}>
+        <form
+          onSubmit={(e) => void submitJoinCodeRequest(e)}
+          className="flex flex-col gap-2 rounded-2xl border border-blue-200 bg-blue-50/70 p-2 sm:flex-row"
+        >
+          <div className="relative min-w-0 flex-1">
+            <KeyRound className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-blue-600 sm:top-2.5" />
+            <input
+              value={joinCodeInput}
+              onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
+              maxLength={8}
+              placeholder={compactGrid ? "รหัสห้องเรียน 6 หลัก (ขอเข้าเพิ่ม)" : "กรอกรหัสห้องเรียน 6 หลัก"}
+              className="w-full rounded-xl bg-white py-2 pl-9 pr-3 font-mono text-base font-bold uppercase tracking-wider text-slate-900 outline-none ring-1 ring-slate-200 focus:ring-blue-500 sm:text-xs"
+            />
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setIsQrScannerOpen(true)}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-teal-200 bg-white px-3 py-2.5 text-xs font-bold text-teal-800 transition hover:bg-teal-50 sm:py-2"
+              title="สแกน QR Code ห้องเรียน"
+            >
+              <QrCode className="h-4 w-4 text-teal-600" />
+              <span>สแกน QR</span>
+            </button>
+            <button
+              type="submit"
+              disabled={submittingJoinRequest || !joinCodeInput.trim()}
+              className="cosmo-user-bubble flex-1 shrink-0 rounded-xl px-4 py-2.5 text-xs font-bold text-white disabled:opacity-40 sm:flex-none sm:py-2"
+            >
+              {submittingJoinRequest ? "กำลังส่ง…" : "เข้าห้อง / ส่งคำขอ"}
+            </button>
+          </div>
+        </form>
+
+        {joinRequests.length > 0 && (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3">
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-amber-900">
+              <Clock3 className="h-3.5 w-3.5 text-amber-600" />
+              คำขอเข้าห้องเรียนที่รอครูอนุมัติ ({joinRequests.length})
+            </p>
+            <div className={listLayoutClass}>
+              {joinRequests.map((req) => (
+                <div key={req.id} className="flex items-center justify-between gap-2 rounded-xl border border-amber-200/80 bg-white px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-slate-900">
+                      {req.subjectName} · {req.gradeLevel} {req.roomName}
+                    </p>
+                    <p className="truncate text-[11px] text-slate-500">
+                      {req.teacherName} · รหัส <span className="font-mono font-semibold text-blue-700">{req.joinCode}</span>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={cancellingRequestId === req.id}
+                    onClick={() => void cancelJoinRequest(req)}
+                    className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40"
+                  >
+                    ยกเลิก
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {openClassrooms.length > 0 && (
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3">
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-emerald-950">
+              <LockOpen className="h-3.5 w-3.5 text-emerald-600" />
+              ห้องเรียนเปิดอิสระ (เข้าเรียนได้ทันทีไม่ต้องรออนุมัติ · {openClassrooms.length} ห้อง)
+            </p>
+            <div className={listLayoutClass}>
+              {openClassrooms.map((room) => (
+                <div key={room.id} className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200/80 bg-white px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-slate-900">
+                      {room.subjectName} · {room.gradeLevel} {room.roomName}
+                    </p>
+                    <p className="truncate text-[11px] text-slate-500">{room.teacherName}</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={joiningOpenRoomId === room.id}
+                    onClick={() => void joinOpenClassroom(room)}
+                    className="shrink-0 rounded-xl bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-emerald-700 disabled:opacity-40"
+                  >
+                    {joiningOpenRoomId === room.id ? "กำลังเข้า…" : "เข้าเรียนเลย"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
   };
 
   const sidebarContent = (
@@ -3400,103 +3427,7 @@ export default function ChatPage() {
                   กรอกรหัสห้องเรียน 6 หลักจากคุณครูเพื่อส่งคำขอเข้าห้องเรียน เมื่อครูอนุมัติแล้วระบบจะแสดงห้องเรียนให้เลือกโดยอัตโนมัติ
                 </p>
 
-                {authUser?.role === "STUDENT" && (
-                  <div className="mt-5 space-y-3 text-left">
-                    <form
-                      onSubmit={(e) => void submitJoinCodeRequest(e)}
-                      className="flex flex-col gap-2 rounded-2xl border border-blue-200 bg-blue-50/70 p-2 sm:flex-row"
-                    >
-                      <div className="relative flex-1">
-                        <KeyRound className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-blue-600 sm:top-2.5" />
-                        <input
-                          value={joinCodeInput}
-                          onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
-                          maxLength={8}
-                          placeholder="กรอกรหัสห้องเรียน 6 หลัก"
-                          className="w-full rounded-xl bg-white py-2 pl-9 pr-3 font-mono text-base font-bold uppercase tracking-wider text-slate-900 outline-none ring-1 ring-slate-200 focus:ring-blue-500 sm:text-xs"
-                        />
-                      </div>
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setIsQrScannerOpen(true)}
-                          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-teal-200 bg-white px-3 py-2.5 text-xs font-bold text-teal-800 transition hover:bg-teal-50 sm:py-2"
-                          title="สแกน QR Code ห้องเรียน"
-                        >
-                          <QrCode className="h-4 w-4 text-teal-600" />
-                          <span>สแกน QR</span>
-                        </button>
-                        <button
-                          type="submit"
-                          disabled={submittingJoinRequest || !joinCodeInput.trim()}
-                          className="cosmo-user-bubble flex-1 shrink-0 rounded-xl px-4 py-2.5 text-xs font-bold text-white disabled:opacity-40 sm:flex-none sm:py-2"
-                        >
-                          {submittingJoinRequest ? "กำลังส่ง…" : "เข้าห้อง / ส่งคำขอ"}
-                        </button>
-                      </div>
-                    </form>
-
-                    {joinRequests.length > 0 && (
-                      <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3">
-                        <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-amber-900">
-                          <Clock3 className="h-3.5 w-3.5 text-amber-600" />
-                          คำขอเข้าห้องเรียนที่รอครูอนุมัติ ({joinRequests.length})
-                        </p>
-                        <div className="space-y-2">
-                          {joinRequests.map((req) => (
-                            <div key={req.id} className="flex items-center justify-between gap-2 rounded-xl border border-amber-200/80 bg-white px-3 py-2">
-                              <div className="min-w-0">
-                                <p className="truncate text-xs font-bold text-slate-900">
-                                  {req.subjectName} · {req.gradeLevel} {req.roomName}
-                                </p>
-                                <p className="truncate text-[11px] text-slate-500">
-                                  {req.teacherName} · รหัส <span className="font-mono font-semibold text-blue-700">{req.joinCode}</span>
-                                </p>
-                              </div>
-                              <button
-                                type="button"
-                                disabled={cancellingRequestId === req.id}
-                                onClick={() => void cancelJoinRequest(req)}
-                                className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40"
-                              >
-                                ยกเลิก
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {openClassrooms.length > 0 && (
-                      <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3">
-                        <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-emerald-950">
-                          <LockOpen className="h-3.5 w-3.5 text-emerald-600" />
-                          ห้องเรียนเปิดอิสระ (เข้าเรียนได้ทันทีไม่ต้องรออนุมัติ · {openClassrooms.length} ห้อง)
-                        </p>
-                        <div className="space-y-2">
-                          {openClassrooms.map((room) => (
-                            <div key={room.id} className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200/80 bg-white px-3 py-2">
-                              <div className="min-w-0">
-                                <p className="truncate text-xs font-bold text-slate-900">
-                                  {room.subjectName} · {room.gradeLevel} {room.roomName}
-                                </p>
-                                <p className="truncate text-[11px] text-slate-500">{room.teacherName}</p>
-                              </div>
-                              <button
-                                type="button"
-                                disabled={joiningOpenRoomId === room.id}
-                                onClick={() => void joinOpenClassroom(room)}
-                                className="shrink-0 rounded-xl bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-emerald-700 disabled:opacity-40"
-                              >
-                                {joiningOpenRoomId === room.id ? "กำลังเข้า…" : "เข้าเรียนเลย"}
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
+                {renderJoinClassroomSection(false)}
 
                 <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-700">
                   บัญชีของคุณ: <strong>{studentProfile.name}</strong> ({studentProfile.gradeLevel})
@@ -3543,103 +3474,7 @@ export default function ChatPage() {
                   </button>
                 </div>
 
-                {authUser?.role === "STUDENT" && (
-                  <div className="mb-4 space-y-2.5 sm:mb-5">
-                    <form
-                      onSubmit={(e) => void submitJoinCodeRequest(e)}
-                      className="flex flex-col gap-2 rounded-2xl border border-blue-200 bg-blue-50/70 p-2 sm:flex-row"
-                    >
-                      <div className="relative min-w-0 flex-1">
-                        <KeyRound className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-blue-600 sm:top-2.5" />
-                        <input
-                          value={joinCodeInput}
-                          onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
-                          maxLength={8}
-                          placeholder="รหัสห้องเรียน 6 หลัก (ขอเข้าเพิ่ม)"
-                          className="w-full rounded-xl bg-white py-2 pl-9 pr-3 font-mono text-base font-bold uppercase tracking-wider text-slate-900 outline-none ring-1 ring-slate-200 focus:ring-blue-500 sm:text-xs"
-                        />
-                      </div>
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setIsQrScannerOpen(true)}
-                          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-teal-200 bg-white px-3 py-2.5 text-xs font-bold text-teal-800 transition hover:bg-teal-50 sm:py-2"
-                          title="สแกน QR Code ห้องเรียน"
-                        >
-                          <QrCode className="h-4 w-4 text-teal-600" />
-                          <span>สแกน QR</span>
-                        </button>
-                        <button
-                          type="submit"
-                          disabled={submittingJoinRequest || !joinCodeInput.trim()}
-                          className="cosmo-user-bubble flex-1 shrink-0 rounded-xl px-4 py-2.5 text-xs font-bold text-white disabled:opacity-40 sm:flex-none sm:py-2"
-                        >
-                          {submittingJoinRequest ? "กำลังส่ง…" : "เข้าห้อง / ส่งคำขอ"}
-                        </button>
-                      </div>
-                    </form>
-
-                    {joinRequests.length > 0 && (
-                      <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3">
-                        <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-amber-900">
-                          <Clock3 className="h-3.5 w-3.5 text-amber-600" />
-                          คำขอเข้าห้องเรียนที่รอครูอนุมัติ ({joinRequests.length})
-                        </p>
-                        <div className="grid gap-2 sm:grid-cols-2">
-                          {joinRequests.map((req) => (
-                            <div key={req.id} className="flex items-center justify-between gap-2 rounded-xl border border-amber-200/80 bg-white px-3 py-2">
-                              <div className="min-w-0">
-                                <p className="truncate text-xs font-bold text-slate-900">
-                                  {req.subjectName} · {req.gradeLevel} {req.roomName}
-                                </p>
-                                <p className="truncate text-[11px] text-slate-500">
-                                  {req.teacherName} · รหัส <span className="font-mono font-semibold text-blue-700">{req.joinCode}</span>
-                                </p>
-                              </div>
-                              <button
-                                type="button"
-                                disabled={cancellingRequestId === req.id}
-                                onClick={() => void cancelJoinRequest(req)}
-                                className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40"
-                              >
-                                ยกเลิก
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {openClassrooms.length > 0 && (
-                      <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3">
-                        <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-emerald-950">
-                          <LockOpen className="h-3.5 w-3.5 text-emerald-600" />
-                          ห้องเรียนเปิดอิสระ (เข้าเรียนได้ทันทีไม่ต้องรออนุมัติ · {openClassrooms.length} ห้อง)
-                        </p>
-                        <div className="grid gap-2 sm:grid-cols-2">
-                          {openClassrooms.map((room) => (
-                            <div key={room.id} className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200/80 bg-white px-3 py-2">
-                              <div className="min-w-0">
-                                <p className="truncate text-xs font-bold text-slate-900">
-                                  {room.subjectName} · {room.gradeLevel} {room.roomName}
-                                </p>
-                                <p className="truncate text-[11px] text-slate-500">{room.teacherName}</p>
-                              </div>
-                              <button
-                                type="button"
-                                disabled={joiningOpenRoomId === room.id}
-                                onClick={() => void joinOpenClassroom(room)}
-                                className="shrink-0 rounded-xl bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-emerald-700 disabled:opacity-40"
-                              >
-                                {joiningOpenRoomId === room.id ? "กำลังเข้า…" : "เข้าเรียนเลย"}
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
+                {renderJoinClassroomSection(true)}
 
                 <div className="grid gap-3.5 sm:grid-cols-2">
                   {classrooms.map((room, index) => {
@@ -4526,7 +4361,7 @@ export default function ChatPage() {
               </label>
               <label className="mb-3 block text-sm font-medium text-slate-700">ระดับชั้น
                 <select value={profileDraft.gradeLevel} onChange={(event) => setProfileDraft((current) => ({ ...current, gradeLevel: event.target.value }))} className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100">
-                  {["ป.1", "ป.2", "ป.3", "ป.4", "ป.5", "ป.6", "ม.1", "ม.2", "ม.3", "ม.4", "ม.5", "ม.6", "อุดมศึกษา"].map((grade) => <option key={grade}>{grade}</option>)}
+                  {GRADE_LEVELS.map((grade) => <option key={grade}>{grade}</option>)}
                 </select>
               </label>
               <div className="mb-4">
@@ -4683,8 +4518,8 @@ export default function ChatPage() {
               const openMsgMenu = (x: number, y: number) => {
                 setStudentMsgActionMenu({
                   message,
-                  x: Math.min(x, window.innerWidth - 205),
-                  y: Math.min(y, window.innerHeight - 125),
+                  x: Math.max(8, Math.min(x, window.innerWidth - 205)),
+                  y: Math.max(8, Math.min(y, window.innerHeight - 125)),
                 });
               };
               return (
@@ -4769,7 +4604,7 @@ export default function ChatPage() {
                         {message.hasAttachment && message.attachmentKind === "DOCUMENT" && (
                           <button
                             type="button"
-                            onClick={() => void openTeacherChatAttachment(message.id)}
+                            onClick={() => void openTeacherChatAttachment(message.id, message.attachmentName)}
                             className={`mb-1.5 flex items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-semibold transition ${
                               isMe
                                 ? "bg-white/20 text-white hover:bg-white/30"
@@ -4869,7 +4704,7 @@ export default function ChatPage() {
             <input
               ref={teacherChatDocRef}
               type="file"
-              accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,application/pdf"
+              accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.txt,application/pdf"
               className="hidden"
               onChange={handleSelectStudentChatDoc}
             />

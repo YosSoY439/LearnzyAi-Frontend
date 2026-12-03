@@ -187,6 +187,11 @@ export function SchoolPersonnelManager({
   const handleCreateStudent = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!studentName.trim()) return;
+    const cleanCode = studentCode.trim();
+    if (cleanCode && !/^\d{5}$/.test(cleanCode)) {
+      onError("รหัสนักเรียน / PIN ต้องเป็นตัวเลขครบ 5 หลัก (หรือเว้นว่างไว้)");
+      return;
+    }
     setBusy(true);
     onError("");
     onNotify("");
@@ -217,6 +222,11 @@ export function SchoolPersonnelManager({
 
   const handleSaveStudent = async (studentId: number) => {
     if (!editStudentName.trim()) return;
+    const cleanCode = editStudentCode.trim();
+    if (cleanCode && !/^\d{5}$/.test(cleanCode)) {
+      onError("รหัสนักเรียน / PIN ต้องเป็นตัวเลขครบ 5 หลัก (หรือเว้นว่างไว้)");
+      return;
+    }
     setBusy(true);
     onError("");
     onNotify("");
@@ -520,7 +530,7 @@ export function SchoolPersonnelManager({
           </p>
           <button
             type="submit"
-            disabled={busy || !studentName.trim()}
+            disabled={busy || !studentName.trim() || (studentCode.trim().length > 0 && !/^\d{5}$/.test(studentCode.trim()))}
             className="cosmo-user-bubble inline-flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold text-white disabled:opacity-40"
           >
             <Plus className="h-4 w-4" /> {busy ? "กำลังบันทึก…" : "เพิ่มบัญชีนักเรียน"}
@@ -598,7 +608,7 @@ export function SchoolPersonnelManager({
                         </button>
                         <button
                           type="button"
-                          disabled={busy || !editStudentName.trim()}
+                          disabled={busy || !editStudentName.trim() || (editStudentCode.trim().length > 0 && !/^\d{5}$/.test(editStudentCode.trim()))}
                           onClick={() => void handleSaveStudent(student.id)}
                           className="cosmo-user-bubble inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
                         >

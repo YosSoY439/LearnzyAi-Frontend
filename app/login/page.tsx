@@ -61,9 +61,8 @@ export default function LoginPage() {
     }
     saveAuthSession(data.token, data.user);
     try {
-      // เคลียร์ห้องล่าสุดทุกครั้งที่ล็อกอินใหม่ เพื่อให้นักเรียนเลือกห้องเรียนเองทุกครั้ง
+      // เคลียร์ห้องล่าสุดทุกครั้งที่ล็อกอินใหม่ เพื่อให้นักเรียนเลือกห้องเรียนเองทุกครั้ง (แต่คง pending join code จาก QR ไว้)
       window.sessionStorage.removeItem(`learnzy-active-room:${data.user.id}`);
-      window.sessionStorage.removeItem("learnzy-pending-join-code");
     } catch {
       // ignore storage error
     }

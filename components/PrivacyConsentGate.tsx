@@ -81,11 +81,15 @@ function readConsentSnapshot(): string {
 function subscribeConsent(callback: () => void): () => void {
   if (typeof window === "undefined") return () => undefined;
   const onChange = () => callback();
-  window.addEventListener("storage", onChange);
+  const onStorage = () => {
+    memoryAcceptedKeys.clear();
+    callback();
+  };
+  window.addEventListener("storage", onStorage);
   window.addEventListener(CONSENT_CHANGE_EVENT, onChange);
   window.addEventListener(AUTH_CHANGE_EVENT, onChange);
   return () => {
-    window.removeEventListener("storage", onChange);
+    window.removeEventListener("storage", onStorage);
     window.removeEventListener(CONSENT_CHANGE_EVENT, onChange);
     window.removeEventListener(AUTH_CHANGE_EVENT, onChange);
   };
@@ -176,7 +180,6 @@ export function PrivacyConsentGate({ children }: { children?: ReactNode }) {
       return;
     }
     const key = consentKeyFor(userId, userRole);
-    memoryAcceptedKeys.add(key);
     try {
       window.localStorage.setItem(
         key,
@@ -186,8 +189,10 @@ export function PrivacyConsentGate({ children }: { children?: ReactNode }) {
           acceptedAt: new Date().toISOString(),
         }),
       );
+      memoryAcceptedKeys.delete(key);
     } catch {
-      // Fall back to in-memory acceptance when browser storage is blocked/full.
+      // Fall back to in-memory acceptance only when browser storage is blocked/full.
+      memoryAcceptedKeys.add(key);
     }
     window.dispatchEvent(new CustomEvent(CONSENT_CHANGE_EVENT));
     setAgreedConsent(false);

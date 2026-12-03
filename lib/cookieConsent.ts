@@ -72,7 +72,12 @@ function purgePreferenceStorage(): void {
     const keysToRemove: string[] = [];
     for (let i = 0; i < window.localStorage.length; i++) {
       const key = window.localStorage.key(i);
-      if (key && (key.startsWith("learnzy-chat-archives-v1:") || key.startsWith("learnzy-gamify-v1:"))) {
+      if (
+        key &&
+        (key.startsWith("learnzy-chat-archives-v1:") ||
+          key.startsWith("learnzy-archive-cursor-v1:") ||
+          key.startsWith("learnzy-gamify-v1:"))
+      ) {
         keysToRemove.push(key);
       }
     }
