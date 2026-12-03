@@ -2,6 +2,7 @@
 
 import { ChangeEvent, ClipboardEvent, DragEvent, FormEvent, KeyboardEvent, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft, ArrowUp, Award, BookOpen, Camera, Check, CheckCheck, Clock3, Compass, Cookie, Copy, Download, Flame, GraduationCap, Heart, HelpCircle, History, Image as ImageIcon, KeyRound, LockOpen, LogIn, LogOut,
   Menu, MessageSquarePlus, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Paperclip, Plus, QrCode, RefreshCw, School, Send, ShieldAlert, Sparkles, Square, Swords, ThumbsDown, ThumbsUp, Trash2, Trophy, Undo2, UploadCloud, UserRound, FileText,
@@ -640,6 +641,7 @@ function nowMillis() {
 }
 
 export default function ChatPage() {
+  const router = useRouter();
   const [messages, setMessages] = useState<ChatMessage[]>([welcomeMessage]);
   const isChatRestored = true;
   const [config, setConfig] = useState<ChatConfig>({
@@ -754,6 +756,7 @@ export default function ChatPage() {
   const bossBattleRef = useRef(bossBattle);
   const isSidebarOpenRef = useRef(isSidebarOpen);
   const isTeacherChatOpenRef = useRef(isTeacherChatOpen);
+  const changeClassroomRef = useRef<(nextId: number) => void>(() => undefined);
   const authUserId = authUser?.id ?? null;
 
   const revokeDocumentBlobUrls = useCallback(() => {
@@ -1113,45 +1116,7 @@ export default function ChatPage() {
     return () => { cancelled = true; };
   }, [loadStudentClassrooms]);
 
-  // รับรหัสห้องเรียนที่สแกนมาจาก QR Code (/login?code=XXXXXX หรือ /?code=XXXXXX) เก็บไว้รอหลังล็อกอินและเติมที่หน้าเลือกห้อง
-  useEffect(() => {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const rawUrlCode = (params.get("code") || "").trim().toUpperCase();
-      const urlCode = /^[A-Z0-9]{4,12}$/.test(rawUrlCode) ? rawUrlCode : "";
-      if (!authUser) {
-        if (urlCode) {
-          window.sessionStorage.setItem("learnzy-pending-join-code", urlCode);
-        }
-        return;
-      }
-      if (authUser.role !== "STUDENT") return;
-      const rawStoredCode = (window.sessionStorage.getItem("learnzy-pending-join-code") || "").trim().toUpperCase();
-      const storedCode = /^[A-Z0-9]{4,12}$/.test(rawStoredCode) ? rawStoredCode : "";
-      const candidate = urlCode || storedCode;
-      if (candidate) {
-        window.sessionStorage.removeItem("learnzy-pending-join-code");
-        window.sessionStorage.removeItem(`learnzy-active-room:${authUser.id}`);
-        if (urlCode) {
-          params.delete("code");
-          const nextSearch = params.toString();
-          window.history.replaceState(
-            window.history.state,
-            "",
-            `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}`,
-          );
-        }
-        void Promise.resolve().then(() => {
-          setClassroomId(null);
-          setJoinCodeInput(candidate);
-        });
-      }
-    } catch {
-      // ignore storage error
-    }
-  }, [authUser]);
-
-  const submitJoinCodeValue = async (rawCode: string) => {
+  const submitJoinCodeValue = useCallback(async (rawCode: string) => {
     const cleanCode = rawCode.trim().toUpperCase();
     if (!cleanCode || submittingJoinRequest) return;
     setSubmittingJoinRequest(true);
@@ -1161,15 +1126,18 @@ export default function ChatPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ joinCode: cleanCode }),
       });
-      const data = (await response.json().catch(() => ({}))) as StudentJoinRequest & { autoApproved?: boolean; message?: string; error?: string };
+      const data = (await response.json().catch(() => ({}))) as StudentJoinRequest & { autoApproved?: boolean; alreadyEnrolled?: boolean; message?: string; error?: string };
       if (!response.ok) {
         throw new Error(data.message || data.error || "ส่งคำขอเข้าห้องเรียนไม่สำเร็จ");
       }
       setJoinCodeInput("");
       if (data.autoApproved && data.classroomId) {
-        feedback.success(`เข้าห้องเรียน "${data.subjectName}" เรียบร้อยแล้ว!`, "ห้องเรียนเปิดอิสระ");
+        feedback.success(
+          `เข้าสู่ห้องเรียน "${data.subjectName}" เรียบร้อยแล้ว!`,
+          data.alreadyEnrolled ? "เข้าห้องเรียน" : "ห้องเรียนเปิดอิสระ",
+        );
         await loadStudentClassrooms(false);
-        changeClassroom(data.classroomId);
+        changeClassroomRef.current(data.classroomId);
       } else {
         feedback.success(
           `ส่งคำขอเข้าห้อง "${data.subjectName}" ไปยัง ${data.teacherName} แล้ว กรุณารอครูอนุมัติ`,
@@ -1182,7 +1150,47 @@ export default function ChatPage() {
     } finally {
       setSubmittingJoinRequest(false);
     }
-  };
+  }, [feedback, loadStudentClassrooms, setError, submittingJoinRequest]);
+
+  // รับรหัสห้องเรียนที่สแกนมาจาก QR Code (/login?code=XXXXXX หรือ /?code=XXXXXX):
+  // - ยังไม่ล็อกอิน: พาไปหน้า /login?code=XXXXXX เพื่อถาม PIN ก่อน แล้วค่อยเข้าห้องเรียนอัตโนมัติ
+  // - ล็อกอินแล้ว: เพิ่มสิทธิ์เข้าห้องเรียนและเปิดหน้าแชตของห้องนั้นทันที (หรือส่งคำขอหากห้องล็อก)
+  useEffect(() => {
+    if (!authChecked) return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const rawUrlCode = (params.get("code") || "").trim().toUpperCase();
+      const urlCode = /^[A-Z0-9]{4,12}$/.test(rawUrlCode) ? rawUrlCode : "";
+      if (!authUser) {
+        if (urlCode) {
+          window.sessionStorage.setItem("learnzy-pending-join-code", urlCode);
+          router.replace(`/login?code=${encodeURIComponent(urlCode)}`);
+        }
+        return;
+      }
+      if (authUser.role !== "STUDENT") return;
+      const rawStoredCode = (window.sessionStorage.getItem("learnzy-pending-join-code") || "").trim().toUpperCase();
+      const storedCode = /^[A-Z0-9]{4,12}$/.test(rawStoredCode) ? rawStoredCode : "";
+      const candidate = urlCode || storedCode;
+      if (candidate) {
+        window.sessionStorage.removeItem("learnzy-pending-join-code");
+        if (urlCode) {
+          params.delete("code");
+          const nextSearch = params.toString();
+          window.history.replaceState(
+            window.history.state,
+            "",
+            `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}`,
+          );
+        }
+        void Promise.resolve().then(() => {
+          void submitJoinCodeValue(candidate);
+        });
+      }
+    } catch {
+      // ignore storage error
+    }
+  }, [authChecked, authUser, router, submitJoinCodeValue]);
 
   const submitJoinCodeRequest = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -1591,6 +1599,10 @@ export default function ChatPage() {
       // ignore history errors
     }
   };
+
+  useEffect(() => {
+    changeClassroomRef.current = changeClassroom;
+  });
 
   const leaveClassroomSelection = useCallback(() => {
     requestControllerRef.current?.abort();

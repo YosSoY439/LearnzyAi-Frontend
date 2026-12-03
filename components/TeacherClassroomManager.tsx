@@ -254,7 +254,7 @@ export function TeacherClassroomManager({
         url,
         dataUrl,
         title: `${activeClassroom?.subjectName || school.subjectName} · ${activeClassroom?.gradeLevel || school.gradeLevel} ${activeClassroom?.roomName || school.roomName || ""}`.trim(),
-        subtitle: "ให้นักเรียนที่เข้าสู่ระบบแล้วสแกนหรือกรอกรหัสห้องด้านล่างเพื่อขอเข้าห้องเรียนนี้",
+        subtitle: "นักเรียนสแกนด้วยกล้องมือถือหรือในเว็บ → กรอก PIN → เพิ่มสิทธิ์และเข้าสู่หน้าแชตห้องเรียนนี้ทันที",
       });
     } catch (cause) {
       onError(apiErrorMessage(cause, "สร้าง QR Code ไม่สำเร็จ", API_URL));
@@ -683,11 +683,10 @@ export function TeacherClassroomManager({
                 setQrModal(null);
                 onSelectClassroom(room.id);
               }}
-              className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                room.id === classroomId
-                  ? "cosmo-user-bubble text-white"
-                  : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-blue-50 hover:text-blue-700"
-              }`}
+              className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${room.id === classroomId
+                ? "cosmo-user-bubble text-white"
+                : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-blue-50 hover:text-blue-700"
+                }`}
             >
               {room.locked === false ? (
                 <LockOpen className="h-3 w-3 opacity-80" />
@@ -719,11 +718,10 @@ export function TeacherClassroomManager({
               type="button"
               disabled={roomBusy}
               onClick={() => void handleToggleClassroomLock()}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition disabled:opacity-40 ${
-                isActiveRoomLocked
-                  ? "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
-                  : "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-              }`}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition disabled:opacity-40 ${isActiveRoomLocked
+                ? "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                : "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                }`}
               title={isActiveRoomLocked ? "คลิกเพื่อปลดล็อกให้เข้าเรียนได้ทันที" : "คลิกเพื่อล็อกห้องให้ต้องรอครูอนุมัติ"}
             >
               {isActiveRoomLocked ? (
@@ -943,22 +941,22 @@ export function TeacherClassroomManager({
                         )}
                       </div>
                       <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-slate-800">
-                        {student.displayName}
-                        {student.studentCode && (
-                          <span className="ml-1.5 rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
-                            PIN #{student.studentCode}
-                          </span>
-                        )}
-                      </p>
-                      <p className="truncate text-[10px] text-slate-500">
-                        {student.gradeLevel}
-                        {getStudentRoomNames(student).length > 0 && (
-                          <span className="ml-1.5 text-indigo-600">
-                            · ห้อง {getStudentRoomNames(student).join(", ")}
-                          </span>
-                        )}
-                      </p>
+                        <p className="truncate text-xs font-bold text-slate-800">
+                          {student.displayName}
+                          {student.studentCode && (
+                            <span className="ml-1.5 rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
+                              PIN #{student.studentCode}
+                            </span>
+                          )}
+                        </p>
+                        <p className="truncate text-[10px] text-slate-500">
+                          {student.gradeLevel}
+                          {getStudentRoomNames(student).length > 0 && (
+                            <span className="ml-1.5 text-indigo-600">
+                              · ห้อง {getStudentRoomNames(student).join(", ")}
+                            </span>
+                          )}
+                        </p>
                       </div>
                     </div>
                     <button
@@ -1001,17 +999,17 @@ export function TeacherClassroomManager({
                         )}
                       </div>
                       <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-slate-800">
-                        {student.displayName}
-                        {student.studentCode && (
-                          <span className="ml-1.5 rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
-                            PIN #{student.studentCode}
-                          </span>
-                        )}
-                      </p>
-                      <p className="truncate text-[10px] text-slate-500">
-                        {student.gradeLevel}
-                      </p>
+                        <p className="truncate text-xs font-bold text-slate-800">
+                          {student.displayName}
+                          {student.studentCode && (
+                            <span className="ml-1.5 rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
+                              PIN #{student.studentCode}
+                            </span>
+                          )}
+                        </p>
+                        <p className="truncate text-[10px] text-slate-500">
+                          {student.gradeLevel}
+                        </p>
                       </div>
                     </div>
                     <button

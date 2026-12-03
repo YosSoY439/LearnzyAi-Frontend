@@ -25,6 +25,9 @@ interface PinAuthResponse {
   pin?: string;
   token?: string;
   user?: AuthUser;
+  joinedClassroomId?: number;
+  joinStatus?: "NONE" | "ENROLLED" | "AUTO_JOINED" | "PENDING_APPROVAL" | "SCHOOL_MISMATCH";
+  classroomSubject?: string;
   message?: string;
   error?: string;
 }
@@ -33,10 +36,11 @@ export default function LoginPage() {
   const router = useRouter();
   const [mode, setMode] = useState<"student" | "login">("student");
 
-  // ขั้นตอนเข้าสู่ระบบ / สมัครใช้งานด้วย PIN สำหรับนักเรียน (ไม่เข้าห้องเรียนอัตโนมัติ)
+  // ขั้นตอนเข้าสู่ระบบ / สมัครใช้งานด้วย PIN สำหรับนักเรียน (รองรับรหัสห้องจาก QR)
   const [pinStep, setPinStep] = useState<"enter" | "register">("enter");
   const [pinInput, setPinInput] = useState("");
   const [pendingPin, setPendingPin] = useState("");
+  const [pendingJoinCode, setPendingJoinCode] = useState("");
   const [registerName, setRegisterName] = useState("");
   const [registerGrade, setRegisterGrade] = useState("ม.5");
 
@@ -49,12 +53,17 @@ export default function LoginPage() {
     if (msg.trim()) feedback.error(msg);
   }, [feedback]);
 
-  // รองรับ QR/ลิงก์ /login?code=XXXXXX ให้เก็บรหัสห้องเรียนไว้ใช้ทันทีหลังล็อกอิน
+  // รองรับ QR/ลิงก์ /login?code=XXXXXX ให้เก็บรหัสห้องเรียนไว้ใช้เพิ่มสิทธิ์และเข้าห้องทันทีหลังล็อกอิน
   useEffect(() => {
     try {
-      const code = (new URLSearchParams(window.location.search).get("code") || "").trim().toUpperCase();
-      if (/^[A-Z0-9]{4,12}$/.test(code)) {
-        window.sessionStorage.setItem("learnzy-pending-join-code", code);
+      const urlCode = (new URLSearchParams(window.location.search).get("code") || "").trim().toUpperCase();
+      const storedCode = (window.sessionStorage.getItem("learnzy-pending-join-code") || "").trim().toUpperCase();
+      const validCode = /^[A-Z0-9]{4,12}$/.test(urlCode)
+        ? urlCode
+        : (/^[A-Z0-9]{4,12}$/.test(storedCode) ? storedCode : "");
+      if (validCode) {
+        window.sessionStorage.setItem("learnzy-pending-join-code", validCode);
+        void Promise.resolve().then(() => setPendingJoinCode(validCode));
       }
     } catch {
       // ignore storage error
@@ -73,12 +82,31 @@ export default function LoginPage() {
     }
     saveAuthSession(data.token, data.user);
     try {
-      // เคลียร์ห้องล่าสุดทุกครั้งที่ล็อกอินใหม่ เพื่อให้นักเรียนเลือกห้องเรียนเองทุกครั้ง (แต่คง pending join code จาก QR ไว้)
-      window.sessionStorage.removeItem(`learnzy-active-room:${data.user.id}`);
+      if (data.joinedClassroomId) {
+        // สแกน QR ห้องเรียน -> เข้าห้องเรียนนั้นถึงหน้าแชตทันที
+        window.sessionStorage.setItem(`learnzy-active-room:${data.user.id}`, String(data.joinedClassroomId));
+        window.sessionStorage.removeItem("learnzy-pending-join-code");
+      } else if (data.joinStatus === "PENDING_APPROVAL") {
+        window.sessionStorage.removeItem(`learnzy-active-room:${data.user.id}`);
+        window.sessionStorage.removeItem("learnzy-pending-join-code");
+      } else {
+        // ล็อกอินปกติ (ไม่ผ่าน QR ห้องเรียน) -> ให้เลือกห้องเรียนเองทุกครั้ง
+        window.sessionStorage.removeItem(`learnzy-active-room:${data.user.id}`);
+      }
     } catch {
       // ignore storage error
     }
-    if (data.status === "REGISTERED") {
+    if (data.joinedClassroomId) {
+      feedback.success(
+        `ยินดีต้อนรับ ${data.user.displayName}! เข้าสู่ห้องเรียน "${data.classroomSubject || "ที่เลือก"}" เรียบร้อยแล้ว`,
+        data.status === "REGISTERED" ? "สมัครและเข้าห้องเรียนสำเร็จ" : "เข้าสู่ห้องเรียนสำเร็จ",
+      );
+    } else if (data.joinStatus === "PENDING_APPROVAL") {
+      feedback.success(
+        `เข้าสู่ระบบแล้ว และส่งคำขอเข้าห้อง "${data.classroomSubject || ""}" เรียบร้อย กรุณารอครูอนุมัติ`,
+        "ส่งคำขอเข้าห้องเรียนแล้ว",
+      );
+    } else if (data.status === "REGISTERED") {
       feedback.success(
         `สร้างบัญชี "${data.user.displayName}" ด้วย PIN "${pendingPin || pinInput.trim()}" เรียบร้อยแล้ว เลือกห้องเรียนเพื่อเริ่มเรียนได้เลย`,
         "สมัครใช้งานสำเร็จ",
@@ -99,7 +127,10 @@ export default function LoginPage() {
       const response = await fetch(`${API_URL}/auth/student-pin/enter`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pin: clean }),
+        body: JSON.stringify({
+          pin: clean,
+          joinCode: pendingJoinCode || undefined,
+        }),
       });
       const data = await readJsonSafe<PinAuthResponse>(response);
       if (!response.ok) {
@@ -133,6 +164,7 @@ export default function LoginPage() {
           pin: pendingPin.trim(),
           displayName: registerName.trim(),
           gradeLevel: registerGrade,
+          joinCode: pendingJoinCode || undefined,
         }),
       });
       const data = await readJsonSafe<PinAuthResponse>(response);
@@ -218,6 +250,11 @@ export default function LoginPage() {
                         <KeyRound className="h-4 w-4 text-blue-600" />
                         เข้าสู่ระบบนักเรียนด้วย PIN
                       </p>
+                      {pendingJoinCode && (
+                        <p className="mt-1.5 rounded-xl border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-[11px] font-bold text-teal-900">
+                          สแกน QR ห้องเรียนรหัส <span className="font-mono text-blue-700">{pendingJoinCode}</span> — กรอก PIN เพื่อเข้าห้องเรียนนี้ทันที
+                        </p>
+                      )}
                       <p className="mt-1 text-xs leading-5 text-slate-600">
                         ป้อน <strong>PIN ตัวเลข 5 หลัก</strong> ของคุณ — หากเคยใช้แล้วจะเข้าสู่ระบบทันที หากเป็น PIN ใหม่ระบบจะให้ตั้งชื่อและระดับชั้นเพื่อใช้ครั้งถัดไป
                       </p>
