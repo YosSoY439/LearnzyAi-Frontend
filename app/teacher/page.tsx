@@ -67,6 +67,7 @@ interface TeacherClassroom {
   ownerTeacherId?: number | null;
   scaffoldingLevel?: number;
   joinCode?: string;
+  locked?: boolean;
 }
 
 interface TranscriptMessage {

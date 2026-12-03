@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import {
-  BookOpen, Check, Clock3, Copy, Edit3, Plus, QrCode, Save, Search, Trash2, UserCheck, UserMinus, UserPlus, Users, X,
+  BookOpen, Check, Clock3, Copy, Edit3, Lock, LockOpen, Plus, QrCode, Save, Search, Trash2, UserCheck, UserMinus, UserPlus, Users, X,
 } from "lucide-react";
 import { API_URL, authFetch } from "@/lib/auth";
 import { apiErrorMessage, readJsonSafe } from "@/lib/apiError";
@@ -51,6 +51,7 @@ interface ClassroomOption {
   schoolName?: string;
   teacherName?: string;
   joinCode?: string;
+  locked?: boolean;
 }
 
 interface SchoolSnapshot {
@@ -115,10 +116,12 @@ export function TeacherClassroomManager({
   const [roomTeacher, setRoomTeacher] = useState("");
   const [roomLessonScope, setRoomLessonScope] = useState("");
   const [roomObjectives, setRoomObjectives] = useState("");
+  const [roomLocked, setRoomLocked] = useState(true);
   const [roomBusy, setRoomBusy] = useState(false);
 
   const activeClassroom = classrooms.find((c) => c.id === classroomId) || null;
   const activeJoinCode = activeClassroom?.joinCode || "";
+  const isActiveRoomLocked = activeClassroom?.locked !== false;
   const rosterSeqRef = useRef(0);
   const rosterAbortRef = useRef<AbortController | null>(null);
 
@@ -222,7 +225,34 @@ export function TeacherClassroomManager({
     setRoomTeacher(defaultTeacherName || "ครูประจำวิชา");
     setRoomLessonScope("");
     setRoomObjectives("");
+    setRoomLocked(true);
     setMode("create");
+  };
+
+  const handleToggleClassroomLock = async () => {
+    if (!classroomId || roomBusy) return;
+    const nextLocked = !isActiveRoomLocked;
+    setRoomBusy(true);
+    onError("");
+    try {
+      const res = await authFetch(`${API_URL}/teacher/classrooms/${classroomId}/lock`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ locked: nextLocked }),
+      });
+      const data = await readJsonSafe<{ locked?: boolean; message?: string }>(res);
+      if (!res.ok) throw new Error(data.message || "เปลี่ยนสถานะล็อกห้องเรียนไม่สำเร็จ");
+      await onRefreshDashboard(classroomId);
+      onNotify(
+        nextLocked
+          ? "ล็อกห้องเรียนแล้ว — นักเรียนใหม่ต้องรอครูอนุมัติก่อนเข้าห้อง"
+          : "ปลดล็อกห้องเรียนแล้ว — ใครก็ได้ที่มีบัญชีสามารถเข้าเรียนได้ทันทีโดยไม่ต้องรออนุมัติ",
+      );
+    } catch (cause) {
+      onError(apiErrorMessage(cause, "เปลี่ยนสถานะล็อกห้องเรียนไม่ได้", API_URL));
+    } finally {
+      setRoomBusy(false);
+    }
   };
 
   const openEditRoom = () => {
@@ -256,6 +286,7 @@ export function TeacherClassroomManager({
             learningObjectives: roomObjectives.trim(),
             personaTone: "เป็นกันเอง ชวนคิด และให้กำลังใจ",
             scaffoldingLevel: 2,
+            locked: roomLocked,
           }),
         });
         const created = await readJsonSafe<ClassroomOption & { message?: string }>(res);
@@ -595,29 +626,55 @@ export function TeacherClassroomManager({
                 setQrModal(null);
                 onSelectClassroom(room.id);
               }}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 room.id === classroomId
                   ? "cosmo-user-bubble text-white"
                   : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-blue-50 hover:text-blue-700"
               }`}
             >
+              {room.locked === false ? (
+                <LockOpen className="h-3 w-3 opacity-80" />
+              ) : (
+                <Lock className="h-3 w-3 opacity-70" />
+              )}
               {room.subjectName} · {room.gradeLevel} {room.roomName}
             </button>
           ))}
         </div>
       )}
 
-      {/* แถบรหัสเข้าห้องเรียน 6 หลัก + ปุ่มคัดลอกลิงก์ & แสดง QR Code */}
+      {/* แถบรหัสเข้าห้องเรียน 6 หลัก + ล็อก/ปลดล็อกห้อง + คัดลอกลิงก์ & QR Code */}
       {classroomId && activeJoinCode && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="text-xs font-semibold text-slate-800">รหัสเข้าห้องเรียนสำหรับนักเรียน:</span>
+            <span className="text-xs font-semibold text-slate-800">รหัสเข้าห้องเรียน:</span>
             <span className="rounded-xl bg-white px-3 py-1 font-mono text-sm font-extrabold tracking-[0.2em] text-blue-700 shadow-xs ring-1 ring-blue-200">
               {activeJoinCode}
             </span>
-            <span className="text-[11px] text-slate-500">ให้นักเรียนกรอกรหัสนี้ที่หน้าเลือกห้องเรียนเพื่อส่งคำขอเข้าห้องให้ครูอนุมัติ</span>
+            <span className="text-[11px] text-slate-500">
+              {isActiveRoomLocked
+                ? "ห้องล็อกอยู่ — นักเรียนที่สแกนหรือกรอกรหัสจะต้องรอครูอนุมัติก่อนเข้าห้อง"
+                : "ห้องเปิดอิสระ — ใครก็ได้ที่มีบัญชีสามารถเข้าเรียนได้ทันทีโดยไม่ต้องรออนุมัติ"}
+            </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={roomBusy}
+              onClick={() => void handleToggleClassroomLock()}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition disabled:opacity-40 ${
+                isActiveRoomLocked
+                  ? "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                  : "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+              }`}
+              title={isActiveRoomLocked ? "คลิกเพื่อปลดล็อกให้เข้าเรียนได้ทันที" : "คลิกเพื่อล็อกห้องให้ต้องรอครูอนุมัติ"}
+            >
+              {isActiveRoomLocked ? (
+                <><Lock className="h-3.5 w-3.5" /> ล็อกห้อง (ต้องอนุมัติ)</>
+              ) : (
+                <><LockOpen className="h-3.5 w-3.5" /> เปิดอิสระ (เข้าได้ทันที)</>
+              )}
+            </button>
             <button
               type="button"
               onClick={() => void handleCopyJoinLink()}
@@ -657,6 +714,17 @@ export function TeacherClassroomManager({
             <input value={roomTeacher} onChange={(e) => setRoomTeacher(e.target.value)} placeholder="ครูประจำวิชา" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-500" />
             <input value={roomLessonScope} onChange={(e) => setRoomLessonScope(e.target.value)} placeholder="ขอบเขตบทเรียน เช่น ตรีโกณมิติ, เลขยกกำลัง" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-500 sm:col-span-2" />
             <input value={roomObjectives} onChange={(e) => setRoomObjectives(e.target.value)} placeholder="จุดประสงค์การเรียนรู้" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-500 sm:col-span-2" />
+            {mode === "create" && (
+              <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 sm:col-span-2 lg:col-span-4">
+                <input
+                  type="checkbox"
+                  checked={!roomLocked}
+                  onChange={(e) => setRoomLocked(!e.target.checked)}
+                  className="h-4 w-4 accent-emerald-600"
+                />
+                <span>เปิดห้องอิสระ (ใครก็ได้ที่มีบัญชีสามารถเข้าเรียนในห้องนี้ได้ทันทีโดยไม่ต้องรอครูอนุมัติ)</span>
+              </label>
+            )}
           </div>
           <div className="mt-3 flex justify-end gap-2">
             <button type="button" onClick={() => setMode("none")} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs text-slate-600">ยกเลิก</button>

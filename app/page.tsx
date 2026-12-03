@@ -3,7 +3,7 @@
 import { ChangeEvent, ClipboardEvent, DragEvent, FormEvent, KeyboardEvent, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowUp, Award, BookOpen, Camera, Check, CheckCheck, Clock3, Compass, Cookie, Copy, Download, Flame, GraduationCap, Heart, HelpCircle, History, Image as ImageIcon, KeyRound, LogIn, LogOut,
+  ArrowUp, Award, BookOpen, Camera, Check, CheckCheck, Clock3, Compass, Cookie, Copy, Download, Flame, GraduationCap, Heart, HelpCircle, History, Image as ImageIcon, KeyRound, LockOpen, LogIn, LogOut,
   Menu, MessageSquarePlus, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Paperclip, Plus, RefreshCw, School, Send, ShieldAlert, Sparkles, Square, Swords, ThumbsDown, ThumbsUp, Trash2, Trophy, Undo2, UploadCloud, UserRound, FileText,
   MessageCircle, Volume2, VolumeX, X, UserRoundCog,
 } from "lucide-react";
@@ -122,11 +122,13 @@ interface StudentProfile {
 
 interface StudentClassroom {
   id: number;
+  joinCode?: string;
   schoolName: string;
   subjectName: string;
   gradeLevel: string;
   roomName: string;
   teacherName: string;
+  locked?: boolean;
 }
 
 interface StudentJoinRequest {
@@ -648,6 +650,8 @@ export default function ChatPage() {
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [joinRequests, setJoinRequests] = useState<StudentJoinRequest[]>([]);
+  const [openClassrooms, setOpenClassrooms] = useState<StudentClassroom[]>([]);
+  const [joiningOpenRoomId, setJoiningOpenRoomId] = useState<number | null>(null);
   const [joinCodeInput, setJoinCodeInput] = useState("");
   const [submittingJoinRequest, setSubmittingJoinRequest] = useState(false);
   const [cancellingRequestId, setCancellingRequestId] = useState<number | null>(null);
@@ -926,6 +930,7 @@ export default function ChatPage() {
     if (!authUser) {
       setClassrooms([]);
       setJoinRequests([]);
+      setOpenClassrooms([]);
       setClassroomId(null);
       setClassroomsLoaded(true);
       setClassroomsLoading(false);
@@ -933,13 +938,18 @@ export default function ChatPage() {
     }
     setClassroomsLoading(true);
     try {
-      const [response, reqResponse] = await Promise.all([
+      const [response, reqResponse, openResponse] = await Promise.all([
         authFetch(`${API_URL}/student/classrooms`),
         authUser.role === "STUDENT" ? authFetch(`${API_URL}/student/join-requests`) : Promise.resolve(null),
+        authUser.role === "STUDENT" ? authFetch(`${API_URL}/student/open-classrooms`) : Promise.resolve(null),
       ]);
       if (reqResponse && reqResponse.ok) {
         const reqData = (await reqResponse.json()) as StudentJoinRequest[];
         setJoinRequests(Array.isArray(reqData) ? reqData : []);
+      }
+      if (openResponse && openResponse.ok) {
+        const openData = (await openResponse.json()) as StudentClassroom[];
+        setOpenClassrooms(Array.isArray(openData) ? openData : []);
       }
       if (!response.ok) return;
       const data = (await response.json()) as StudentClassroom[];
@@ -1016,20 +1026,49 @@ export default function ChatPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ joinCode: cleanCode }),
       });
-      const data = (await response.json().catch(() => ({}))) as StudentJoinRequest & { message?: string; error?: string };
+      const data = (await response.json().catch(() => ({}))) as StudentJoinRequest & { autoApproved?: boolean; message?: string; error?: string };
       if (!response.ok) {
         throw new Error(data.message || data.error || "ส่งคำขอเข้าห้องเรียนไม่สำเร็จ");
       }
       setJoinCodeInput("");
-      feedback.success(
-        `ส่งคำขอเข้าห้อง "${data.subjectName}" ไปยัง ${data.teacherName} แล้ว กรุณารอครูอนุมัติ`,
-        "ส่งคำขอเข้าห้องเรียนแล้ว",
-      );
-      await loadStudentClassrooms(false);
+      if (data.autoApproved && data.classroomId) {
+        feedback.success(`เข้าห้องเรียน "${data.subjectName}" เรียบร้อยแล้ว!`, "ห้องเรียนเปิดอิสระ");
+        await loadStudentClassrooms(false);
+        changeClassroom(data.classroomId);
+      } else {
+        feedback.success(
+          `ส่งคำขอเข้าห้อง "${data.subjectName}" ไปยัง ${data.teacherName} แล้ว กรุณารอครูอนุมัติ`,
+          "ส่งคำขอเข้าห้องเรียนแล้ว",
+        );
+        await loadStudentClassrooms(false);
+      }
     } catch (cause) {
       setError(apiErrorMessage(cause, "ส่งคำขอเข้าห้องเรียนไม่ได้", API_URL));
     } finally {
       setSubmittingJoinRequest(false);
+    }
+  };
+
+  const joinOpenClassroom = async (room: StudentClassroom) => {
+    if (!room.joinCode || joiningOpenRoomId !== null) return;
+    setJoiningOpenRoomId(room.id);
+    try {
+      const response = await authFetch(`${API_URL}/student/join-requests`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ joinCode: room.joinCode }),
+      });
+      const data = (await response.json().catch(() => ({}))) as StudentJoinRequest & { autoApproved?: boolean; message?: string; error?: string };
+      if (!response.ok) {
+        throw new Error(data.message || data.error || "เข้าห้องเรียนไม่สำเร็จ");
+      }
+      feedback.success(`เข้าห้องเรียน "${room.subjectName}" เรียบร้อยแล้ว!`, "ห้องเรียนเปิดอิสระ");
+      await loadStudentClassrooms(false);
+      changeClassroom(room.id);
+    } catch (cause) {
+      setError(apiErrorMessage(cause, "เข้าห้องเรียนไม่ได้", API_URL));
+    } finally {
+      setJoiningOpenRoomId(null);
     }
   };
 
@@ -3281,6 +3320,35 @@ export default function ChatPage() {
                         </div>
                       </div>
                     )}
+
+                    {openClassrooms.length > 0 && (
+                      <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3">
+                        <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-emerald-950">
+                          <LockOpen className="h-3.5 w-3.5 text-emerald-600" />
+                          ห้องเรียนเปิดอิสระ (เข้าเรียนได้ทันทีไม่ต้องรออนุมัติ · {openClassrooms.length} ห้อง)
+                        </p>
+                        <div className="space-y-2">
+                          {openClassrooms.map((room) => (
+                            <div key={room.id} className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200/80 bg-white px-3 py-2">
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-bold text-slate-900">
+                                  {room.subjectName} · {room.gradeLevel} {room.roomName}
+                                </p>
+                                <p className="truncate text-[11px] text-slate-500">{room.teacherName}</p>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={joiningOpenRoomId === room.id}
+                                onClick={() => void joinOpenClassroom(room)}
+                                className="shrink-0 rounded-xl bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-emerald-700 disabled:opacity-40"
+                              >
+                                {joiningOpenRoomId === room.id ? "กำลังเข้า…" : "เข้าเรียนเลย"}
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -3378,6 +3446,35 @@ export default function ChatPage() {
                                 className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40"
                               >
                                 ยกเลิก
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {openClassrooms.length > 0 && (
+                      <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3">
+                        <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-emerald-950">
+                          <LockOpen className="h-3.5 w-3.5 text-emerald-600" />
+                          ห้องเรียนเปิดอิสระ (เข้าเรียนได้ทันทีไม่ต้องรออนุมัติ · {openClassrooms.length} ห้อง)
+                        </p>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {openClassrooms.map((room) => (
+                            <div key={room.id} className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200/80 bg-white px-3 py-2">
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-bold text-slate-900">
+                                  {room.subjectName} · {room.gradeLevel} {room.roomName}
+                                </p>
+                                <p className="truncate text-[11px] text-slate-500">{room.teacherName}</p>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={joiningOpenRoomId === room.id}
+                                onClick={() => void joinOpenClassroom(room)}
+                                className="shrink-0 rounded-xl bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-emerald-700 disabled:opacity-40"
+                              >
+                                {joiningOpenRoomId === room.id ? "กำลังเข้า…" : "เข้าเรียนเลย"}
                               </button>
                             </div>
                           ))}
