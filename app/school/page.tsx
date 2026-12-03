@@ -2,9 +2,10 @@
 
 import { ChangeEvent, FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import QRCode from "qrcode";
 import {
   ArrowLeft, ArrowRight, BookOpen, Check, FileText, GraduationCap, Loader2, LogIn, LogOut,
-  Plus, ShieldCheck, Sparkles, Trash2, UploadCloud, UserCheck,
+  Plus, QrCode, ShieldCheck, Sparkles, Trash2, UploadCloud, UserCheck, X,
 } from "lucide-react";
 import { apiErrorMessage, readJsonSafe } from "@/lib/apiError";
 import { API_URL, authFetch, AuthUser, clearAuthSession, getAuthToken, getStoredUser, saveAuthSession } from "@/lib/auth";
@@ -103,6 +104,7 @@ export default function SchoolPage() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [archivingPdpa, setArchivingPdpa] = useState(false);
   const [confirmPdpaArchive, setConfirmPdpaArchive] = useState(false);
+  const [loginQrModal, setLoginQrModal] = useState<{ url: string; dataUrl: string } | null>(null);
   const [course, setCourse] = useState<CourseDetail>(EMPTY_COURSE);
   const [documents, setDocuments] = useState<CourseDocument[]>([]);
   const [presets, setPresets] = useState<CurriculumPreset[]>([]);
@@ -129,6 +131,20 @@ export default function SchoolPage() {
     if (msg.trim()) feedback.success(msg);
   }, [feedback]);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const openLoginQrModal = async () => {
+    const url = typeof window === "undefined" ? "/login" : `${window.location.origin}/login`;
+    try {
+      const dataUrl = await QRCode.toDataURL(url, {
+        width: 280,
+        margin: 2,
+        color: { dark: "#0f172a", light: "#ffffff" },
+      });
+      setLoginQrModal({ url, dataUrl });
+    } catch (cause) {
+      setError(apiErrorMessage(cause, "สร้าง QR Code เข้าสู่ระบบไม่สำเร็จ", API_URL));
+    }
+  };
 
   const isAuthorized = authUser?.role === "ADMIN";
 
@@ -532,6 +548,13 @@ export default function SchoolPage() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="hidden lg:block"><ThemeToggle /></div>
+            <button
+              type="button"
+              onClick={() => void openLoginQrModal()}
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/40 bg-emerald-500/20 px-3 py-1.5 text-xs font-bold text-emerald-100 transition hover:bg-emerald-500/30 sm:px-3.5 sm:py-2"
+            >
+              <QrCode className="h-3.5 w-3.5" /> QR เข้าสู่ระบบ
+            </button>
             <Link href="/teacher" className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20 sm:px-3.5 sm:py-2">
               ไปหน้าครู <ArrowRight className="h-3.5 w-3.5" />
             </Link>
@@ -1150,6 +1173,58 @@ export default function SchoolPage() {
           );
         })}
       </nav>
+      {loginQrModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+          role="presentation"
+          onMouseDown={(e) => { if (e.target === e.currentTarget) setLoginQrModal(null); }}
+        >
+          <section role="dialog" aria-modal="true" className="w-full max-w-sm rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center shadow-2xl sm:rounded-3xl sm:p-6">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700">
+                <QrCode className="h-4 w-4" /> QR เข้าสู่ระบบสำหรับนักเรียน
+              </span>
+              <button type="button" onClick={() => setLoginQrModal(null)} className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100" aria-label="ปิด">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <h3 className="text-base font-extrabold text-slate-900">สแกน QR เพื่อเข้าสู่ระบบ Learnzy</h3>
+            <p className="mt-1 text-xs leading-5 text-slate-500">
+              นักเรียนสแกนด้วยกล้องมือถือ → ป้อน PIN (ถ้า PIN ใหม่กรอกชื่อและระดับชั้น) → เลือกเข้าห้องเรียนได้เอง
+            </p>
+            <div className="my-4 flex justify-center">
+              <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-md">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={loginQrModal.dataUrl} alt="QR Code เข้าสู่ระบบ Learnzy" className="h-56 w-56 sm:h-60 sm:w-60" />
+              </div>
+            </div>
+            <p className="break-all text-[10px] text-slate-400">{loginQrModal.url}</p>
+            <div className="mt-4 flex gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(loginQrModal.url);
+                    setNotice("คัดลอกลิงก์หน้าเข้าสู่ระบบแล้ว");
+                  } catch {
+                    setNotice(loginQrModal.url);
+                  }
+                }}
+                className="cosmo-action-chip flex-1 rounded-xl py-2.5 text-xs font-bold"
+              >
+                คัดลอกลิงก์
+              </button>
+              <button
+                type="button"
+                onClick={() => setLoginQrModal(null)}
+                className="cosmo-user-bubble flex-1 rounded-xl py-2.5 text-xs font-bold text-white"
+              >
+                ปิดหน้าต่าง
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </main>
   );
 }

@@ -104,9 +104,16 @@ export function TeacherClassroomManager({
   const [roomFilter, setRoomFilter] = useState<string>("ALL");
   const [studentBusy, setStudentBusy] = useState(false);
 
-  // Join Code & QR Modal
+  // Join Code & QR Modal (รองรับทั้ง QR เข้าสู่ระบบกลาง /login และ QR รหัสห้องเรียน)
   const [copiedLink, setCopiedLink] = useState(false);
-  const [qrModal, setQrModal] = useState<{ code: string; url: string; dataUrl: string; title: string } | null>(null);
+  const [qrModal, setQrModal] = useState<{
+    kind: "login" | "room";
+    code: string;
+    url: string;
+    dataUrl: string;
+    title: string;
+    subtitle: string;
+  } | null>(null);
 
   // สร้าง / แก้ไขห้องเรียน
   const [mode, setMode] = useState<"none" | "create" | "edit">("none");
@@ -180,21 +187,51 @@ export function TeacherClassroomManager({
     return () => window.removeEventListener("keydown", onKey);
   }, [qrModal]);
 
+  const buildLoginUrl = () => {
+    if (typeof window === "undefined") return "/login";
+    return `${window.location.origin}/login`;
+  };
+
   const buildJoinUrl = (code: string) => {
-    if (typeof window === "undefined") return `/login?code=${encodeURIComponent(code)}`;
-    return `${window.location.origin}/login?code=${encodeURIComponent(code)}`;
+    if (typeof window === "undefined") return `/?code=${encodeURIComponent(code)}`;
+    return `${window.location.origin}/?code=${encodeURIComponent(code)}`;
+  };
+
+  const handleCopyUrl = async (url: string, successMessage: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      onNotify(successMessage);
+      window.setTimeout(() => setCopiedLink(false), 2200);
+    } catch {
+      onNotify(url);
+    }
   };
 
   const handleCopyJoinLink = async () => {
     if (!activeJoinCode) return;
     const url = buildJoinUrl(activeJoinCode);
+    await handleCopyUrl(url, `คัดลอกลิงก์รหัสห้องเรียน (${activeJoinCode}) แล้ว`);
+  };
+
+  const handleOpenLoginQrModal = async () => {
+    const url = buildLoginUrl();
     try {
-      await navigator.clipboard.writeText(url);
-      setCopiedLink(true);
-      onNotify(`คัดลอกลิงก์เข้าห้องเรียน (รหัส ${activeJoinCode}) แล้ว`);
-      window.setTimeout(() => setCopiedLink(false), 2200);
-    } catch {
-      onNotify(`รหัสเข้าห้องเรียน: ${activeJoinCode} (${url})`);
+      const dataUrl = await QRCode.toDataURL(url, {
+        width: 280,
+        margin: 2,
+        color: { dark: "#0f172a", light: "#ffffff" },
+      });
+      setQrModal({
+        kind: "login",
+        code: "",
+        url,
+        dataUrl,
+        title: "สแกน QR เพื่อเข้าสู่ระบบ Learnzy",
+        subtitle: "นักเรียนสแกนด้วยกล้องมือถือ → ป้อน PIN (ถ้า PIN ใหม่กรอกชื่อและระดับชั้น) → เลือกเข้าห้องเรียนได้เอง",
+      });
+    } catch (cause) {
+      onError(apiErrorMessage(cause, "สร้าง QR Code เข้าสู่ระบบไม่สำเร็จ", API_URL));
     }
   };
 
@@ -208,10 +245,12 @@ export function TeacherClassroomManager({
         color: { dark: "#0f172a", light: "#ffffff" },
       });
       setQrModal({
+        kind: "room",
         code: activeJoinCode,
         url,
         dataUrl,
         title: `${activeClassroom?.subjectName || school.subjectName} · ${activeClassroom?.gradeLevel || school.gradeLevel} ${activeClassroom?.roomName || school.roomName || ""}`.trim(),
+        subtitle: "ให้นักเรียนที่เข้าสู่ระบบแล้วสแกนหรือกรอกรหัสห้องด้านล่างเพื่อขอเข้าห้องเรียนนี้",
       });
     } catch (cause) {
       onError(apiErrorMessage(cause, "สร้าง QR Code ไม่สำเร็จ", API_URL));
@@ -587,6 +626,13 @@ export function TeacherClassroomManager({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={() => void handleOpenLoginQrModal()}
+            className="inline-flex items-center gap-1.5 rounded-full border border-teal-300 bg-teal-50 px-3.5 py-2 text-xs font-bold text-teal-800 transition hover:bg-teal-100"
+          >
+            <QrCode className="h-3.5 w-3.5" /> QR เข้าสู่ระบบ
+          </button>
+          <button
+            type="button"
             onClick={openCreateRoom}
             className="cosmo-user-bubble inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold text-white"
           >
@@ -688,7 +734,7 @@ export function TeacherClassroomManager({
               onClick={() => void handleOpenQrModal()}
               className="cosmo-user-bubble inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-white"
             >
-              <QrCode className="h-3.5 w-3.5" /> แสดง QR Code
+              <QrCode className="h-3.5 w-3.5" /> QR รหัสห้องนี้
             </button>
           </div>
         </div>
@@ -974,39 +1020,45 @@ export function TeacherClassroomManager({
         </div>
       )}
 
-      {/* Modal แสดง QR Code สำหรับขึ้นจอโปรเจกเตอร์ในห้องเรียน */}
+      {/* Modal แสดง QR Code (QR เข้าสู่ระบบ หรือ QR รหัสห้องเรียน) */}
       {qrModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
           role="presentation"
           onMouseDown={(e) => { if (e.target === e.currentTarget) setQrModal(null); }}
         >
-          <section role="dialog" aria-modal="true" className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl">
+          <section role="dialog" aria-modal="true" className="w-full max-w-sm rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center shadow-2xl sm:rounded-3xl sm:p-6">
             <div className="mb-3 flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700">
-                <QrCode className="h-4 w-4" /> สแกนเพื่อเข้าห้องเรียน
+              <span className={`inline-flex items-center gap-1.5 text-xs font-bold ${qrModal.kind === "login" ? "text-teal-700" : "text-blue-700"}`}>
+                <QrCode className="h-4 w-4" />
+                {qrModal.kind === "login" ? "QR เข้าสู่ระบบสำหรับนักเรียน" : "QR รหัสห้องเรียน"}
               </span>
               <button type="button" onClick={() => setQrModal(null)} className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100" aria-label="ปิด">
                 <X className="h-4 w-4" />
               </button>
             </div>
             <h3 className="text-base font-extrabold text-slate-900">{qrModal.title}</h3>
-            <p className="mt-1 text-xs text-slate-500">ให้นักเรียนใช้กล้องมือถือสแกน หรือกรอกรหัสห้องด้านล่าง</p>
+            <p className="mt-1 text-xs leading-5 text-slate-500">{qrModal.subtitle}</p>
             <div className="my-4 flex justify-center">
               <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-md">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={qrModal.dataUrl} alt={`QR Code ห้องเรียน ${qrModal.code}`} className="h-60 w-60" />
+                <img src={qrModal.dataUrl} alt={qrModal.title} className="h-56 w-56 sm:h-60 sm:w-60" />
               </div>
             </div>
-            <div className="rounded-2xl bg-blue-50 px-4 py-2.5">
-              <p className="text-[11px] font-medium text-blue-700">รหัสเข้าห้องเรียน</p>
-              <p className="font-mono text-2xl font-extrabold tracking-[0.25em] text-blue-800">{qrModal.code}</p>
-            </div>
+            {qrModal.kind === "room" && qrModal.code && (
+              <div className="rounded-2xl bg-blue-50 px-4 py-2.5">
+                <p className="text-[11px] font-medium text-blue-700">รหัสเข้าห้องเรียน</p>
+                <p className="font-mono text-2xl font-extrabold tracking-[0.25em] text-blue-800">{qrModal.code}</p>
+              </div>
+            )}
             <p className="mt-3 break-all text-[10px] text-slate-400">{qrModal.url}</p>
             <div className="mt-4 flex gap-2">
               <button
                 type="button"
-                onClick={() => void handleCopyJoinLink()}
+                onClick={() => void handleCopyUrl(
+                  qrModal.url,
+                  qrModal.kind === "login" ? "คัดลอกลิงก์หน้าเข้าสู่ระบบแล้ว" : `คัดลอกลิงก์รหัสห้อง (${qrModal.code}) แล้ว`,
+                )}
                 className="cosmo-action-chip flex-1 rounded-xl py-2.5 text-xs font-bold"
               >
                 คัดลอกลิงก์
