@@ -514,13 +514,13 @@ export function SchoolPersonnelManager({
               </select>
             </label>
             <label className="block text-xs font-semibold text-slate-700">
-              รหัสนักเรียน / PIN (ตัวเลข 5 หลัก)
+              PIN 5 หลัก <span className="font-normal text-slate-400">(ไม่บังคับ)</span>
               <input
                 inputMode="numeric"
                 value={studentCode ?? ""}
                 onChange={(e) => setStudentCode(e.target.value.replace(/\D/g, "").slice(0, 5))}
                 maxLength={5}
-                placeholder="ตัวเลข 5 หลัก (ไม่บังคับ)"
+                placeholder="เช่น 12345"
                 className="mt-1 w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 font-mono text-sm font-normal outline-none focus:border-violet-500"
               />
             </label>
