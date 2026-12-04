@@ -4514,11 +4514,13 @@ export default function ChatPage() {
         const activeDoc = studentDocuments.find((document) => document.id === activeDocumentId);
         return (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsDocumentOpen(false); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="documents-title" className="flex h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:rounded-2xl">
-            <header className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3.5 sm:px-5 sm:py-4">
+          <section role="dialog" aria-modal="true" aria-labelledby="documents-title" className="flex h-[94dvh] w-full max-w-5xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:h-[88vh] sm:rounded-2xl">
+            <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 sm:px-5 sm:py-3.5">
               <div className="min-w-0">
                 <h2 id="documents-title" className="truncate font-bold text-slate-900">เอกสารประกอบการเรียน</h2>
-                <p className="mt-0.5 truncate text-xs text-slate-500">เลือกเอกสารเพื่อเปิดอ่านได้ทันที</p>
+                <p className="mt-0.5 truncate text-xs text-slate-500">
+                  {activeDoc ? activeDoc.fileName : "เลือกเอกสารเพื่อเปิดอ่านได้ทันที"}
+                </p>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
                 {activeDoc?.viewUrl && (
@@ -4534,13 +4536,39 @@ export default function ChatPage() {
                 <button type="button" onClick={() => setIsDocumentOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100" aria-label="ปิด"><X className="h-4 w-4" /></button>
               </div>
             </header>
-            <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto p-3.5 sm:gap-4 sm:p-4 md:grid-cols-[240px_1fr]">
-              <div className="space-y-2">
-                {documentError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{documentError}</p>}
-                {!documentError && studentDocuments.length === 0 && <p className="rounded-xl bg-indigo-50 p-4 text-sm leading-6 text-indigo-900">ยังไม่มีไฟล์ PDF ที่ครูเพิ่มไว้ในวิชานี้</p>}
-                {studentDocuments.map((document) => <button key={document.id} type="button" onClick={() => setActiveDocumentId(document.id)} className={`flex w-full items-start gap-2 rounded-xl border p-3 text-left text-sm ${activeDocumentId === document.id ? "border-indigo-400 bg-indigo-50 text-indigo-900" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}><FileText className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" /><span className="break-words">{document.fileName}</span></button>)}
+            {studentDocuments.length > 1 && (
+              <div className="flex shrink-0 flex-wrap gap-1.5 border-b border-slate-100 bg-slate-50/70 px-4 py-2.5 sm:px-5">
+                {studentDocuments.map((document) => (
+                  <button
+                    key={document.id}
+                    type="button"
+                    onClick={() => setActiveDocumentId(document.id)}
+                    className={`inline-flex max-w-full items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${activeDocumentId === document.id ? "border-indigo-400 bg-indigo-50 text-indigo-900 shadow-2xs" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}
+                  >
+                    <FileText className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                    <span className="truncate">{document.fileName}</span>
+                  </button>
+                ))}
               </div>
-              {activeDoc?.viewUrl ? <iframe title={activeDoc.fileName || "เอกสารประกอบการเรียน"} src={`${activeDoc.viewUrl}#toolbar=0&navpanes=0&view=FitH`} className="h-[58dvh] min-h-[300px] w-full rounded-xl border border-slate-200 bg-slate-50 sm:h-[65vh]" /> : activeDoc ? <div className="flex min-h-[260px] flex-col items-center justify-center rounded-xl border border-dashed border-indigo-200 bg-indigo-50/50 p-6 text-center sm:min-h-[360px]"><FileText className="h-10 w-10 text-indigo-500" /><p className="mt-3 font-semibold text-slate-800">{activeDoc.fileName}</p><p className="mt-1 text-sm text-slate-500">กดขอเปิดไฟล์ แล้วระบบจะแจ้งครูในกล่องข้อความด้วย</p><button type="button" onClick={() => { void requestDocumentAccess(activeDoc); }} className="mt-4 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">ขอเปิดดูเอกสารนี้</button></div> : <div className="flex min-h-[240px] items-center justify-center rounded-xl border border-dashed border-slate-300 text-sm text-slate-500 sm:min-h-[360px]">เลือกเอกสารที่ต้องการขอดู</div>}
+            )}
+            <div className="flex min-h-0 flex-1 flex-col p-3 sm:p-4">
+              {documentError && <p role="alert" className="mb-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{documentError}</p>}
+              {!documentError && studentDocuments.length === 0 ? (
+                <div className="flex flex-1 items-center justify-center rounded-xl bg-indigo-50/60 p-6 text-center text-sm text-indigo-900">
+                  ยังไม่มีไฟล์ PDF ที่ครูเพิ่มไว้ในวิชานี้
+                </div>
+              ) : activeDoc?.viewUrl ? (
+                <iframe title={activeDoc.fileName || "เอกสารประกอบการเรียน"} src={`${activeDoc.viewUrl}#toolbar=0&navpanes=0&view=FitH`} className="min-h-0 w-full flex-1 rounded-xl border border-slate-200 bg-slate-50" />
+              ) : activeDoc ? (
+                <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-indigo-200 bg-indigo-50/50 p-6 text-center">
+                  <FileText className="h-10 w-10 text-indigo-500" />
+                  <p className="mt-3 font-semibold text-slate-800">{activeDoc.fileName}</p>
+                  <p className="mt-1 text-sm text-slate-500">กดขอเปิดไฟล์ แล้วระบบจะแจ้งครูในกล่องข้อความด้วย</p>
+                  <button type="button" onClick={() => { void requestDocumentAccess(activeDoc); }} className="mt-4 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">ขอเปิดดูเอกสารนี้</button>
+                </div>
+              ) : (
+                <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-slate-300 text-sm text-slate-500">เลือกเอกสารที่ต้องการขอดู</div>
+              )}
             </div>
           </section>
         </div>
