@@ -3318,7 +3318,7 @@ export default function ChatPage() {
 
   return (
     <main className="flex h-[100dvh] flex-col items-center justify-center overflow-hidden p-0 sm:h-auto sm:min-h-screen sm:overflow-visible sm:px-4 sm:py-3">
-      <section className="cosmo-shell mobile-edge-shell flex h-[100dvh] w-full flex-col overflow-hidden sm:mx-auto sm:h-[calc(100dvh-1.75rem)] sm:min-h-[620px] sm:max-w-[1440px] sm:rounded-[1.75rem] lg:w-[86vw] xl:w-[82vw]">
+      <section className="cosmo-shell mobile-edge-shell flex h-[100dvh] w-full flex-col overflow-hidden sm:mx-auto sm:h-[calc(100dvh-1.75rem)] sm:min-h-[620px] sm:w-[calc(100vw-1.75rem)] sm:rounded-[1.75rem]">
         {/* แถบสีแบรนด์ 4 ช่องแบบสีพื้นเรียบ (ไม่ไล่เฟด) เพิ่มความสดใสน่าเรียน */}
         <div className="grid h-1 w-full shrink-0 grid-cols-4 sm:h-1.5" aria-hidden="true">
           <span className="bg-blue-500" />
@@ -3678,7 +3678,7 @@ export default function ChatPage() {
 
         {/* Scrollable Study Chat Stream */}
         <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-3.5 sm:px-8 sm:py-5">
-          <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 sm:gap-4">
+          <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 sm:gap-4">
             {/* Hero Mascot Welcome Card (ย่ออัตโนมัติบนมือถือเมื่อเริ่มคุยแล้ว เพื่อคืนพื้นที่ให้แชต) */}
             {!activeArchive && (
             <div className={`cosmo-card relative flex flex-col rounded-2xl rounded-bl-md border-l-4 border-l-teal-500 sm:flex-row sm:items-center sm:gap-5 sm:rounded-3xl sm:p-5 ${
@@ -4149,7 +4149,7 @@ export default function ChatPage() {
         {/* Floating Cosmo Pill Input Footer (Docked native-style bar on mobile with safe-area) */}
         <footer className="shrink-0 border-t border-slate-200/80 bg-[#FFFDF9]/95 px-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2 sm:border-t-0 sm:bg-transparent sm:px-6 sm:pb-4 sm:pt-2">
           {activeArchive ? (
-            <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 sm:rounded-[1.75rem] sm:px-4 sm:py-3">
+            <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 sm:rounded-[1.75rem] sm:px-4 sm:py-3">
               <span className="text-xs font-semibold text-blue-900">
                 โหมดอ่านทบทวนประวัติแชตเก่า — กลับสู่แชตปัจจุบันเพื่อพิมพ์ถามพี่ LZ ต่อ
               </span>
@@ -4190,7 +4190,7 @@ export default function ChatPage() {
 
           <form
             onSubmit={handleSubmit}
-            className="mx-auto flex max-w-3xl items-end gap-1.5 rounded-2xl bg-white p-1.5 shadow-xs ring-1 ring-slate-200 transition focus-within:ring-2 focus-within:ring-blue-500 sm:rounded-[1.75rem] sm:bg-white/95 sm:p-2 sm:shadow-[0_8px_24px_rgba(15,23,42,0.08)]"
+            className="mx-auto flex max-w-5xl items-end gap-1.5 rounded-2xl bg-white p-1.5 shadow-xs ring-1 ring-slate-200 transition focus-within:ring-2 focus-within:ring-blue-500 sm:rounded-[1.75rem] sm:bg-white/95 sm:p-2 sm:shadow-[0_8px_24px_rgba(15,23,42,0.08)]"
           >
             <button
               type="button"
