@@ -3318,7 +3318,7 @@ export default function ChatPage() {
 
   return (
     <main className="flex h-[100dvh] flex-col items-center justify-center overflow-hidden p-0 sm:h-auto sm:min-h-screen sm:overflow-visible sm:px-4 sm:py-0">
-      <section className="cosmo-shell mobile-edge-shell flex h-[100dvh] w-full flex-col overflow-hidden sm:mx-auto sm:h-[100dvh] sm:min-h-[620px] sm:max-w-[1440px] sm:rounded-none sm:border-y-0 sm:shadow-none lg:w-[86vw] xl:w-[82vw]">
+      <section className="cosmo-shell mobile-edge-shell flex h-[100dvh] w-full flex-col overflow-hidden sm:mx-auto sm:h-[100dvh] sm:min-h-[620px] sm:max-w-[1440px] sm:rounded-t-[1.75rem] sm:rounded-b-none sm:border-y-0 sm:shadow-none lg:w-[86vw] xl:w-[82vw]">
         {/* แถบสีแบรนด์ 4 ช่องแบบสีพื้นเรียบ (ไม่ไล่เฟด) เพิ่มความสดใสน่าเรียน */}
         <div className="grid h-1 w-full shrink-0 grid-cols-4 sm:h-1.5" aria-hidden="true">
           <span className="bg-blue-500" />
