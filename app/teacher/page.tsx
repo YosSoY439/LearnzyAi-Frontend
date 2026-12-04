@@ -1313,7 +1313,11 @@ export default function TeacherPage() {
       return nameMatch || codeMatch || gradeMatch;
     })
     : engagement), [engagement, studentSearchQuery]);
-  const activeStudent = filteredStudents.find((item) => item.id === selectedStudentId || (item.studentId != null && item.studentId === selectedStudentId)) || filteredStudents[0] || null;
+  // เทียบ item.id ก่อนเสมอ เพื่อไม่ให้ activity.id ของคนหนึ่งไปชนกับ studentId ของอีกคน
+  const activeStudent = (selectedStudentId != null
+    ? filteredStudents.find((item) => item.id === selectedStudentId)
+      || filteredStudents.find((item) => item.studentId != null && item.studentId === selectedStudentId)
+    : null) || filteredStudents[0] || null;
   const activeIndex = activeStudent ? filteredStudents.findIndex((item) => item.id === activeStudent.id) : -1;
   const activeStudentRiskScore = activeStudent?.riskScore ?? 0;
   const activeStudentRiskLevel = activeStudent?.riskLevel || (activeStudentRiskScore >= 70 ? "HIGH" : activeStudentRiskScore >= 40 ? "MEDIUM" : "LOW");
