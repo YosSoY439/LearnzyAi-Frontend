@@ -2082,12 +2082,22 @@ export default function ChatPage() {
       setError("กรุณารอครูเพิ่มเข้าห้องเรียนและเลือกห้องเรียนก่อนเริ่มสนทนา");
       return;
     }
+    const resumedArchive = viewingArchiveId
+      ? savedChatSessions.find((s) => s.id === viewingArchiveId) || null
+      : null;
+    const sourceMessages = resumedArchive
+      ? [welcomeMessage, ...resumedArchive.messages]
+      : messages;
+    if (resumedArchive) {
+      persistArchives(savedChatSessions.filter((s) => s.id !== resumedArchive.id));
+      setViewingArchiveId(null);
+    }
     const baseMessages = (() => {
-      if (!options?.removeMessageId) return messages;
-      const errIdx = messages.findIndex((item) => item.id === options.removeMessageId);
-      if (errIdx < 0) return messages;
-      const prevIsSameUser = errIdx > 0 && messages[errIdx - 1].role === "user" && messages[errIdx - 1].content.trim() === content;
-      return messages.filter((_, idx) => idx !== errIdx && !(prevIsSameUser && idx === errIdx - 1));
+      if (!options?.removeMessageId) return sourceMessages;
+      const errIdx = sourceMessages.findIndex((item) => item.id === options.removeMessageId);
+      if (errIdx < 0) return sourceMessages;
+      const prevIsSameUser = errIdx > 0 && sourceMessages[errIdx - 1].role === "user" && sourceMessages[errIdx - 1].content.trim() === content;
+      return sourceMessages.filter((_, idx) => idx !== errIdx && !(prevIsSameUser && idx === errIdx - 1));
     })();
     const previousTopic = getCurrentTopic(baseMessages);
     const previousLearningTopic = previousTopic.turnCount > 0 ? previousTopic : null;
@@ -4148,23 +4158,6 @@ export default function ChatPage() {
 
         {/* Floating Cosmo Pill Input Footer (Docked native-style bar on mobile with safe-area) */}
         <footer className="shrink-0 border-t border-slate-200/80 bg-[#FFFDF9]/95 px-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2 sm:border-t-0 sm:bg-transparent sm:px-6 sm:pb-4 sm:pt-2">
-          {activeArchive ? (
-            <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 sm:rounded-[1.75rem] sm:px-4 sm:py-3">
-              <span className="text-xs font-semibold text-blue-900">
-                โหมดอ่านทบทวนประวัติแชตเก่า — กลับสู่แชตปัจจุบันเพื่อพิมพ์ถามพี่ LZ ต่อ
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setViewingArchiveId(null);
-                  window.setTimeout(() => chatInputRef.current?.focus(), 60);
-                }}
-                className="cosmo-user-bubble rounded-full px-4 py-1.5 text-xs font-bold text-white"
-              >
-                กลับแชตปัจจุบัน
-              </button>
-            </div>
-          ) : (
           <>
           {pendingImage && (
             <div className="mx-auto mb-2 flex max-w-2xl items-center gap-3 rounded-2xl border border-blue-200 bg-white/95 p-2 shadow-xs">
@@ -4267,7 +4260,6 @@ export default function ChatPage() {
             )}
           </form>
           </>
-          )}
         </footer>
         </>
         )}
