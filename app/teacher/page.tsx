@@ -7,7 +7,7 @@ import Image from "next/image";
 import {
   ArrowLeft, Award, BarChart3, Bell, BookOpen, Brain, Camera, Check, CheckCheck, ChevronLeft, ChevronRight, ClipboardList, Clock3,
   Download, Eye, FileText, HelpCircle, Image as ImageIcon, Loader2, LogIn, LogOut, MessageCircle, MessageSquareText,
-  Mic, MoreHorizontal, Paperclip, PencilLine, Plus, RefreshCw, School, Search, Send, ShieldAlert, SlidersHorizontal, Sparkles, Trash2, Undo2, UploadCloud, UserRoundCog, Users, X,
+  Mic, MoreHorizontal, Paperclip, PencilLine, Plus, RefreshCw, School, Search, Send, ShieldAlert, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, Undo2, UploadCloud, UserRoundCog, Users, X,
 } from "lucide-react";
 import { apiErrorMessage, readJsonSafe } from "@/lib/apiError";
 import { API_URL, authFetch, AuthUser, clearAuthSession, formatNameWithPrefix, getAuthToken, getStoredUser, saveAuthSession } from "@/lib/auth";
@@ -34,6 +34,7 @@ const TeacherClassroomManager = dynamic(
 
 const TEACHER_CLASSROOM_KEY = "learnzy-teacher-classroom-id-v1";
 const TITLE_PREFIX_PRESETS = ["นาย", "นาง", "นางสาว", "Mr.", "Ms.", "Mrs.", "ดร.", "ครู", "อาจารย์"];
+const PDPA_CHAT_LOCK_NOTICE = "ตามนโยบาย PDPA ข้อ 5.2 ผู้ดูแลระบบไม่สามารถเปิดดูแชตส่วนตัวของนักเรียนได้ (สงวนสิทธิ์เฉพาะครูประจำวิชา)";
 
 interface TeachingStyle {
   id: number;
@@ -261,10 +262,12 @@ export default function TeacherPage() {
   const [riskTimelineFilter, setRiskTimelineFilter] = useState<"ALL" | "RISK">("ALL");
   const [transcriptMessages, setTranscriptMessages] = useState<TranscriptMessage[]>([]);
   const [loadingTranscript, setLoadingTranscript] = useState(false);
+  const [transcriptPdpaBlocked, setTranscriptPdpaBlocked] = useState(false);
   const [exportingCsv, setExportingCsv] = useState(false);
   const [oralQuizModal, setOralQuizModal] = useState<{ studentName: string; subjectName: string; content: string; generatedByAi: boolean } | null>(null);
   const [loadingOralQuizId, setLoadingOralQuizId] = useState<number | null>(null);
   const [inbox, setInbox] = useState<InboxMessage[]>([]);
+  const [inboxPdpaBlocked, setInboxPdpaBlocked] = useState(false);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [chatAttachment, setChatAttachment] = useState<{ file: File; kind: "IMAGE" | "DOCUMENT"; previewUrl?: string } | null>(null);
   const [isAttachMenuOpen, setIsAttachMenuOpen] = useState(false);
@@ -353,6 +356,7 @@ export default function TeacherPage() {
   };
 
   const isTeacherAuthorized = Boolean(authUser && (authUser.role === "TEACHER" || authUser.role === "ADMIN"));
+  const isAdminRole = authUser?.role === "ADMIN";
   const classroomIdRef = useRef<number | null>(classroomId);
   useEffect(() => { classroomIdRef.current = classroomId; }, [classroomId]);
   const dashboardSeqRef = useRef(0);
@@ -360,11 +364,13 @@ export default function TeacherPage() {
 
   const resetRoomViewState = useCallback(() => {
     setInbox([]);
+    setInboxPdpaBlocked(false);
     setEngagement([]);
     setSelectedStudentId(null);
     setStudentSearch("");
     setShowTranscript(false);
     setTranscriptMessages([]);
+    setTranscriptPdpaBlocked(false);
     setActiveChatStudent("");
     setChatAttachment(null);
     setClassSummary(null);
@@ -408,9 +414,14 @@ export default function TeacherPage() {
 
   const loadStyles = useCallback(async () => {
     if (!isTeacherAuthorized) return;
+    if (!classroomId) {
+      setStyles([]);
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
     try {
-      const response = await authFetch(`${API_URL}/teacher/personas?classroomId=${classroomId ?? ""}`);
+      const response = await authFetch(`${API_URL}/teacher/personas?classroomId=${classroomId}`);
       const data = (await response.json()) as TeacherConfig & { message?: string; error?: string };
       if (!response.ok) throw new Error(data.message || data.error || "โหลดข้อมูลสไตล์การสอนไม่สำเร็จ");
       const presets = (data.personas || []).filter((style) => CHARACTER_PRESETS.some((preset) => preset.key === style.presetKey));
@@ -552,7 +563,7 @@ export default function TeacherPage() {
       const [schoolResponse, engagementResponse, inboxResponse] = await Promise.all([
         authFetch(`${API_URL}/teacher/school?classroomId=${selectedClassroomId}`),
         authFetch(`${API_URL}/teacher/engagement?classroomId=${selectedClassroomId}`),
-        authFetch(`${API_URL}/teacher/inbox?classroomId=${selectedClassroomId}`),
+        isAdminRole ? Promise.resolve(null) : authFetch(`${API_URL}/teacher/inbox?classroomId=${selectedClassroomId}`),
         loadAnalyticsAndGoals(selectedClassroomId),
       ]);
       if (seq !== dashboardSeqRef.current) return;
@@ -567,17 +578,29 @@ export default function TeacherPage() {
       if (engagementResponse.ok) {
         setEngagement((await engagementResponse.json().catch(() => [])) as EngagementItem[]);
       }
-      if (inboxResponse.ok) {
-        applyInboxSnapshot((await inboxResponse.json().catch(() => [])) as InboxMessage[], selectedClassroomId);
+      if (inboxResponse) {
+        if (inboxResponse.status === 403) {
+          setInboxPdpaBlocked(true);
+          applyInboxSnapshot([], selectedClassroomId);
+        } else if (inboxResponse.ok) {
+          setInboxPdpaBlocked(false);
+          applyInboxSnapshot((await inboxResponse.json().catch(() => [])) as InboxMessage[], selectedClassroomId);
+        }
+      } else {
+        setInboxPdpaBlocked(false);
+        applyInboxSnapshot([], selectedClassroomId);
       }
     } else {
       setEngagement([]);
+      setInboxPdpaBlocked(false);
       applyInboxSnapshot([], null);
       if (seq === dashboardSeqRef.current) {
         await loadAnalyticsAndGoals(null);
+        setStyles([]);
+        setIsLoading(false);
       }
     }
-  }, [isTeacherAuthorized, loadAnalyticsAndGoals, applyInboxSnapshot]);
+  }, [isTeacherAuthorized, isAdminRole, loadAnalyticsAndGoals, applyInboxSnapshot]);
 
   const refreshLiveTeacherData = useCallback(async () => {
     if (!isTeacherAuthorized) return;
@@ -596,7 +619,10 @@ export default function TeacherPage() {
     if (!isTeacherAuthorized) return;
     let cancelled = false;
     void Promise.resolve().then(() => loadSchoolDashboard()).catch((cause: unknown) => {
-      if (!cancelled) setError(apiErrorMessage(cause, "โหลดข้อมูลครูไม่ได้", API_URL));
+      if (!cancelled) {
+        setError(apiErrorMessage(cause, "โหลดข้อมูลครูไม่ได้", API_URL));
+        setIsLoading(false);
+      }
     });
     const timer = window.setInterval(() => { void refreshLiveTeacherData().catch(() => undefined); }, 30_000);
     return () => { cancelled = true; window.clearInterval(timer); };
@@ -608,10 +634,17 @@ export default function TeacherPage() {
     let cancelled = false;
     const roomIdAtMount = classroomId;
     const pollInbox = () => {
+      if (isAdminRole || inboxPdpaBlocked) return;
       if (typeof document !== "undefined" && document.hidden) return;
       void authFetch(`${API_URL}/teacher/inbox?classroomId=${roomIdAtMount}`)
         .then(async (res) => {
-          if (!cancelled && res.ok && classroomIdRef.current === roomIdAtMount) {
+          if (cancelled || classroomIdRef.current !== roomIdAtMount) return;
+          if (res.status === 403) {
+            setInboxPdpaBlocked(true);
+            applyInboxSnapshot([], roomIdAtMount);
+            return;
+          }
+          if (res.ok) {
             applyInboxSnapshot((await res.json().catch(() => [])) as InboxMessage[], roomIdAtMount);
           }
         })
@@ -643,7 +676,7 @@ export default function TeacherPage() {
       window.clearInterval(pendingTimer);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [isTeacherAuthorized, classroomId, activeTab, applyInboxSnapshot]);
+  }, [isTeacherAuthorized, isAdminRole, inboxPdpaBlocked, classroomId, activeTab, applyInboxSnapshot]);
 
   // ปรับลายพื้นหลัง Study Doodle ตามรายวิชาของห้องเรียนที่ครูกำลังดูอยู่
   useEffect(() => {
@@ -877,6 +910,7 @@ export default function TeacherPage() {
     setShowTranscript(false);
     setLoadingTranscript(false);
     setTranscriptMessages([]);
+    setTranscriptPdpaBlocked(false);
   }, []);
 
   const loadStudentTranscript = useCallback(async (activityId: number) => {
@@ -886,18 +920,34 @@ export default function TeacherPage() {
       setLoadingTranscript(false);
       return;
     }
+    if (isAdminRole) {
+      transcriptSeqRef.current += 1;
+      setShowTranscript(true);
+      setLoadingTranscript(false);
+      setTranscriptMessages([]);
+      setTranscriptPdpaBlocked(true);
+      return;
+    }
     if (!activityId || activityId <= 0) {
       setShowTranscript(true);
       setLoadingTranscript(false);
       setTranscriptMessages([]);
+      setTranscriptPdpaBlocked(false);
       return;
     }
     const seq = ++transcriptSeqRef.current;
     setShowTranscript(true);
     setLoadingTranscript(true);
+    setTranscriptPdpaBlocked(false);
     setError("");
     try {
       const res = await authFetch(`${API_URL}/teacher/analytics/students/${activityId}/transcript`);
+      if (seq !== transcriptSeqRef.current) return;
+      if (res.status === 403) {
+        setTranscriptPdpaBlocked(true);
+        setTranscriptMessages([]);
+        return;
+      }
       const data = await readJsonSafe<{ messages?: TranscriptMessage[]; message?: string; error?: string }>(res);
       if (seq !== transcriptSeqRef.current) return;
       if (!res.ok) throw new Error(data.message || data.error || "โหลดประวัติแชตไม่สำเร็จ");
@@ -911,7 +961,7 @@ export default function TeacherPage() {
         setLoadingTranscript(false);
       }
     }
-  }, [showTranscript, setError]);
+  }, [showTranscript, isAdminRole, setError]);
 
   const attachImageFileToChat = async (file: File) => {
     if (!isAllowedChatImageFile(file)) {
@@ -1735,6 +1785,7 @@ export default function TeacherPage() {
                   onSelectClassroom={(id) => {
                     setClassroomId(id);
                     classroomIdRef.current = id;
+                    setMobileShowStudentDetail(false);
                     resetRoomViewState();
                     void loadSchoolDashboard(id);
                   }}
@@ -1800,6 +1851,44 @@ export default function TeacherPage() {
                     <p className="mt-1 text-2xl font-bold text-violet-900">{classSummary.weeklyRetentionPercent}%</p>
                   </div>
                 </div>
+
+                {(classSummary.aiCostEstimate || classSummary.zeroPiiEnabled) && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {classSummary.aiCostEstimate && (() => {
+                        const cost = classSummary.aiCostEstimate;
+                        const withinBudget = cost.withinBudget ?? cost.estimatedThbPerStudent <= cost.targetBudgetThbPerStudent;
+                        return (
+                          <>
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold ${
+                                withinBudget
+                                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                  : "border-amber-200 bg-amber-50 text-amber-800"
+                              }`}
+                            >
+                              <span>
+                                ต้นทุน AI ~{cost.estimatedThbPerStudent.toFixed(2)} / {cost.targetBudgetThbPerStudent} บาท/คน/เดือน
+                              </span>
+                              <span>{withinBudget ? "(ตามงบ)" : "(ใกล้เพดานงบ)"}</span>
+                            </span>
+                            <span className="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-800">
+                              Cache Hit {cost.cacheHitRatePercent}%
+                            </span>
+                            <span className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-800">
+                              FAQ Cache {cost.faqCacheHits} ครั้ง
+                            </span>
+                          </>
+                        );
+                      })()}
+                    </div>
+                    {classSummary.zeroPiiEnabled && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-bold text-teal-800">
+                        <ShieldCheck className="h-3.5 w-3.5" /> Zero-PII
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 <div className="mt-4">
                   <div className="rounded-xl border border-slate-200 p-4">
@@ -2275,7 +2364,9 @@ export default function TeacherPage() {
                             const avgProgress = topicValues.length > 0
                               ? Math.round(topicValues.reduce((sum, val) => sum + val, 0) / topicValues.length)
                               : 0;
-                            const goal = goalItems.find((g) => g.studentName === item.studentName);
+                            const goal = goalItems.find(
+                              (g) => (item.studentId != null && (g as { studentId?: number }).studentId === item.studentId) || g.studentName === item.studentName,
+                            );
                             return (
                               <button
                                 key={item.id}
@@ -2576,13 +2667,15 @@ export default function TeacherPage() {
                         </div>
 
                         <div className="mt-5 flex flex-wrap gap-2.5">
-                          <button
-                            type="button"
-                            onClick={() => void loadStudentTranscript(activeStudent.id)}
-                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-indigo-200 bg-white px-4 py-2.5 text-xs font-bold text-indigo-800 hover:bg-indigo-50"
-                          >
-                            <MessageSquareText className="h-4 w-4 text-violet-600" /> {showTranscript ? "ซ่อนประวัติแชต AI" : "ดูประวัติแชตกับ AI"}
-                          </button>
+                          {!isAdminRole && (
+                            <button
+                              type="button"
+                              onClick={() => void loadStudentTranscript(activeStudent.id)}
+                              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-indigo-200 bg-white px-4 py-2.5 text-xs font-bold text-indigo-800 hover:bg-indigo-50"
+                            >
+                              <MessageSquareText className="h-4 w-4 text-violet-600" /> {showTranscript ? "ซ่อนประวัติแชต AI" : "ดูประวัติแชตกับ AI"}
+                            </button>
+                          )}
                           <button
                             type="button"
                             disabled={activeStudent.id <= 0 || analyzingStudentId === activeStudent.id}
@@ -2601,14 +2694,26 @@ export default function TeacherPage() {
                           </button>
                         </div>
 
-                        {showTranscript && (
+                        {isAdminRole && (
+                          <div className="mt-3 flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs font-medium text-amber-900">
+                            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                            <span>{PDPA_CHAT_LOCK_NOTICE}</span>
+                          </div>
+                        )}
+
+                        {!isAdminRole && showTranscript && (
                           <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5">
                             <div className="mb-2 flex items-center justify-between">
                               <p className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
                                 <MessageSquareText className="h-4 w-4 text-violet-600" /> ประวัติการสนทนาระหว่างนักเรียนกับ AI Tutor ({transcriptMessages.length} ข้อความ)
                               </p>
                             </div>
-                            {loadingTranscript ? (
+                            {transcriptPdpaBlocked ? (
+                              <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-3 text-xs font-medium text-amber-900">
+                                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                                <span>{PDPA_CHAT_LOCK_NOTICE}</span>
+                              </div>
+                            ) : loadingTranscript ? (
                               <p className="py-5 text-center text-xs text-slate-500">กำลังโหลดประวัติการสนทนา…</p>
                             ) : transcriptMessages.length === 0 ? (
                               <p className="rounded-xl border border-dashed border-slate-200 bg-white px-3 py-5 text-center text-xs text-slate-400">
@@ -2678,7 +2783,23 @@ export default function TeacherPage() {
                 className="animate-card-rise flex h-[calc(100dvh-13.5rem)] min-h-[16rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:h-[min(42rem,calc(100vh-11rem))] lg:min-h-[30rem]"
                 aria-label="แชตกับนักเรียน"
               >
-                {!selectedChatEntry ? (
+                {(isAdminRole || inboxPdpaBlocked) ? (
+                  <>
+                    <header className="flex items-center gap-3 border-b border-indigo-100 bg-indigo-50/50 px-5 py-4">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                        <ShieldAlert className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <h2 className="font-bold text-slate-900">แชตกับนักเรียน</h2>
+                        <p className="text-xs text-slate-500">จำกัดสิทธิ์ตามนโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA)</p>
+                      </div>
+                    </header>
+                    <div className="flex flex-1 flex-col items-center justify-center bg-amber-50/30 p-6 text-center">
+                      <ShieldAlert className="mb-3 h-10 w-10 text-amber-500" />
+                      <p className="max-w-md text-sm font-bold text-slate-800">{PDPA_CHAT_LOCK_NOTICE}</p>
+                    </div>
+                  </>
+                ) : !selectedChatEntry ? (
                   <>
                     <header className="flex items-center justify-between border-b border-indigo-100 bg-indigo-50/50 px-5 py-4">
                       <div className="flex items-center gap-3">
@@ -3544,17 +3665,17 @@ export default function TeacherPage() {
       )}
 
       {oralQuizModal && (
-        <div className="animate-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-xs sm:items-center sm:p-4" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setOralQuizModal(null); }}>
-          <section role="dialog" aria-modal="true" className="animate-modal-pop max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-white p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-h-[88dvh] sm:rounded-3xl sm:p-6">
+        <div className="learnzy-print-backdrop animate-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-xs sm:items-center sm:p-4" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setOralQuizModal(null); }}>
+          <section role="dialog" aria-modal="true" className="learnzy-print-target animate-modal-pop max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-white p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-h-[88dvh] sm:rounded-3xl sm:p-6">
             <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h2 className="font-bold text-slate-900">ชุดคำถามสุ่มสอบปากเปล่า · {oralQuizModal.studentName}</h2>
                 <p className="text-xs text-slate-500">วิชา {oralQuizModal.subjectName} · {oralQuizModal.generatedByAi ? "สร้างเจาะจงรายบุคคลด้วย Gemini AI" : "สร้างตามหัวข้อและจุดอ่อนของนักเรียน"}</p>
               </div>
-              <button type="button" onClick={() => setOralQuizModal(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="ปิด"><X className="h-4 w-4" /></button>
+              <button type="button" onClick={() => setOralQuizModal(null)} className="learnzy-print-hide rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="ปิด"><X className="h-4 w-4" /></button>
             </div>
             <RichMarkdown content={oralQuizModal.content} />
-            <div className="mt-5 flex justify-end gap-2 border-t border-slate-100 pt-4">
+            <div className="learnzy-print-hide mt-5 flex justify-end gap-2 border-t border-slate-100 pt-4">
               <button type="button" onClick={() => window.print()} className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">พิมพ์ชุดคำถาม</button>
               <button type="button" onClick={() => setOralQuizModal(null)} className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700">ปิดหน้าต่าง</button>
             </div>

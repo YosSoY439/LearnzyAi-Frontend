@@ -750,19 +750,41 @@
 
  /* Clean print styling for Oral Quiz modal */
  @media print {
-   body * {
+   html:has(.learnzy-print-target),
+   body:has(.learnzy-print-target) {
+     background: #ffffff !important;
+   }
+   body:has(.learnzy-print-target) * {
      visibility: hidden;
    }
-   [role="dialog"],
-   [role="dialog"] * {
+   body:has(.learnzy-print-target) *:not(.learnzy-print-target):not(:has(.learnzy-print-target)):not(.learnzy-print-target *) {
+     display: none !important;
+   }
+   .learnzy-print-backdrop {
+     position: static !important;
+     inset: auto !important;
+     display: block !important;
+     padding: 0 !important;
+     background: transparent !important;
+     backdrop-filter: none !important;
+   }
+   .learnzy-print-target,
+   .learnzy-print-target * {
      visibility: visible;
    }
-   [role="dialog"] {
+   .learnzy-print-target {
      position: static !important;
+     max-width: none !important;
      max-height: none !important;
      overflow: visible !important;
+     background: #ffffff !important;
+     color: #0f172a !important;
      box-shadow: none !important;
      border: none !important;
+     border-radius: 0 !important;
+   }
+   .learnzy-print-hide {
+     display: none !important;
    }
  }
 

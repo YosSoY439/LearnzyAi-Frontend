@@ -111,6 +111,7 @@ const VALID_SUGGESTED_ACTIONS = new Set<SuggestedActionId>([
   "HINT",
   "ANALOGY_EXAMPLE",
   "PRACTICE_PROBLEM",
+  "EXPLAIN_EASIER",
 ]);
 
 interface QuickQuizData {
@@ -128,6 +129,7 @@ interface ChatMessageMeta {
   riskScore?: number;
   quickQuiz?: QuickQuizData;
   suggestedActions?: SuggestedActionId[];
+  referencedSources?: Array<{ fileName: string; pages?: number[] }>;
 }
 
 interface ChatMessage {
@@ -690,6 +692,7 @@ export default function ChatPage() {
   const [studentDocuments, setStudentDocuments] = useState<StudentDocument[]>([]);
   const [documentsLoadedForRoomId, setDocumentsLoadedForRoomId] = useState<number | null>(null);
   const [activeDocumentId, setActiveDocumentId] = useState<number | null>(null);
+  const [activeDocumentPage, setActiveDocumentPage] = useState<number | null>(null);
   const [isDocumentOpen, setIsDocumentOpen] = useState(false);
   const [documentError, setDocumentError] = useState("");
   const [isTeacherChatOpen, setIsTeacherChatOpen] = useState(false);
@@ -777,6 +780,10 @@ export default function ChatPage() {
   const docBlobUrlsRef = useRef<string[]>([]);
   const docReqSeqRef = useRef(0);
   const bossBattleRef = useRef(bossBattle);
+  const topicProgressRef = useRef(topicProgress);
+  const comboStreakRef = useRef(comboStreak);
+  const bestComboRef = useRef(bestCombo);
+  const defeatedBossCountRef = useRef(defeatedBossCount);
   const isSidebarOpenRef = useRef(isSidebarOpen);
   const isTeacherChatOpenRef = useRef(isTeacherChatOpen);
   const changeClassroomRef = useRef<(nextId: number) => void>(() => undefined);
@@ -797,6 +804,22 @@ export default function ChatPage() {
   useEffect(() => {
     bossBattleRef.current = bossBattle;
   }, [bossBattle]);
+
+  useEffect(() => {
+    topicProgressRef.current = topicProgress;
+  }, [topicProgress]);
+
+  useEffect(() => {
+    comboStreakRef.current = comboStreak;
+  }, [comboStreak]);
+
+  useEffect(() => {
+    bestComboRef.current = bestCombo;
+  }, [bestCombo]);
+
+  useEffect(() => {
+    defeatedBossCountRef.current = defeatedBossCount;
+  }, [defeatedBossCount]);
 
   useEffect(() => {
     isSidebarOpenRef.current = isSidebarOpen;
@@ -1051,6 +1074,7 @@ export default function ChatPage() {
     setStudentDocuments([]);
     setDocumentsLoadedForRoomId(null);
     setActiveDocumentId(null);
+    setActiveDocumentPage(null);
     setAuthUser(null);
     setClassrooms([]);
     setClassroomId(null);
@@ -1597,6 +1621,7 @@ export default function ChatPage() {
     setStudentDocuments([]);
     setDocumentsLoadedForRoomId(null);
     setActiveDocumentId(null);
+    setActiveDocumentPage(null);
     setIsDocumentOpen(false);
     setProgressHubTab(null);
     setMessages([welcomeMessage]);
@@ -1643,6 +1668,7 @@ export default function ChatPage() {
     setStudentDocuments([]);
     setDocumentsLoadedForRoomId(null);
     setActiveDocumentId(null);
+    setActiveDocumentPage(null);
     setIsDocumentOpen(false);
     setProgressHubTab(null);
     setIsProfileEditorOpen(false);
@@ -1704,7 +1730,10 @@ export default function ChatPage() {
     return () => window.removeEventListener("popstate", onPopState);
   }, [classroomId, leaveClassroomSelection]);
 
-  const requestDocuments = async () => {
+  const requestDocuments = async (options?: { preferredFileName?: string }) => {
+    if (!options?.preferredFileName) {
+      setActiveDocumentPage(null);
+    }
     setIsDocumentOpen(true);
     setDocumentError("");
     const seq = ++docReqSeqRef.current;
@@ -1723,7 +1752,13 @@ export default function ChatPage() {
         const prevUrls = new Map(prev.map((item) => [item.id, item.viewUrl]));
         return data.map((item) => ({ ...item, viewUrl: prevUrls.get(item.id) }));
       });
-      setActiveDocumentId((prev) => (prev && data.some((d) => d.id === prev) ? prev : data[0]?.id ?? null));
+      const preferredKey = options?.preferredFileName?.trim().toLowerCase();
+      const preferredDoc = preferredKey
+        ? data.find((d) => d.fileName.trim().toLowerCase() === preferredKey)
+        : undefined;
+      setActiveDocumentId((prev) => (
+        preferredDoc?.id ?? (prev && data.some((d) => d.id === prev) ? prev : data[0]?.id ?? null)
+      ));
     } catch (cause) {
       if (seq === docReqSeqRef.current) {
         setDocumentError(apiErrorMessage(cause, "เปิดเอกสารไม่ได้", API_URL));
@@ -1733,6 +1768,16 @@ export default function ChatPage() {
         setDocumentsLoadedForRoomId(roomIdAtRequest);
       }
     }
+  };
+
+  const openReferencedDocument = (fileName: string, page?: number) => {
+    const normalized = fileName.trim().toLowerCase();
+    const matched = studentDocuments.find((doc) => doc.fileName.trim().toLowerCase() === normalized);
+    if (matched) {
+      setActiveDocumentId(matched.id);
+    }
+    setActiveDocumentPage(typeof page === "number" && page > 0 ? page : null);
+    void requestDocuments({ preferredFileName: fileName });
   };
 
   const requestDocumentAccess = async (document: StudentDocument) => {
@@ -1954,10 +1999,7 @@ export default function ChatPage() {
     }
   };
 
-  const handleSelectPhoto = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
+  const processPendingChatImageFile = (file: File) => {
     if (!isAllowedChatImageFile(file)) {
       setError("กรุณาเลือกไฟล์รูปภาพ (JPG, PNG หรือ WebP)");
       return;
@@ -1998,6 +2040,13 @@ export default function ChatPage() {
       img.src = rawDataUrl;
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleSelectPhoto = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    processPendingChatImageFile(file);
   };
 
   const stopStreaming = () => {
@@ -2180,6 +2229,21 @@ export default function ChatPage() {
             .filter((item): item is SuggestedActionId =>
               typeof item === "string" && VALID_SUGGESTED_ACTIONS.has(item as SuggestedActionId))
         : undefined;
+      const rawReferencedSources = Array.isArray(data.referencedSources)
+        ? (data.referencedSources as unknown[]).reduce<Array<{ fileName: string; pages?: number[] }>>((acc, item) => {
+            if (!item || typeof item !== "object") return acc;
+            const src = item as { fileName?: unknown; pages?: unknown };
+            if (typeof src.fileName !== "string" || !src.fileName.trim()) return acc;
+            const pages = Array.isArray(src.pages)
+              ? src.pages.filter((p): p is number => typeof p === "number" && Number.isFinite(p) && p > 0)
+              : undefined;
+            acc.push({
+              fileName: src.fileName.trim(),
+              ...(pages && pages.length > 0 ? { pages } : {}),
+            });
+            return acc;
+          }, [])
+        : undefined;
       const meta: ChatMessageMeta = {
         routingTier: typeof data.routingTier === "string" ? data.routingTier : undefined,
         contextCached: Boolean(data.contextCached),
@@ -2189,6 +2253,7 @@ export default function ChatPage() {
         riskScore: typeof data.riskScore === "number" ? data.riskScore : 0,
         quickQuiz,
         suggestedActions: rawSuggested,
+        referencedSources: rawReferencedSources && rawReferencedSources.length > 0 ? rawReferencedSources : undefined,
       };
       const safeReplyText = replyText ? sanitizeStreamingChunkText(replyText, studentProfile.name) : "";
       setMessages((current) => current.map((msg) => (
@@ -2214,22 +2279,23 @@ export default function ChatPage() {
       const answeredRight = !meta.questionPivoted && (selfSolved || masteryDelta > 0);
       const answeredWrong = masteryDelta < 0;
 
-      // อัปเดตคอมโบตอบถูกติดกัน + เสียงเอฟเฟกต์
-      const expectedStreak = answeredRight ? comboStreak + 1 : 0;
+      // อัปเดตคอมโบตอบถูกติดกัน + เสียงเอฟเฟกต์ (อ่านจาก ref เพื่อเลี่ยง stale closure หลัง await)
+      const expectedStreak = answeredRight ? comboStreakRef.current + 1 : 0;
       if (answeredRight) {
-        setComboStreak((cur) => cur + 1);
-        setBestCombo((curBest) => {
-          const nextBest = Math.max(curBest, expectedStreak);
-          if (nextBest > curBest && authUserId && hasPreferenceStorageConsent()) {
-            try {
-              window.localStorage.setItem(
-                `learnzy-gamify-v1:${authUserId}`,
-                JSON.stringify({ bestCombo: nextBest, defeatedBossCount }),
-              );
-            } catch { /* ignore */ }
-          }
-          return nextBest;
-        });
+        comboStreakRef.current = expectedStreak;
+        setComboStreak(expectedStreak);
+        const prevBest = bestComboRef.current;
+        const nextBest = Math.max(prevBest, expectedStreak);
+        bestComboRef.current = nextBest;
+        setBestCombo(nextBest);
+        if (nextBest > prevBest && authUserId && hasPreferenceStorageConsent()) {
+          try {
+            window.localStorage.setItem(
+              `learnzy-gamify-v1:${authUserId}`,
+              JSON.stringify({ bestCombo: nextBest, defeatedBossCount: defeatedBossCountRef.current }),
+            );
+          } catch { /* ignore */ }
+        }
         if (expectedStreak >= 2) {
           if (!options?.suppressSound) playComboChime(expectedStreak);
           feedback.success(`🔥 ${expectedStreak}x Combo! ตอบถูกติดกัน ${expectedStreak} ข้อ รับโบนัส XP เพิ่ม!`, "ไฟคอมโบ");
@@ -2237,6 +2303,7 @@ export default function ChatPage() {
           playCorrectChime();
         }
       } else if (answeredWrong || meta.questionPivoted) {
+        comboStreakRef.current = 0;
         setComboStreak(0);
         if (!options?.suppressSound && answeredWrong) playWrongTone();
       }
@@ -2261,18 +2328,17 @@ export default function ChatPage() {
           };
         });
         if (willDefeat) {
-          setDefeatedBossCount((curWins) => {
-            const nextWins = curWins + 1;
-            if (authUserId && hasPreferenceStorageConsent()) {
-              try {
-                window.localStorage.setItem(
-                  `learnzy-gamify-v1:${authUserId}`,
-                  JSON.stringify({ bestCombo: Math.max(bestCombo, expectedStreak), defeatedBossCount: nextWins }),
-                );
-              } catch { /* ignore */ }
-            }
-            return nextWins;
-          });
+          const nextWins = defeatedBossCountRef.current + 1;
+          defeatedBossCountRef.current = nextWins;
+          setDefeatedBossCount(nextWins);
+          if (authUserId && hasPreferenceStorageConsent()) {
+            try {
+              window.localStorage.setItem(
+                `learnzy-gamify-v1:${authUserId}`,
+                JSON.stringify({ bestCombo: Math.max(bestComboRef.current, expectedStreak), defeatedBossCount: nextWins }),
+              );
+            } catch { /* ignore */ }
+          }
           playVictoryFanfare();
           triggerStudyCelebration("big");
           feedback.success("🏆 ปราบบอสประจำบทสำเร็จครบ 3 ข้อ! ปลดล็อกเหรียญตราผู้ปราบบอสแล้ว", "ชัยชนะดวลบอส!");
@@ -2287,7 +2353,9 @@ export default function ChatPage() {
       let reachedMastery = false;
       if (data.serverProgressByTopic && typeof data.serverProgressByTopic === "object") {
         const nextMap = data.serverProgressByTopic as TopicProgressMap;
-        reachedMastery = Object.entries(nextMap).some(([k, v]) => v === 100 && (topicProgress[k] ?? 0) < 100);
+        const prevMap = topicProgressRef.current;
+        reachedMastery = Object.entries(nextMap).some(([k, v]) => v === 100 && (prevMap[k] ?? 0) < 100);
+        topicProgressRef.current = nextMap;
         setTopicProgress(nextMap);
         if (reachedMastery) {
           setIsMasteryCelebrationOpen(true);
@@ -3131,6 +3199,28 @@ export default function ChatPage() {
           <p className="px-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
             เครื่องมือและเมนู
           </p>
+          {canChat && config.hasCoreProblemSet && (
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={() => {
+                void sendMessage(
+                  "ขอทำโจทย์กลางประจำบทของครูทีละข้อแบบปรับตามความสนใจของฉัน",
+                  { includePendingImage: false },
+                );
+                setIsSidebarOpen(false);
+              }}
+              className="flex w-full items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/80 px-3 py-2 text-xs font-bold text-blue-800 transition hover:bg-blue-100 disabled:opacity-45"
+            >
+              <span className="inline-flex items-center gap-2.5">
+                <Compass className="h-4 w-4 shrink-0 text-blue-600" />
+                ทำโจทย์กลางของครู
+              </span>
+              <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-blue-700">
+                ตามความสนใจ
+              </span>
+            </button>
+          )}
           {canChat && (
             <button
               type="button"
@@ -3535,6 +3625,24 @@ export default function ChatPage() {
                   บัญชีของคุณ: <strong>{studentProfile.name}</strong> ({studentProfile.gradeLevel})
                 </div>
                 <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                  {authUser?.role === "TEACHER" && (
+                    <Link
+                      href="/teacher"
+                      className="cosmo-user-bubble inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold text-white shadow-xs"
+                    >
+                      <GraduationCap className="h-4 w-4" />
+                      ไปหน้าจัดการห้องเรียนครู
+                    </Link>
+                  )}
+                  {authUser?.role === "ADMIN" && (
+                    <Link
+                      href="/school"
+                      className="cosmo-user-bubble inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold text-white shadow-xs"
+                    >
+                      <School className="h-4 w-4" />
+                      ไปหน้าจัดการโรงเรียน
+                    </Link>
+                  )}
                   <button
                     type="button"
                     disabled={classroomsLoading}
@@ -4087,6 +4195,19 @@ export default function ChatPage() {
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
                         <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400">
                           {message.meta?.questionPivoted && <span className="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">สุ่มปรับโจทย์ใหม่</span>}
+                          {message.meta?.referencedSources?.map((src, srcIdx) => (
+                            <button
+                              key={`${src.fileName}-${srcIdx}`}
+                              type="button"
+                              onClick={() => openReferencedDocument(src.fileName, src.pages?.[0])}
+                              className="inline-flex max-w-full items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50/80 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 transition hover:bg-indigo-100"
+                              title={`เปิดเอกสาร ${src.fileName}${src.pages?.length ? ` (หน้า ${src.pages.join(", ")})` : ""}`}
+                            >
+                              <span className="truncate">
+                                📄 {src.fileName}{src.pages?.length ? ` · หน้า ${src.pages.join(", ")}` : ""}
+                              </span>
+                            </button>
+                          ))}
                         </div>
 
                         <div className="flex items-center gap-1">
@@ -4235,6 +4356,16 @@ export default function ChatPage() {
                 recordActivity((cur) => ({ editCount: cur.editCount + 1 }), false);
               }}
               onPaste={(event) => {
+                const items = Array.from(event.clipboardData?.items || []);
+                const imageItem = items.find((item) => item.type.startsWith("image/"));
+                if (imageItem) {
+                  const file = imageItem.getAsFile();
+                  if (file) {
+                    event.preventDefault();
+                    processPendingChatImageFile(file);
+                    return;
+                  }
+                }
                 const pastedText = event.clipboardData?.getData("text") || "";
                 messageWasPastedRef.current = true;
                 pastedCharsThisTurnRef.current += pastedText.length;
@@ -4521,8 +4652,18 @@ export default function ChatPage() {
 
       {isDocumentOpen && (() => {
         const activeDoc = studentDocuments.find((document) => document.id === activeDocumentId);
+        const pdfFragment = activeDocumentPage
+          ? `#page=${activeDocumentPage}&toolbar=0&navpanes=0&view=FitH`
+          : "#toolbar=0&navpanes=0&view=FitH";
+        const fullViewHref = activeDoc?.viewUrl
+          ? `${activeDoc.viewUrl}${activeDocumentPage ? `#page=${activeDocumentPage}` : ""}`
+          : undefined;
+        const closeDocumentModal = () => {
+          setIsDocumentOpen(false);
+          setActiveDocumentPage(null);
+        };
         return (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsDocumentOpen(false); }}>
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeDocumentModal(); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="documents-title" className="flex h-[94dvh] w-full max-w-5xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:h-[88vh] sm:rounded-2xl">
             <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 sm:px-5 sm:py-3.5">
               <div className="min-w-0">
@@ -4532,9 +4673,9 @@ export default function ChatPage() {
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
-                {activeDoc?.viewUrl && (
+                {fullViewHref && (
                   <a
-                    href={activeDoc.viewUrl}
+                    href={fullViewHref}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
@@ -4542,7 +4683,7 @@ export default function ChatPage() {
                     <Download className="h-3.5 w-3.5" /> เปิดเต็มจอ
                   </a>
                 )}
-                <button type="button" onClick={() => setIsDocumentOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100" aria-label="ปิด"><X className="h-4 w-4" /></button>
+                <button type="button" onClick={closeDocumentModal} className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100" aria-label="ปิด"><X className="h-4 w-4" /></button>
               </div>
             </header>
             {studentDocuments.length > 1 && (
@@ -4551,7 +4692,10 @@ export default function ChatPage() {
                   <button
                     key={document.id}
                     type="button"
-                    onClick={() => setActiveDocumentId(document.id)}
+                    onClick={() => {
+                      setActiveDocumentId(document.id);
+                      setActiveDocumentPage(null);
+                    }}
                     className={`inline-flex max-w-full items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${activeDocumentId === document.id ? "border-indigo-400 bg-indigo-50 text-indigo-900 shadow-2xs" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}
                   >
                     <FileText className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
@@ -4567,7 +4711,25 @@ export default function ChatPage() {
                   ยังไม่มีไฟล์ PDF ที่ครูเพิ่มไว้ในวิชานี้
                 </div>
               ) : activeDoc?.viewUrl ? (
-                <iframe title={activeDoc.fileName || "เอกสารประกอบการเรียน"} src={`${activeDoc.viewUrl}#toolbar=0&navpanes=0&view=FitH`} className="min-h-0 w-full flex-1 rounded-xl border border-slate-200 bg-slate-50" />
+                <>
+                  <iframe
+                    key={`${activeDoc.id}-${activeDocumentPage ?? 0}`}
+                    title={activeDoc.fileName || "เอกสารประกอบการเรียน"}
+                    src={`${activeDoc.viewUrl}${pdfFragment}`}
+                    className="min-h-0 w-full flex-1 rounded-xl border border-slate-200 bg-slate-50"
+                  />
+                  <p className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-[11px] text-slate-600 md:hidden">
+                    <span>หากมือถือไม่แสดงตัวอย่าง PDF</span>
+                    <a
+                      href={fullViewHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="shrink-0 font-bold text-indigo-600 underline"
+                    >
+                      เปิดเต็มจอ{activeDocumentPage ? ` (หน้า ${activeDocumentPage})` : ""}
+                    </a>
+                  </p>
+                </>
               ) : activeDoc ? (
                 <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-indigo-200 bg-indigo-50/50 p-6 text-center">
                   <FileText className="h-10 w-10 text-indigo-500" />
