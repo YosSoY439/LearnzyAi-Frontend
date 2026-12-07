@@ -7,7 +7,7 @@ import Image from "next/image";
 import {
   ArrowLeft, Award, BarChart3, Bell, BookOpen, Brain, Camera, Check, CheckCheck, ChevronLeft, ChevronRight, ClipboardList, Clock3,
   Download, Eye, FileText, HelpCircle, Image as ImageIcon, Loader2, LogIn, LogOut, MessageCircle, MessageSquareText,
-  Mic, MoreHorizontal, Paperclip, PencilLine, Plus, School, Search, Send, ShieldAlert, SlidersHorizontal, Sparkles, Trash2, Undo2, UploadCloud, UserRoundCog, Users, X,
+  Mic, MoreHorizontal, Paperclip, PencilLine, Plus, RefreshCw, School, Search, Send, ShieldAlert, SlidersHorizontal, Sparkles, Trash2, Undo2, UploadCloud, UserRoundCog, Users, X,
 } from "lucide-react";
 import { apiErrorMessage, readJsonSafe } from "@/lib/apiError";
 import { API_URL, authFetch, AuthUser, clearAuthSession, formatNameWithPrefix, getAuthToken, getStoredUser, saveAuthSession } from "@/lib/auth";
@@ -43,7 +43,7 @@ interface TeachingStyle {
   active: boolean;
 }
 
-interface CourseDocument { id: number; fileName: string; uploadedAt: string }
+interface CourseDocument { id: number; fileName: string; uploadedAt: string; chunkCount?: number; vectorCount?: number }
 interface TeacherConfig { personas: TeachingStyle[]; subjectName: string }
 
 interface SchoolProfile {
@@ -305,6 +305,7 @@ export default function TeacherPage() {
   const [savingDocId, setSavingDocId] = useState<number | null>(null);
   const [deletingDocId, setDeletingDocId] = useState<number | null>(null);
   const [replacingDocId, setReplacingDocId] = useState<number | null>(null);
+  const [reindexingDocId, setReindexingDocId] = useState<number | null>(null);
   const [savingAvatar, setSavingAvatar] = useState(false);
   const [error, setErrorState] = useState("");
   const feedback = useFeedback();
@@ -1276,6 +1277,27 @@ export default function TeacherPage() {
     }
   };
 
+  const handleReindexDocument = async (doc: CourseDocument) => {
+    setReindexingDocId(doc.id);
+    setError("");
+    setNotice("");
+    try {
+      const response = await authFetch(`${API_URL}/teacher/materials/${doc.id}/reindex`, { method: "POST" });
+      const data = await readJsonSafe<{ documentId?: number; fileName?: string; chunkCount?: number; vectorCount?: number; message?: string; error?: string }>(response);
+      if (!response.ok) throw new Error(data.message || data.error || "สแกนและสร้าง Vector ไม่สำเร็จ");
+      setCourseDocuments((current) => current.map((item) => (
+        item.id === doc.id
+          ? { ...item, chunkCount: data.chunkCount ?? item.chunkCount, vectorCount: data.vectorCount ?? item.vectorCount }
+          : item
+      )));
+      setNotice(`สแกน "${doc.fileName}" และสร้าง Vector ${data.vectorCount ?? 0} ชิ้นเรียบร้อยแล้ว`);
+    } catch (cause: unknown) {
+      setError(apiErrorMessage(cause, "สแกนและสร้าง Vector ไม่สำเร็จ", API_URL));
+    } finally {
+      setReindexingDocId(null);
+    }
+  };
+
   const deleteCourseDocument = async (doc: CourseDocument) => {
     const ok = await feedback.confirm({
       title: `ลบเอกสาร "${doc.fileName}"`,
@@ -2054,7 +2076,7 @@ export default function TeacherPage() {
                       <div className="space-y-2.5">
                         {courseDocuments.map((document) => {
                           const isEditing = editingDocId === document.id;
-                          const isBusyDoc = savingDocId === document.id || deletingDocId === document.id || replacingDocId === document.id;
+                          const isBusyDoc = savingDocId === document.id || deletingDocId === document.id || replacingDocId === document.id || reindexingDocId === document.id;
                           return (
                             <article key={document.id} className="rounded-xl border border-slate-200 bg-white p-3 transition hover:border-indigo-200">
                               {isEditing ? (
@@ -2109,10 +2131,31 @@ export default function TeacherPage() {
                                 <div className="flex items-center gap-3">
                                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600"><FileText className="h-5 w-5" /></div>
                                   <div className="min-w-0 flex-1">
-                                    <p className="truncate text-sm font-medium text-slate-800" title={document.fileName}>{document.fileName}</p>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <p className="truncate text-sm font-medium text-slate-800" title={document.fileName}>{document.fileName}</p>
+                                      <span
+                                        className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                          (document.vectorCount ?? 0) > 0
+                                            ? "bg-emerald-100 text-emerald-800"
+                                            : "bg-amber-100 text-amber-800"
+                                        }`}
+                                      >
+                                        Vector {document.vectorCount ?? 0}/{document.chunkCount ?? 0}
+                                      </span>
+                                    </div>
                                     <p className="text-xs text-slate-500">เพิ่มเมื่อ {new Date(document.uploadedAt).toLocaleString("th-TH")}</p>
                                   </div>
                                   <div className="flex shrink-0 items-center gap-1">
+                                    <button
+                                      type="button"
+                                      disabled={isBusyDoc}
+                                      onClick={() => void handleReindexDocument(document)}
+                                      title="สแกน PDF และสร้าง Vector ใหม่"
+                                      aria-label={`สแกน PDF และสร้าง Vector ใหม่ ${document.fileName}`}
+                                      className="rounded-lg p-2 text-slate-500 transition hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-40"
+                                    >
+                                      <RefreshCw className={`h-4 w-4 ${reindexingDocId === document.id ? "animate-spin text-emerald-600" : ""}`} />
+                                    </button>
                                     <button
                                       type="button"
                                       disabled={isBusyDoc}

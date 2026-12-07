@@ -380,6 +380,15 @@ function decodeHtmlEntities(text: string) {
   return decoded;
 }
 
+function sanitizeStreamingChunkText(rawText: string, studentName?: string): string {
+  const safeName = (studentName || "").trim() || defaultStudentProfile.name;
+  let cleaned = rawText.replace(/\{\{STUDENT_NAME\}\}/g, safeName);
+  cleaned = cleaned.replace(/\{\{(?:S|ST|STU|STUD|STUDE|STUDEN|STUDENT|STUDENT_|STUDENT_N|STUDENT_NA|STUDENT_NAM|STUDENT_NAME|STUDENT_NAME\})$/, "");
+  cleaned = cleaned.replace(/\s*(?:```(?:json)?\s*)?\[{1,2}LEARNZY_META[\s\S]*$/i, "");
+  cleaned = cleaned.replace(/\s*(?:```(?:json)?\s*)?(?:\[\[|\[{1,2}(?:L|LE|LEA|LEAR|LEARN|LEARNZ|LEARNZY|LEARNZY_|LEARNZY_M|LEARNZY_ME|LEARNZY_MET))$/i, "");
+  return cleaned;
+}
+
 function formatMathText(text: string) {
   return cleanLatexMath(text);
 }
@@ -464,6 +473,7 @@ function resolveContextualQuickActions(
   }
 
   const hasUnansweredQuiz = Boolean(message.meta?.quickQuiz) && !quizAnswered;
+  const isPivoted = Boolean(message.meta?.questionPivoted);
   const isCorrectionOrHint = /(ยังไม่ถูก|ยังไม่ค่อยตรง|คลาดเคลื่อน|ลองคิดใหม่|ลองดูอีกที|เกือบถูก|ไม่เป็นไร|คำใบ้|ใบ้เพิ่ม|เปรียบเทียบ|นึกภาพ)/.test(text);
   const isAskingQuestion = /(\?|ลองคิด|ลองตอบ|ลองคำนวณ|ลองหาค่า|ได้เท่าไร|ได้เท่าไหร่|ข้อไหน|สูตรไหน|คิดว่าเป็น|ช่วยพี่.*คิด|ลองทาย|ลองอธิบาย|ลองดูสิ|คำตอบคือ)/.test(text);
   const isProblemSolving = /(โจทย์|คำนวณ|สูตร|หาค่า|สมการ|แทนค่า|ดวลบอส)/.test(text);
@@ -490,7 +500,7 @@ function resolveContextualQuickActions(
     } else if (isAskingQuestion && isProblemSolving) {
       actions = ["HINT", "ANALOGY_EXAMPLE", "EXPLAIN_SIMPLER"];
     } else if (isAskingQuestion && isExplanation) {
-      actions = ["HINT", "EXPLAIN_SIMPLER", "NEXT_STEP"];
+      actions = ["HINT", "EXPLAIN_SIMPLER"];
     } else if (isAskingQuestion) {
       actions = ["HINT", "EXPLAIN_SIMPLER"];
     } else if (isExplanation) {
@@ -504,10 +514,11 @@ function resolveContextualQuickActions(
     actions = actions.filter((id) => id !== "NEXT_STEP" && id !== "EXPLAIN_SIMPLER");
   }
 
-  // กฎความปลอดภัยเชิงการสอน: ห้ามเด้งปุ่มข้าม Step ระหว่างที่ยังมีควิซค้าง ดวลบอส หรือเพิ่งตอบผิด
-  if (hasUnansweredQuiz || bossActive || isCorrectionOrHint) {
+  // กฎความปลอดภัยเชิงการสอน: ห้ามเด้งปุ่มข้าม Step ระหว่างที่ยังมีควิซค้าง ดวลบอส สุ่มปรับโจทย์ กำลังถาม หรือเพิ่งตอบผิด
+  if (hasUnansweredQuiz || bossActive || isCorrectionOrHint || isAskingQuestion || isPivoted) {
+    const hadNextStep = actions.includes("NEXT_STEP");
     actions = actions.filter((id) => id !== "NEXT_STEP");
-    if (actions.length === 0 && (hasUnansweredQuiz || bossActive || isCorrectionOrHint)) {
+    if (actions.length === 0 && (hasUnansweredQuiz || bossActive || isCorrectionOrHint || hadNextStep)) {
       actions = isProblemSolving ? ["HINT", "ANALOGY_EXAMPLE"] : ["HINT", "EXPLAIN_SIMPLER"];
     }
   }
@@ -2179,9 +2190,10 @@ export default function ChatPage() {
         quickQuiz,
         suggestedActions: rawSuggested,
       };
+      const safeReplyText = replyText ? sanitizeStreamingChunkText(replyText, studentProfile.name) : "";
       setMessages((current) => current.map((msg) => (
         msg.id === streamingAssistantId
-          ? { ...msg, content: replyText || msg.content, meta }
+          ? { ...msg, content: safeReplyText || msg.content, meta }
           : msg
       )));
 
@@ -2370,6 +2382,7 @@ export default function ChatPage() {
       let buffer = "";
       let currentEvent = "message";
       let receivedAnyReply = false;
+      let rawStreamContent = "";
       let streamErrorMessage = "";
 
       const processSseLine = (rawLine: string) => {
@@ -2387,10 +2400,14 @@ export default function ChatPage() {
             const parsed = JSON.parse(payload) as Record<string, unknown>;
             if (currentEvent === "chunk" && typeof parsed.text === "string") {
               const delta = parsed.text;
-              if (delta) receivedAnyReply = true;
-              setMessages((current) => current.map((msg) => (
-                msg.id === streamingAssistantId ? { ...msg, content: msg.content + delta } : msg
-              )));
+              if (delta) {
+                receivedAnyReply = true;
+                rawStreamContent += delta;
+                const displayContent = sanitizeStreamingChunkText(rawStreamContent, studentProfile.name);
+                setMessages((current) => current.map((msg) => (
+                  msg.id === streamingAssistantId ? { ...msg, content: displayContent } : msg
+                )));
+              }
             } else if (currentEvent === "meta") {
               if (typeof parsed.reply === "string" && parsed.reply.trim()) {
                 receivedAnyReply = true;
