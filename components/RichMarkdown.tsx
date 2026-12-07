@@ -173,6 +173,17 @@ export function RichMarkdown({ content }: { content: string }) {
 
     flushList();
 
+    // ข้อความบล็อกอ้างอิง / คำถามชวนคิด (> ...)
+    const quoteMatch = trimmed.match(/^>\s+(.+)$/);
+    if (quoteMatch) {
+      blocks.push(
+        <blockquote key={key++} className="my-2 rounded-2xl border-l-4 border-amber-400 bg-amber-50/70 px-3.5 py-2 text-sm leading-7 font-medium text-slate-800">
+          {renderInline(quoteMatch[1])}
+        </blockquote>,
+      );
+      continue;
+    }
+
     // ข้อความคำพูดในเครื่องหมายคำพูด "..." (เช่น คำถามปากเปล่าที่ครูใช้ถาม)
     if ((trimmed.startsWith("\"") && trimmed.endsWith("\"")) || (trimmed.startsWith("“") && trimmed.endsWith("”"))) {
       blocks.push(
