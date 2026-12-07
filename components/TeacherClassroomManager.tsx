@@ -767,7 +767,7 @@ export function TeacherClassroomManager({
             </select>
             <input value={roomName} onChange={(e) => setRoomName(e.target.value)} placeholder="ห้องเรียน เช่น ม.5/1" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-500" />
             <input value={roomTeacher} onChange={(e) => setRoomTeacher(e.target.value)} placeholder="ครูประจำวิชา" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-500" />
-            <input value={roomLessonScope} onChange={(e) => setRoomLessonScope(e.target.value)} placeholder="ขอบเขตบทเรียน เช่น ตรีโกณมิติ, เลขยกกำลัง" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-500 sm:col-span-2" />
+            <input value={roomLessonScope} onChange={(e) => setRoomLessonScope(e.target.value)} placeholder="ขอบเขตบทเรียนที่ให้พี่ LZ โฟกัส เช่น ตรีโกณมิติ, เลขยกกำลัง" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-500 sm:col-span-2" />
             <input value={roomObjectives} onChange={(e) => setRoomObjectives(e.target.value)} placeholder="จุดประสงค์การเรียนรู้" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-500 sm:col-span-2" />
             {mode === "create" && (
               <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 sm:col-span-2 lg:col-span-4">
@@ -799,7 +799,7 @@ export function TeacherClassroomManager({
                 <Clock3 className="h-4 w-4 text-amber-600" />
                 คำขอเข้าห้องเรียนที่รออนุมัติ ({pendingRequests.length} คน)
               </p>
-              <span className="rounded-full bg-amber-200/80 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
+              <span className="rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
                 รหัสห้อง {activeJoinCode}
               </span>
             </div>

@@ -710,6 +710,7 @@
  html[data-theme="dark"] .hover\:bg-blue-50:hover,
  html[data-theme="dark"] .hover\:bg-sky-100:hover,
  html[data-theme="dark"] .hover\:bg-indigo-50:hover,
+ html[data-theme="dark"] .hover\:bg-indigo-100:hover,
  html[data-theme="dark"] .hover\:bg-violet-100:hover {
    background-color: rgba(37, 99, 235, 0.34);
  }
@@ -828,7 +829,9 @@
  html[data-theme="dark"] .border-sky-200,
  html[data-theme="dark"] .border-sky-300,
  html[data-theme="dark"] .border-indigo-200,
- html[data-theme="dark"] .border-violet-200 {
+ html[data-theme="dark"] .border-indigo-300,
+ html[data-theme="dark"] .border-violet-200,
+ html[data-theme="dark"] .border-violet-300 {
    border-color: rgba(96, 165, 250, 0.44);
  }
 

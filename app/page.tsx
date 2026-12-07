@@ -103,6 +103,7 @@ type SuggestedActionId =
   | "HINT"
   | "ANALOGY_EXAMPLE"
   | "PRACTICE_PROBLEM"
+  | "QUICK_CHECK"
   | "EXPLAIN_EASIER";
 
 const VALID_SUGGESTED_ACTIONS = new Set<SuggestedActionId>([
@@ -111,6 +112,7 @@ const VALID_SUGGESTED_ACTIONS = new Set<SuggestedActionId>([
   "HINT",
   "ANALOGY_EXAMPLE",
   "PRACTICE_PROBLEM",
+  "QUICK_CHECK",
   "EXPLAIN_EASIER",
 ]);
 
@@ -397,23 +399,35 @@ function formatMathText(text: string) {
   return cleanLatexMath(text);
 }
 
-function renderInlineContent(content: string) {
+function renderInlineContent(content: string, highlightSequence: { value: number }) {
+  const highlightStyles = [
+    "bg-yellow-100 text-amber-950 ring-amber-300/80",
+    "bg-emerald-100 text-emerald-950 ring-emerald-300/80",
+    "bg-sky-100 text-sky-950 ring-sky-300/80",
+    "bg-rose-100 text-rose-950 ring-rose-300/80",
+  ];
   const inlinePattern = /(`[^`\n]+`|\*\*[^*]+?\*\*|\*[^*\n]+?\*|\$[^$\n]+\$|(?<![\p{L}\p{N}])(?:\(?-?\d+(?:\/\d+)?\)?(?:[²³]|\^\d+)?|√\s*\d+)(?:\s*(?:×|x|÷|\+|−|-|=)\s*(?:\(?-?\d+(?:\/\d+)?\)?(?:[²³]|\^\d+)?|√\s*\d+))+(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])\d+\/\d+(?:[²³]|\^\d+)?(?![\p{L}\p{N}]))/gu;
   return content.split(inlinePattern).map((part, index) => {
     if (part.startsWith("`") && part.endsWith("`") && part.length >= 2) {
       return <code key={index} className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[0.9em] text-slate-800">{part.slice(1, -1)}</code>;
     }
     if (part.startsWith("**") && part.endsWith("**") && part.length >= 4) {
-      return <strong key={index} className="font-bold text-slate-900">{formatMathText(part.slice(2, -2))}</strong>;
+      const colors = highlightStyles[highlightSequence.value % highlightStyles.length];
+      highlightSequence.value += 1;
+      return <strong key={index} className={`rounded-md px-1.5 py-0.5 font-semibold ring-1 ring-inset ${colors}`}>{formatMathText(part.slice(2, -2))}</strong>;
     }
     if (part.startsWith("*") && part.endsWith("*") && part.length >= 3) {
       return <em key={index} className="font-medium text-indigo-800 not-italic">{formatMathText(part.slice(1, -1))}</em>;
     }
     if (part.startsWith("$") && part.endsWith("$")) {
-      return <span key={index} className="rounded-md bg-blue-50 px-1.5 py-0.5 font-semibold text-blue-900">{formatMathText(part)}</span>;
+      const colors = highlightStyles[highlightSequence.value % highlightStyles.length];
+      highlightSequence.value += 1;
+      return <span key={index} className={`rounded-md px-1.5 py-0.5 font-semibold ring-1 ring-inset ${colors}`}>{formatMathText(part)}</span>;
     }
     if (/^(?:\(?-?\d|√)/u.test(part) && /(?:\/|[²³^]|×|x|÷|\+|−|-|=)/u.test(part)) {
-      return <span key={index} className="rounded-md bg-blue-50 px-1.5 py-0.5 font-semibold text-blue-900">{formatMathText(part)}</span>;
+      const colors = highlightStyles[highlightSequence.value % highlightStyles.length];
+      highlightSequence.value += 1;
+      return <strong key={index} className={`rounded-md px-1.5 py-0.5 font-semibold ring-1 ring-inset ${colors}`}>{formatMathText(part)}</strong>;
     }
     // Don't expose dangling Markdown markers if a provider unexpectedly cuts off a response.
     return formatMathText(part.replace(/\*\*/g, ""));
@@ -422,7 +436,7 @@ function renderInlineContent(content: string) {
 
 const QUICK_ACTION_CONFIG: Record<
   SuggestedActionId,
-  { label: string; prompt: string; tone: "primary" | "practice" | "hint" | "neutral" | "rose" }
+  { label: string; prompt: string; tone: "primary" | "practice" | "quiz" | "hint" | "neutral" | "rose" }
 > = {
   NEXT_STEP: {
     label: "เข้าใจแล้ว ไป Step ถัดไป →",
@@ -448,6 +462,11 @@ const QUICK_ACTION_CONFIG: Record<
     label: "ลองทำโจทย์",
     prompt: "ขอลองทำโจทย์ฝึกคิด 1 ข้อแบบสถานการณ์ใกล้ตัวหน่อยครับ ค่อย ๆ พาฉันคิดทีละขั้นนะ",
     tone: "practice",
+  },
+  QUICK_CHECK: {
+    label: "ทวนความเข้าใจ",
+    prompt: "ขอควิซเล็ก ๆ ทวนความเข้าใจเรื่องที่เพิ่งคุย 1 ข้อหน่อยครับ",
+    tone: "quiz",
   },
   EXPLAIN_EASIER: {
     label: "อธิบายใหม่ง่ายกว่านี้",
@@ -477,7 +496,8 @@ function resolveContextualQuickActions(
     return { modeLabel: "", actions: [] };
   }
 
-  const hasUnansweredQuiz = Boolean(message.meta?.quickQuiz) && !quizAnswered;
+  const hasQuickQuiz = Boolean(message.meta?.quickQuiz);
+  const hasUnansweredQuiz = hasQuickQuiz && !quizAnswered;
   const isPivoted = Boolean(message.meta?.questionPivoted);
   const isCorrectionOrHint = /(ยังไม่ถูก|ยังไม่ค่อยตรง|คลาดเคลื่อน|ลองคิดใหม่|ลองดูอีกที|เกือบถูก|คำใบ้|ใบ้เพิ่ม)/.test(text);
   const isAskingQuestion = /(\?|ลองคิด|ลองตอบ|ลองคำนวณ|ลองหาค่า|ได้เท่าไร|ได้เท่าไหร่|ข้อไหน|สูตรไหน|คิดว่าเป็น|ช่วยพี่.*คิด|ลองทาย|ลองอธิบาย|ลองดูสิ|คำตอบคือ)/.test(text);
@@ -485,6 +505,7 @@ function resolveContextualQuickActions(
   const isPraisedCompletion = /(เยี่ยมมาก|เยี่ยมยอด|เก่งมาก|ตอบได้ถูก|ถูกต้องเลย|ถูกต้องครับ|ถูกต้องนะ|ครบทุก\s*Step|ครบถ้วนแล้ว|พิชิตบอส|ผ่านด่าน)/.test(text);
   const isExplanation = /(Step\s*\d+|ขั้นที่\s*\d+|หลักการ|ความหมาย|สรุป|\*\*[^*]+\*\*|\n[-•]\s)/i.test(text);
   const canSuggestPractice = !hasUnansweredQuiz && !bossActive && !isCorrectionOrHint && !isPivoted;
+  const canSuggestQuickCheck = canSuggestPractice && !hasQuickQuiz;
 
   let actions: SuggestedActionId[] = [];
 
@@ -501,16 +522,16 @@ function resolveContextualQuickActions(
       actions = ["HINT", "ANALOGY_EXAMPLE"];
     } else if (isPraisedCompletion && !isAskingQuestion) {
       actions = /(ครบทุก\s*Step|ครบถ้วนแล้ว|พิชิตบอส)/.test(text)
-        ? ["PRACTICE_PROBLEM"]
-        : ["NEXT_STEP", "PRACTICE_PROBLEM"];
+        ? ["QUICK_CHECK", "PRACTICE_PROBLEM"]
+        : ["NEXT_STEP", "QUICK_CHECK", "PRACTICE_PROBLEM"];
     } else if (isAskingQuestion && isProblemSolving) {
       actions = ["HINT", "ANALOGY_EXAMPLE", "EXPLAIN_SIMPLER"];
     } else if (isAskingQuestion && isExplanation) {
-      actions = ["PRACTICE_PROBLEM", "EXPLAIN_SIMPLER"];
+      actions = ["PRACTICE_PROBLEM", "QUICK_CHECK", "EXPLAIN_SIMPLER"];
     } else if (isAskingQuestion) {
       actions = ["HINT", "EXPLAIN_SIMPLER"];
     } else if (isExplanation) {
-      actions = ["NEXT_STEP", "PRACTICE_PROBLEM", "EXPLAIN_SIMPLER"];
+      actions = ["NEXT_STEP", "PRACTICE_PROBLEM", "QUICK_CHECK"];
     }
   }
 
@@ -533,11 +554,20 @@ function resolveContextualQuickActions(
     }
   }
 
-  // หลังอธิบายแนวคิด ให้มีปุ่ม "ลองทำโจทย์" พร้อมกดเสมอ (ยกเว้นระหว่างควิซค้าง ดวลบอส เพิ่งตอบผิด หรือสุ่มปรับโจทย์)
-  if (canSuggestPractice && isExplanation && !isProblemSolving && !actions.includes("PRACTICE_PROBLEM")) {
-    actions = ["PRACTICE_PROBLEM", ...actions];
+  // หลังอธิบายแนวคิด ให้มีปุ่ม "ลองทำโจทย์" และ "ทวนความเข้าใจ" พร้อมกดได้ (ยกเว้นระหว่างมีควิซ ดวลบอส เพิ่งตอบผิด หรือสุ่มปรับโจทย์)
+  if (canSuggestPractice && isExplanation && !isProblemSolving) {
+    const insertIdx = actions[0] === "NEXT_STEP" ? 1 : 0;
+    if (canSuggestQuickCheck && !actions.includes("QUICK_CHECK")) {
+      actions = [...actions.slice(0, insertIdx), "QUICK_CHECK", ...actions.slice(insertIdx)];
+    }
+    if (!actions.includes("PRACTICE_PROBLEM")) {
+      actions = [...actions.slice(0, insertIdx), "PRACTICE_PROBLEM", ...actions.slice(insertIdx)];
+    }
   } else if (!canSuggestPractice) {
-    actions = actions.filter((id) => id !== "PRACTICE_PROBLEM");
+    actions = actions.filter((id) => id !== "PRACTICE_PROBLEM" && id !== "QUICK_CHECK");
+  }
+  if (hasQuickQuiz) {
+    actions = actions.filter((id) => id !== "QUICK_CHECK");
   }
 
   if (feedback === "down" && !actions.includes("EXPLAIN_EASIER")) {
@@ -587,6 +617,7 @@ function resolveFollowUpQuestions(
 function AssistantContent({ content, onExplainStep }: { content: string; onExplainStep?: (stepNumber: string, text: string) => void }) {
   const blocks: ReactNode[] = [];
   const displayContent = decodeHtmlEntities(content);
+  const highlightSequence = { value: 0 };
   let paragraph: string[] = [];
   let pendingStepNumber: string | null = null;
   let codeBlock: { lang: string; lines: string[] } | null = null;
@@ -605,7 +636,7 @@ function AssistantContent({ content, onExplainStep }: { content: string; onExpla
                 Step {stepNum}
               </span>
             </div>
-            <p className="leading-[1.68] text-slate-800 sm:leading-7">{renderInlineContent(text)}</p>
+            <p className="leading-[1.68] text-slate-800 sm:leading-7">{renderInlineContent(text, highlightSequence)}</p>
           </div>
           {onExplainStep && (
             <button
@@ -645,7 +676,7 @@ function AssistantContent({ content, onExplainStep }: { content: string; onExpla
     if (paragraph.length === 0) return;
     blocks.push(
       <p key={`p-${blocks.length}`} className="whitespace-pre-line leading-[1.68] text-slate-800 sm:leading-7">
-        {renderInlineContent(paragraph.join("\n"))}
+        {renderInlineContent(paragraph.join("\n"), highlightSequence)}
       </p>,
     );
     paragraph = [];
@@ -696,7 +727,7 @@ function AssistantContent({ content, onExplainStep }: { content: string; onExpla
                 <tr>
                   {headerCells.map((cell, cIdx) => (
                     <th key={cIdx} className="border-b border-slate-200 px-3 py-2 font-semibold">
-                      {renderInlineContent(cell)}
+                      {renderInlineContent(cell, highlightSequence)}
                     </th>
                   ))}
                 </tr>
@@ -706,7 +737,7 @@ function AssistantContent({ content, onExplainStep }: { content: string; onExpla
                   <tr key={rIdx} className="hover:bg-slate-50/70">
                     {headerCells.map((_, cIdx) => (
                       <td key={cIdx} className="px-3 py-2 align-top">
-                        {renderInlineContent(row[cIdx] ?? "")}
+                        {renderInlineContent(row[cIdx] ?? "", highlightSequence)}
                       </td>
                     ))}
                   </tr>
@@ -726,7 +757,7 @@ function AssistantContent({ content, onExplainStep }: { content: string; onExpla
       pendingStepNumber = null;
       blocks.push(
         <h3 key={`h-${blocks.length}`} className="border-b border-teal-100 pb-1 text-sm font-bold text-blue-800">
-          {renderInlineContent(heading[1])}
+          {renderInlineContent(heading[1], highlightSequence)}
         </h3>,
       );
       continue;
@@ -738,7 +769,7 @@ function AssistantContent({ content, onExplainStep }: { content: string; onExpla
       pendingStepNumber = null;
       blocks.push(
         <blockquote key={`q-${blocks.length}`} className="rounded-2xl border-l-4 border-amber-400 bg-amber-50/70 px-3.5 py-2 text-slate-800">
-          <p className="leading-[1.68] font-medium sm:leading-7">{renderInlineContent(quoteMatch[1])}</p>
+          <p className="leading-[1.68] font-medium sm:leading-7">{renderInlineContent(quoteMatch[1], highlightSequence)}</p>
         </blockquote>,
       );
       continue;
@@ -763,7 +794,7 @@ function AssistantContent({ content, onExplainStep }: { content: string; onExpla
           <span className="mt-1 inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-blue-100 px-1.5 text-[11px] font-bold text-blue-800">
             {numbered[1]}
           </span>
-          <p className="min-w-0 flex-1 leading-[1.68] text-slate-800 sm:leading-7">{renderInlineContent(numbered[2])}</p>
+          <p className="min-w-0 flex-1 leading-[1.68] text-slate-800 sm:leading-7">{renderInlineContent(numbered[2], highlightSequence)}</p>
         </div>,
       );
       continue;
@@ -783,7 +814,7 @@ function AssistantContent({ content, onExplainStep }: { content: string; onExpla
       blocks.push(
         <div key={`b-${blocks.length}`} className="flex items-start gap-2 sm:gap-2.5">
           <span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-teal-500" />
-          <p className="min-w-0 flex-1 leading-[1.68] text-slate-800 sm:leading-7">{renderInlineContent(bullet[1])}</p>
+          <p className="min-w-0 flex-1 leading-[1.68] text-slate-800 sm:leading-7">{renderInlineContent(bullet[1], highlightSequence)}</p>
         </div>,
       );
       continue;
@@ -4063,12 +4094,32 @@ export default function ChatPage() {
                   </span>
                 </div>
 
-                {/* ข้อความทักทาย (สั้นกระชับ ชวนคิด ไม่ซ้ำป้ายสี) */}
+                {/* ข้อความทักทาย (สั้นกระชับบนมือถือ / ไฮไลท์สีสันสดใสบนจอใหญ่) */}
                 <p className="text-[13.5px] font-medium leading-[1.65] text-slate-800 sm:hidden">
                   พี่ LZ พร้อมชวนคิดทีละขั้นแล้วครับ {openingByStyle}
                 </p>
                 <p className="hidden text-[15px] font-medium leading-7 text-slate-800 sm:block">
-                  สวัสดี <strong className="font-bold text-slate-900">{studentProfile.name}</strong>! พี่ LZ ผู้ช่วยสอน AI วิชา<strong className="font-bold text-slate-900">{config.subjectName}</strong> พร้อมชวนคิดไปด้วยกันแล้ว {openingByStyle}
+                  สวัสดี{" "}
+                  <span className="inline-block rounded-lg border-b-2 border-amber-400 bg-amber-100 px-1.5 py-0.5 font-extrabold text-amber-950">
+                    {studentProfile.name}
+                  </span>
+                  ! พี่ LZ ผู้ช่วยสอน AI ประจำห้องเรียนนี้นะ ตอนนี้กำลังเรียน{" "}
+                  <span className="inline-block rounded-lg border-b-2 border-blue-400 bg-blue-100 px-1.5 py-0.5 font-extrabold text-blue-950">
+                    วิชา{config.subjectName}
+                  </span>
+                  {roomDisplay && (
+                    <>
+                      {" "}
+                      <span className="inline-block rounded-lg border-b-2 border-teal-400 bg-teal-100 px-1.5 py-0.5 font-extrabold text-teal-950">
+                        ({roomDisplay})
+                      </span>
+                    </>
+                  )}{" "}
+                  กับ{" "}
+                  <span className="inline-block rounded-lg border-b-2 border-rose-400 bg-rose-100 px-1.5 py-0.5 font-extrabold text-rose-950">
+                    {teacherDisplay}
+                  </span>{" "}
+                  อยู่ใช่ไหม {openingByStyle}
                 </p>
 
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -4134,6 +4185,17 @@ export default function ChatPage() {
                     className="inline-flex items-center gap-1.5 rounded-2xl border border-amber-300 border-b-2 border-b-amber-400 bg-amber-100/80 px-3.5 py-2 text-xs font-extrabold text-amber-950 shadow-xs transition hover:-translate-y-0.5 hover:bg-amber-100 sm:text-sm disabled:opacity-50"
                   >
                     <Sparkles className="h-4 w-4 text-amber-600" /> ลองทำโจทย์ 1 ข้อ
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={() => void sendMessage(
+                      "ขอควิซเล็ก ๆ ทวนความเข้าใจพื้นฐานบทเรียนนี้ 1 ข้อหน่อยครับ",
+                      { includePendingImage: false },
+                    )}
+                    className="inline-flex items-center gap-1.5 rounded-2xl border border-violet-200 border-b-2 border-b-violet-300 bg-violet-50 px-3.5 py-2 text-xs font-extrabold text-violet-900 shadow-xs transition hover:-translate-y-0.5 hover:bg-violet-100 sm:text-sm disabled:opacity-50"
+                  >
+                    <Award className="h-4 w-4 text-violet-600" /> ทวนความเข้าใจ (ควิซสั้น)
                   </button>
                   <button
                     type="button"
@@ -4305,27 +4367,43 @@ export default function ChatPage() {
                     {message.role === "assistant" && !message.isError && message.meta?.quickQuiz && (() => {
                       const quiz = message.meta.quickQuiz;
                       const answered = quizAnswers[message.id];
+                      const choiceLabels = ["ก", "ข", "ค", "ง", "จ"];
                       return (
-                        <div className={`mt-3 rounded-2xl border border-blue-200 bg-blue-50/70 p-3.5 ${answered && !answered.isCorrect ? "animate-quiz-shake" : ""}`}>
-                          <p className="mb-2 flex items-center gap-1.5 text-xs font-extrabold text-blue-900">
-                            <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-                            ลองคิดแล้วจิ้มคำตอบดูนะ — ผิดไม่เป็นไร ค่อย ๆ คิดต่อกัน
+                        <div className={`mt-3 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3.5 shadow-xs ${answered && !answered.isCorrect ? "animate-quiz-shake" : ""}`}>
+                          <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-indigo-900">
+                              <Award className="h-3.5 w-3.5 text-indigo-600" />
+                              เช็กความเข้าใจระหว่างเรียน
+                            </span>
+                            <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-white px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                              <Sparkles className="h-2.5 w-2.5 text-amber-500" />
+                              ควิซสั้น 1 ข้อ
+                            </span>
+                          </div>
+                          <p className="mb-2.5 text-[13px] font-bold leading-snug text-slate-900">
+                            {formatMathText(decodeHtmlEntities(quiz.question))}
                           </p>
-                          <p className="mb-2.5 text-xs font-semibold text-slate-800">{formatMathText(decodeHtmlEntities(quiz.question))}</p>
                           <div className="grid gap-2">
                             {quiz.options.map((opt, idx) => {
                               const isPicked = answered?.selectedIndex === idx;
                               const isRightOpt = idx === quiz.correctIndex;
-                              let btnStyle = "border-slate-200 bg-white text-slate-800 hover:border-blue-400 hover:bg-blue-50";
+                              const cleanOpt = formatMathText(decodeHtmlEntities(opt));
+                              const hasChoicePrefix = /^[ก-ฮA-D][.)]\s/.test(cleanOpt.trim());
+                              let btnStyle = "border-slate-200 bg-white text-slate-800 shadow-2xs hover:-translate-y-0.5 hover:border-indigo-300 hover:bg-indigo-50";
+                              let badgeStyle = "bg-indigo-50 text-indigo-700";
                               if (answered) {
                                 if (isPicked && answered.isCorrect) {
-                                  btnStyle = "border-teal-500 bg-teal-600 text-white font-bold";
+                                  btnStyle = "border-teal-500 bg-teal-600 text-white font-bold shadow-xs";
+                                  badgeStyle = "bg-white/20 text-white";
                                 } else if (isPicked && !answered.isCorrect) {
-                                  btnStyle = "border-rose-400 bg-rose-500 text-white font-bold";
+                                  btnStyle = "border-rose-400 bg-rose-500 text-white font-bold shadow-xs";
+                                  badgeStyle = "bg-white/20 text-white";
                                 } else if (isRightOpt && answered.isCorrect) {
                                   btnStyle = "border-teal-300 bg-teal-50 text-teal-900";
+                                  badgeStyle = "bg-teal-100 text-teal-800";
                                 } else {
                                   btnStyle = "border-slate-200 bg-white/70 text-slate-400";
+                                  badgeStyle = "bg-slate-100 text-slate-400";
                                 }
                               }
                               return (
@@ -4344,18 +4422,30 @@ export default function ChatPage() {
                                     }
                                     void sendMessage(`ตอบ: ${opt}`, { suppressSound: true, includePendingImage: false, quickQuizAnswer: true });
                                   }}
-                                  className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition disabled:cursor-default ${btnStyle}`}
+                                  className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition disabled:cursor-default disabled:hover:translate-y-0 ${btnStyle}`}
                                 >
-                                  <span>{formatMathText(decodeHtmlEntities(opt))}</span>
+                                  <span className="flex min-w-0 items-center gap-2">
+                                    {!hasChoicePrefix && (
+                                      <span className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[11px] font-extrabold ${badgeStyle}`}>
+                                        {choiceLabels[idx] ?? idx + 1}
+                                      </span>
+                                    )}
+                                    <span className="min-w-0">{cleanOpt}</span>
+                                  </span>
                                   {isPicked && (
                                     <span className="shrink-0 text-[11px] font-extrabold">
-                                      {answered.isCorrect ? "✓ ถูกต้อง!" : "✗ ลองดูคำอธิบายต่อ"}
+                                      {answered.isCorrect ? "✓ ถูกต้อง! เก่งมาก" : "✗ ยังไม่ตรง ลองดูคำอธิบายต่อด้านล่างนะ"}
                                     </span>
                                   )}
                                 </button>
                               );
                             })}
                           </div>
+                          {!answered && (
+                            <p className="mt-2 text-[11px] font-medium text-indigo-700">
+                              จิ้มเลือกคำตอบได้เลย ผิดไม่เป็นไร พี่ LZ จะช่วยอธิบายต่อให้ทันที
+                            </p>
+                          )}
                         </div>
                       );
                     })()}
@@ -4481,11 +4571,13 @@ export default function ChatPage() {
                                 ? "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-teal-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-teal-700 sm:py-1.5"
                                 : item.tone === "practice"
                                   ? "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-amber-300 bg-amber-100/80 px-3.5 py-2 text-xs font-extrabold text-amber-950 shadow-2xs transition hover:bg-amber-100 sm:py-1.5"
-                                  : item.tone === "hint"
-                                    ? "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 transition hover:bg-amber-100 sm:py-1.5"
-                                    : item.tone === "rose"
-                                      ? "shrink-0 whitespace-nowrap rounded-full bg-rose-100 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-200 sm:py-1.5"
-                                      : "cosmo-action-chip shrink-0 whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold sm:py-1.5";
+                                  : item.tone === "quiz"
+                                    ? "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-extrabold text-indigo-800 shadow-2xs transition hover:bg-indigo-100 sm:py-1.5"
+                                    : item.tone === "hint"
+                                      ? "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 transition hover:bg-amber-100 sm:py-1.5"
+                                      : item.tone === "rose"
+                                        ? "shrink-0 whitespace-nowrap rounded-full bg-rose-100 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-200 sm:py-1.5"
+                                        : "cosmo-action-chip shrink-0 whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold sm:py-1.5";
                               return (
                                 <button
                                   key={actionId}
@@ -4494,6 +4586,7 @@ export default function ChatPage() {
                                   className={btnClass}
                                 >
                                   {item.tone === "practice" && <Sparkles className="h-3.5 w-3.5 text-amber-600" />}
+                                  {item.tone === "quiz" && <Award className="h-3.5 w-3.5 text-indigo-600" />}
                                   <span>{item.label}</span>
                                 </button>
                               );
@@ -4566,6 +4659,14 @@ export default function ChatPage() {
               >
                 <Sparkles className="h-3 w-3 text-amber-600" />
                 <span>ลองทำโจทย์</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void sendMessage("ขอควิซเล็ก ๆ ทวนความเข้าใจเรื่องที่กำลังเรียน 1 ข้อหน่อยครับ", { includePendingImage: false })}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-extrabold text-indigo-800 transition hover:bg-indigo-100"
+              >
+                <Award className="h-3 w-3 text-indigo-600" />
+                <span>ทวนความเข้าใจ</span>
               </button>
               <button
                 type="button"

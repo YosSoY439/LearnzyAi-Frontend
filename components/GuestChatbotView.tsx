@@ -30,7 +30,7 @@ const INITIAL_WELCOME_MESSAGE: GuestMessage = {
   content:
     "สวัสดีครับ! ผมคือผู้ช่วยแนะนำระบบ **Learnzy** (โหมดผู้เยี่ยมชม)\n\n" +
     "คุณสามารถสอบถามข้อมูลเกี่ยวกับการใช้งานระบบนี้ได้เลยโดย **ไม่เก็บประวัติแชต** เช่น วิธีเข้าสู่ระบบ การขอเข้าห้องเรียนด้วยรหัส 6 หลัก หรือฟีเจอร์สำหรับนักเรียน ครู และผู้ดูแลโรงเรียน\n\n" +
-    "หากต้องการเริ่มติวบทเรียน ทำโจทย์ หรือเข้าห้องเรียน กรุณากด **เข้าสู่ระบบ** ก่อนนะครับ",
+    "หากต้องการเริ่มเรียนทีละขั้นกับพี่ LZ ผู้ช่วยสอน AI ทำโจทย์ หรือทำควิซทวนความเข้าใจในห้องเรียน กรุณากด **เข้าสู่ระบบ** ก่อนนะครับ",
 };
 
 export function GuestChatbotView() {
@@ -152,7 +152,7 @@ export function GuestChatbotView() {
       {/* แถบต้อนรับโหมดผู้เยี่ยมชม + แจ้งขอบเขตการใช้งาน (แถวเดียวกะทัดรัดบนมือถือ) */}
       <section className="flex items-center justify-between gap-2 border-b border-amber-200/80 bg-amber-50/70 px-3 py-2 sm:px-6 sm:py-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-200/90 px-2.5 py-1 text-[11px] font-extrabold text-amber-950">
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-2.5 py-1 text-[11px] font-extrabold text-amber-950">
             <Info className="h-3.5 w-3.5" /> ผู้เยี่ยมชม
           </span>
           <p className="hidden truncate text-xs font-medium text-slate-700 sm:block">
@@ -210,7 +210,7 @@ export function GuestChatbotView() {
                 ยินดีต้อนรับสู่ Learnzy — ลองถามข้อมูลเกี่ยวกับระบบนี้ได้เลย
               </h2>
               <p className="mt-1 text-xs leading-5 text-slate-600">
-                ผู้ช่วยแชทบอทหน้านี้ตอบเฉพาะคำถามเกี่ยวกับระบบ Learnzy โดยไม่บันทึกประวัติการคุย หากต้องการเข้าห้องเรียนหรือติวกับผู้ช่วยสอน AI กรุณาเข้าสู่ระบบก่อน
+                ผู้ช่วยแชทบอทหน้านี้ตอบเฉพาะคำถามเกี่ยวกับระบบ Learnzy โดยไม่บันทึกประวัติการคุย หากต้องการเข้าห้องเรียน เรียนทีละขั้น หรือทำควิซทวนความเข้าใจกับพี่ LZ กรุณาเข้าสู่ระบบก่อน
               </p>
             </div>
           </div>
@@ -260,7 +260,7 @@ export function GuestChatbotView() {
                 ) : (
                   <>
                     {msg.requiresLogin && (
-                      <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-amber-200/90 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-950">
+                      <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-950">
                         <Lock className="h-3 w-3" /> ต้องเข้าสู่ระบบก่อนใช้งาน
                       </div>
                     )}
