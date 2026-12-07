@@ -48,7 +48,7 @@ const QrScannerModal = dynamic(
   { ssr: false },
 );
 
-const MAX_HISTORY_MESSAGES = 20;
+const MAX_HISTORY_MESSAGES = 40;
 const CHAT_ARCHIVES_KEY = "learnzy-chat-archives-v1";
 const CHAT_ARCHIVE_CURSOR_KEY = "learnzy-archive-cursor-v1";
 const MAX_SAVED_ARCHIVES = 15;
@@ -402,8 +402,11 @@ function renderInlineContent(content: string, highlightSequence: { value: number
     "bg-sky-100 text-sky-950 ring-sky-300/80",
     "bg-rose-100 text-rose-950 ring-rose-300/80",
   ];
-  const inlinePattern = /(\*\*[^*]+?\*\*|\$[^$\n]+\$|(?<![\p{L}\p{N}])(?:\(?-?\d+(?:\/\d+)?\)?(?:[²³]|\^\d+)?|√\s*\d+)(?:\s*(?:×|x|÷|\+|−|-|=)\s*(?:\(?-?\d+(?:\/\d+)?\)?(?:[²³]|\^\d+)?|√\s*\d+))+(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])\d+\/\d+(?:[²³]|\^\d+)?(?![\p{L}\p{N}]))/gu;
+  const inlinePattern = /(`[^`\n]+`|\*\*[^*]+?\*\*|\$[^$\n]+\$|(?<![\p{L}\p{N}])(?:\(?-?\d+(?:\/\d+)?\)?(?:[²³]|\^\d+)?|√\s*\d+)(?:\s*(?:×|x|÷|\+|−|-|=)\s*(?:\(?-?\d+(?:\/\d+)?\)?(?:[²³]|\^\d+)?|√\s*\d+))+(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])\d+\/\d+(?:[²³]|\^\d+)?(?![\p{L}\p{N}]))/gu;
   return content.split(inlinePattern).map((part, index) => {
+    if (part.startsWith("`") && part.endsWith("`") && part.length >= 2) {
+      return <code key={index} className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[0.9em] text-slate-800">{part.slice(1, -1)}</code>;
+    }
     if (part.startsWith("**") && part.endsWith("**")) {
       const colors = highlightStyles[highlightSequence.value % highlightStyles.length];
       highlightSequence.value += 1;
@@ -550,6 +553,11 @@ function AssistantContent({ content, onExplainStep }: { content: string; onExpla
   const displayContent = decodeHtmlEntities(content);
   let paragraph: string[] = [];
   let pendingStepNumber: string | null = null;
+  let codeBlock: { lang: string; lines: string[] } | null = null;
+
+  const isTableLine = (trimmed: string) => trimmed.startsWith("|") && trimmed.endsWith("|") && trimmed.length >= 3;
+  const splitTableRow = (trimmed: string) => trimmed.slice(1, -1).split("|").map((cell) => cell.trim());
+  const isSeparatorRow = (cells: string[]) => cells.length > 0 && cells.every((cell) => /^:?-{2,}:?$/.test(cell));
 
   const pushStepBlock = (stepNum: string, text: string) => {
     blocks.push(
@@ -579,6 +587,24 @@ function AssistantContent({ content, onExplainStep }: { content: string; onExpla
     );
   };
 
+  const flushCodeBlock = () => {
+    if (!codeBlock) return;
+    const { lang, lines } = codeBlock;
+    blocks.push(
+      <div key={`code-${blocks.length}`} className="overflow-hidden rounded-xl border border-slate-200 bg-slate-900 text-slate-100 shadow-xs">
+        {lang && (
+          <div className="border-b border-slate-700/80 bg-slate-800/80 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wide text-slate-300">
+            {lang}
+          </div>
+        )}
+        <pre className="overflow-x-auto p-3 font-mono text-xs leading-relaxed sm:text-[13px]">
+          <code>{lines.join("\n")}</code>
+        </pre>
+      </div>,
+    );
+    codeBlock = null;
+  };
+
   const flushParagraph = () => {
     if (paragraph.length === 0) return;
     blocks.push(
@@ -589,11 +615,73 @@ function AssistantContent({ content, onExplainStep }: { content: string; onExpla
     paragraph = [];
   };
 
-  for (const rawLine of displayContent.split("\n")) {
+  const rawLines = displayContent.split("\n");
+  for (let i = 0; i < rawLines.length; i += 1) {
+    const rawLine = rawLines[i];
     const line = rawLine.trim();
+
+    if (line.startsWith("```")) {
+      if (!codeBlock) {
+        flushParagraph();
+        pendingStepNumber = null;
+        codeBlock = { lang: line.slice(3).trim(), lines: [] };
+      } else {
+        flushCodeBlock();
+      }
+      continue;
+    }
+
+    if (codeBlock) {
+      codeBlock.lines.push(rawLine);
+      continue;
+    }
+
     if (!line) {
       flushParagraph();
       continue;
+    }
+
+    if (isTableLine(line) && i + 1 < rawLines.length && isTableLine(rawLines[i + 1].trim())) {
+      const sepCells = splitTableRow(rawLines[i + 1].trim());
+      if (isSeparatorRow(sepCells)) {
+        flushParagraph();
+        pendingStepNumber = null;
+        const headerCells = splitTableRow(line);
+        const bodyRows: string[][] = [];
+        let j = i + 2;
+        while (j < rawLines.length && isTableLine(rawLines[j].trim())) {
+          bodyRows.push(splitTableRow(rawLines[j].trim()));
+          j += 1;
+        }
+        blocks.push(
+          <div key={`t-${blocks.length}`} className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <table className="w-full border-collapse text-left text-xs sm:text-sm">
+              <thead className="bg-slate-50 text-slate-700">
+                <tr>
+                  {headerCells.map((cell, cIdx) => (
+                    <th key={cIdx} className="border-b border-slate-200 px-3 py-2 font-semibold">
+                      {renderInlineContent(cell, highlightSequence)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-800">
+                {bodyRows.map((row, rIdx) => (
+                  <tr key={rIdx} className="hover:bg-slate-50/70">
+                    {headerCells.map((_, cIdx) => (
+                      <td key={cIdx} className="px-3 py-2 align-top">
+                        {renderInlineContent(row[cIdx] ?? "", highlightSequence)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>,
+        );
+        i = j - 1;
+        continue;
+      }
     }
 
     const heading = line.match(/^#{1,3}\s+(.+)$/);
@@ -622,7 +710,14 @@ function AssistantContent({ content, onExplainStep }: { content: string; onExpla
     if (numbered) {
       flushParagraph();
       pendingStepNumber = null;
-      pushStepBlock(numbered[1], numbered[2]);
+      blocks.push(
+        <div key={`ol-${blocks.length}`} className="flex items-start gap-2 sm:gap-2.5">
+          <span className="mt-1 inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-blue-100 px-1.5 text-[11px] font-bold text-blue-800">
+            {numbered[1]}
+          </span>
+          <p className="min-w-0 flex-1 leading-[1.68] text-slate-800 sm:leading-7">{renderInlineContent(numbered[2], highlightSequence)}</p>
+        </div>,
+      );
       continue;
     }
 
@@ -653,6 +748,7 @@ function AssistantContent({ content, onExplainStep }: { content: string; onExpla
       paragraph.push(line);
     }
   }
+  flushCodeBlock();
   flushParagraph();
   if (pendingStepNumber) {
     blocks.push(<span key={`n-${blocks.length}`} className="cosmo-step-pill inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold">Step {pendingStepNumber}</span>);
