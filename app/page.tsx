@@ -140,6 +140,7 @@ interface ChatMessage {
   imagePreview?: string;
   isError?: boolean;
   retryText?: string;
+  retryImage?: string | null;
   meta?: ChatMessageMeta;
 }
 
@@ -2223,11 +2224,14 @@ export default function ChatPage() {
       bossRoundOverride?: number;
       suppressSound?: boolean;
       includePendingImage?: boolean;
+      imageOverride?: string | null;
       removeMessageId?: string;
       quickQuizAnswer?: boolean;
     },
   ) => {
-    const attachedImage = options?.includePendingImage === false ? null : pendingImage;
+    const attachedImage = options?.imageOverride !== undefined
+      ? options.imageOverride
+      : (options?.includePendingImage === false ? null : pendingImage);
     const content = text.trim() || (attachedImage ? "ช่วยดูโจทย์ในรูปภาพนี้และชวนคิดทีละขั้นตอนหน่อยครับ" : "");
     if ((!content && !attachedImage) || isLoading || requestControllerRef.current) return;
     if (!authUser) {
@@ -2287,7 +2291,7 @@ export default function ChatPage() {
     const nextMessages: ChatMessage[] = [...baseMessages, userMsg];
     setMessages([...nextMessages, { id: streamingAssistantId, role: "assistant", content: "" }]);
     setInput("");
-    if (attachedImage) setPendingImage(null);
+    if (attachedImage && options?.imageOverride === undefined) setPendingImage(null);
     setRiskBanner("");
     setGoalBanner("");
     if (askedToSeeDocuments) void requestDocuments();
@@ -2617,7 +2621,7 @@ export default function ChatPage() {
         setError(fallbackErr);
         setMessages((current) => current.map((msg) => (
           msg.id === streamingAssistantId
-            ? { ...msg, content: fallbackErr, isError: true, retryText: content }
+            ? { ...msg, content: fallbackErr, isError: true, retryText: content, retryImage: attachedImage ?? null }
             : msg
         )));
       }
@@ -2626,7 +2630,7 @@ export default function ChatPage() {
         const errMsg = apiErrorMessage(cause, "เชื่อมต่อผู้ช่วยสอนไม่ได้", API_URL);
         setMessages((current) => current.map((msg) => (
           msg.id === streamingAssistantId && !msg.content
-            ? { ...msg, content: errMsg, isError: true, retryText: content }
+            ? { ...msg, content: errMsg, isError: true, retryText: content, retryImage: attachedImage ?? null }
             : msg
         )));
         setError(errMsg);
@@ -4200,14 +4204,15 @@ export default function ChatPage() {
                     {message.role === "assistant" && message.isError ? (
                       <div className="space-y-2.5">
                         <p className="text-sm font-medium text-rose-700">{message.content}</p>
-                        {message.retryText && (
+                        {(message.retryText || message.retryImage) && (
                           <button
                             type="button"
                             disabled={isLoading}
                             onClick={() => {
                               const retry = message.retryText || "";
-                              if (retry) {
-                                void sendMessage(retry, { removeMessageId: message.id, includePendingImage: false });
+                              const retryImage = message.retryImage ?? null;
+                              if (retry || retryImage) {
+                                void sendMessage(retry, { removeMessageId: message.id, imageOverride: retryImage });
                               } else {
                                 setMessages((cur) => cur.filter((item) => item.id !== message.id));
                               }
