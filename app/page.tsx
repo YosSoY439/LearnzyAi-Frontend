@@ -633,6 +633,16 @@ function resolveFollowUpQuestions(
   return [];
 }
 
+function isThoughtProvokingQuestion(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed || trimmed.length > 360) return false;
+  if (/(ช่วยได้เฉพาะวิชา|นอกขอบเขตบทเรียน|นอกเรื่องวิชา|การ์ดด้านล่าง)/.test(trimmed)) {
+    return false;
+  }
+  if (/\?["'”’)\]]*$/.test(trimmed)) return true;
+  return /(ลองคิด|ลองเดา|ลองตอบ|ลองเล่า|ลองทาย|ลองคำนวณ|ลองปรับคำตอบ|คิดว่า.*(?:ไหม|มั้ย|ยังไง|อย่างไร|เท่าไหร่|เท่าไร|อะไร|ทำไม)|เกิดอะไรขึ้น|จะเป็นยังไง|จะเป็นอย่างไร|ไหมครับ|มั้ยครับ|หรือเปล่า)/.test(trimmed);
+}
+
 function AssistantContent({ content, onExplainStep }: { content: string; onExplainStep?: (stepNumber: string, text: string) => void }) {
   const blocks: ReactNode[] = [];
   const displayContent = decodeHtmlEntities(content);
@@ -691,17 +701,32 @@ function AssistantContent({ content, onExplainStep }: { content: string; onExpla
     codeBlock = null;
   };
 
-  const flushParagraph = () => {
+  const flushParagraph = (isFinalBlock = false) => {
     if (paragraph.length === 0) return;
-    blocks.push(
-      <p key={`p-${blocks.length}`} className="whitespace-pre-line leading-[1.68] text-slate-800 sm:leading-7">
-        {renderInlineContent(paragraph.join("\n"), highlightSequence)}
-      </p>,
-    );
+    const text = paragraph.join("\n");
+    if (isFinalBlock && blocks.length >= 1 && isThoughtProvokingQuestion(text)) {
+      blocks.push(
+        <div key={`pq-${blocks.length}`} className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-slate-800">
+          <p className="whitespace-pre-line leading-[1.68] sm:leading-7">
+            <Sparkles className="mr-1.5 inline h-3.5 w-3.5 align-[-2px] text-amber-600" />
+            {renderInlineContent(text, highlightSequence)}
+          </p>
+        </div>,
+      );
+    } else {
+      blocks.push(
+        <p key={`p-${blocks.length}`} className="whitespace-pre-line leading-[1.68] text-slate-800 sm:leading-7">
+          {renderInlineContent(text, highlightSequence)}
+        </p>,
+      );
+    }
     paragraph = [];
   };
 
   const rawLines = displayContent.split("\n");
+  while (rawLines.length > 0 && !rawLines[rawLines.length - 1].trim()) {
+    rawLines.pop();
+  }
   for (let i = 0; i < rawLines.length; i += 1) {
     const rawLine = rawLines[i];
     const line = rawLine.trim();
@@ -787,8 +812,11 @@ function AssistantContent({ content, onExplainStep }: { content: string; onExpla
       flushParagraph();
       pendingStepNumber = null;
       blocks.push(
-        <blockquote key={`q-${blocks.length}`} className="border-l-2 border-teal-400 pl-3 py-0.5 text-slate-700">
-          <p className="leading-[1.68] sm:leading-7">{renderInlineContent(quoteMatch[1], highlightSequence)}</p>
+        <blockquote key={`q-${blocks.length}`} className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-slate-800">
+          <p className="leading-[1.68] sm:leading-7">
+            <Sparkles className="mr-1.5 inline h-3.5 w-3.5 align-[-2px] text-amber-600" />
+            {renderInlineContent(quoteMatch[1], highlightSequence)}
+          </p>
         </blockquote>,
       );
       continue;
@@ -847,7 +875,7 @@ function AssistantContent({ content, onExplainStep }: { content: string; onExpla
     }
   }
   flushCodeBlock();
-  flushParagraph();
+  flushParagraph(true);
   if (pendingStepNumber) {
     blocks.push(<span key={`n-${blocks.length}`} className="cosmo-step-pill inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold">Step {pendingStepNumber}</span>);
   }
