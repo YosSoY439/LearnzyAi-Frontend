@@ -422,13 +422,13 @@ function renderInlineContent(content: string, highlightSequence: { value: number
     if (part.startsWith("$") && part.endsWith("$")) {
       const colors = highlightStyles[highlightSequence.value % highlightStyles.length];
       highlightSequence.value += 1;
-      return <span key={index} className={`rounded-md px-1.5 py-0.5 font-semibold ring-1 ring-inset ${colors}`}>{formatMathText(part)}</span>;
+      return <span key={index} className={`${part.length <= 24 ? "whitespace-nowrap " : ""}rounded-md px-1.5 py-0.5 font-semibold ring-1 ring-inset ${colors}`}>{formatMathText(part)}</span>;
     }
     const isBareNumberRange = /^\d+(?:-\d+)+$/.test(part);
     if (!isBareNumberRange && /^(?:\(?-?\d|√)/u.test(part) && /(?:\/|[²³^]|×|x|÷|\+|−|-|=)/u.test(part)) {
       const colors = highlightStyles[highlightSequence.value % highlightStyles.length];
       highlightSequence.value += 1;
-      return <strong key={index} className={`rounded-md px-1.5 py-0.5 font-semibold ring-1 ring-inset ${colors}`}>{formatMathText(part)}</strong>;
+      return <strong key={index} className={`${part.length <= 24 ? "whitespace-nowrap " : ""}rounded-md px-1.5 py-0.5 font-semibold ring-1 ring-inset ${colors}`}>{formatMathText(part)}</strong>;
     }
     // Don't expose dangling Markdown markers if a provider unexpectedly cuts off a response.
     return formatMathText(part.replace(/\*\*/g, ""));
