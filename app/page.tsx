@@ -424,7 +424,8 @@ function renderInlineContent(content: string, highlightSequence: { value: number
       highlightSequence.value += 1;
       return <span key={index} className={`rounded-md px-1.5 py-0.5 font-semibold ring-1 ring-inset ${colors}`}>{formatMathText(part)}</span>;
     }
-    if (/^(?:\(?-?\d|√)/u.test(part) && /(?:\/|[²³^]|×|x|÷|\+|−|-|=)/u.test(part)) {
+    const isBareNumberRange = /^\d+(?:-\d+)+$/.test(part);
+    if (!isBareNumberRange && /^(?:\(?-?\d|√)/u.test(part) && /(?:\/|[²³^]|×|x|÷|\+|−|-|=)/u.test(part)) {
       const colors = highlightStyles[highlightSequence.value % highlightStyles.length];
       highlightSequence.value += 1;
       return <strong key={index} className={`rounded-md px-1.5 py-0.5 font-semibold ring-1 ring-inset ${colors}`}>{formatMathText(part)}</strong>;
@@ -500,7 +501,10 @@ function resolveContextualQuickActions(
   const hasUnansweredQuiz = hasQuickQuiz && !quizAnswered;
   const isPivoted = Boolean(message.meta?.questionPivoted);
   const isCorrectionOrHint = /(ยังไม่ถูก|ยังไม่ค่อยตรง|คลาดเคลื่อน|ลองคิดใหม่|ลองดูอีกที|เกือบถูก|คำใบ้|ใบ้เพิ่ม)/.test(text);
-  const isAskingQuestion = /(\?|ลองคิด|ลองตอบ|ลองคำนวณ|ลองหาค่า|ได้เท่าไร|ได้เท่าไหร่|ข้อไหน|สูตรไหน|คิดว่าเป็น|ช่วยพี่.*คิด|ลองทาย|ลองอธิบาย|ลองดูสิ|คำตอบคือ)/.test(text);
+  const isTransitionOffer = !hasUnansweredQuiz && !bossActive && !isCorrectionOrHint && !isPivoted
+    && /(อยากให้พี่.*พาไป|ต่อเลย(?:ไหม|มั้ย)|พร้อมไปต่อ|ไปเรื่อง.*ต่อ|ลุยเรื่อง.*ต่อ|อยากลองทำโจทย์|อยากเริ่ม.*ไหน|อยากเจาะลึก.*ไหน)/.test(text);
+  const isAskingQuestion = !isTransitionOffer
+    && /(\?|ลองคิด|ลองตอบ|ลองคำนวณ|ลองหาค่า|ได้เท่าไร|ได้เท่าไหร่|ข้อไหน|สูตรไหน|คิดว่าเป็น|ช่วยพี่.*คิด|ลองทาย|ลองอธิบาย|ลองดูสิ|คำตอบคือ)/.test(text);
   const isProblemSolving = /(โจทย์|คำนวณ|สูตร|หาค่า|สมการ|แทนค่า|ดวลบอส)/.test(text);
   const isPraisedCompletion = /(เยี่ยมมาก|เยี่ยมยอด|เก่งมาก|ตอบได้ถูก|ถูกต้องเลย|ถูกต้องครับ|ถูกต้องนะ|ครบทุก\s*Step|ครบถ้วนแล้ว|พิชิตบอส|ผ่านด่าน)/.test(text);
   const isExplanation = /(Step\s*\d+|ขั้นที่\s*\d+|หลักการ|ความหมาย|สรุป|\*\*[^*]+\*\*|\n[-•]\s)/i.test(text);
@@ -514,12 +518,14 @@ function resolveContextualQuickActions(
     actions = [...message.meta.suggestedActions];
   } else {
     // Fallback ประเมินบริบทอัตโนมัติ (เช่น ข้อความจากประวัติเก่าหรือ FAQ Cache)
-    if (text.length < 45 && !isExplanation && !isAskingQuestion && !isCorrectionOrHint) {
+    if (text.length < 45 && !isExplanation && !isAskingQuestion && !isCorrectionOrHint && !isTransitionOffer) {
       actions = [];
     } else if (hasUnansweredQuiz || bossActive) {
       actions = isProblemSolving ? ["HINT", "ANALOGY_EXAMPLE"] : ["HINT", "EXPLAIN_SIMPLER"];
     } else if (isCorrectionOrHint) {
       actions = ["HINT", "ANALOGY_EXAMPLE"];
+    } else if (isTransitionOffer) {
+      actions = ["PRACTICE_PROBLEM", "QUICK_CHECK", "NEXT_STEP"];
     } else if (isPraisedCompletion && !isAskingQuestion) {
       actions = /(ครบทุก\s*Step|ครบถ้วนแล้ว|พิชิตบอส)/.test(text)
         ? ["QUICK_CHECK", "PRACTICE_PROBLEM"]
@@ -539,7 +545,7 @@ function resolveContextualQuickActions(
   const hasExplicitStep = /(?:Step\s*\d+|ขั้นที่\s*\d+)/i.test(text);
   if (!hasExplicitStep) {
     actions = actions
-      .filter((id) => id !== "NEXT_STEP")
+      .filter((id) => isTransitionOffer || id !== "NEXT_STEP")
       .map((id) => (id === "EXPLAIN_SIMPLER" ? "EXPLAIN_EASIER" : id));
   }
 
@@ -551,6 +557,17 @@ function resolveContextualQuickActions(
       actions = isProblemSolving
         ? ["HINT", "ANALOGY_EXAMPLE"]
         : ["HINT", hasExplicitStep ? "EXPLAIN_SIMPLER" : "EXPLAIN_EASIER"];
+    }
+  }
+
+  // ข้อความชวนไปหัวข้อถัดไปหรือลองทำโจทย์ — ห้ามขึ้นปุ่มขอคำใบ้ และให้มีปุ่มไปต่อ/ฝึกทำเสมอ
+  if (isTransitionOffer) {
+    actions = actions.filter((id) => id !== "HINT");
+    const hasForwardAction = actions.some(
+      (id) => id === "PRACTICE_PROBLEM" || id === "QUICK_CHECK" || id === "NEXT_STEP",
+    );
+    if (!hasForwardAction) {
+      actions = ["PRACTICE_PROBLEM", "QUICK_CHECK", "NEXT_STEP"];
     }
   }
 
@@ -584,9 +601,11 @@ function resolveContextualQuickActions(
     ? "ตัวช่วยสำหรับคำถามนี้:"
     : isCorrectionOrHint || feedback === "down"
       ? "ตัวช่วยอธิบายเพิ่ม:"
-      : isAskingQuestion && isProblemSolving
-        ? "ตัวช่วยสำหรับคำถามนี้:"
-        : "ไปต่อหรือฝึกทำ:";
+      : isTransitionOffer
+        ? "ไปต่อกันเลย:"
+        : isAskingQuestion && isProblemSolving
+          ? "ตัวช่วยสำหรับคำถามนี้:"
+          : "ไปต่อหรือฝึกทำ:";
 
   return { modeLabel, actions: uniqueActions };
 }
@@ -768,8 +787,8 @@ function AssistantContent({ content, onExplainStep }: { content: string; onExpla
       flushParagraph();
       pendingStepNumber = null;
       blocks.push(
-        <blockquote key={`q-${blocks.length}`} className="rounded-2xl border-l-4 border-amber-400 bg-amber-50/70 px-3.5 py-2 text-slate-800">
-          <p className="leading-[1.68] font-medium sm:leading-7">{renderInlineContent(quoteMatch[1], highlightSequence)}</p>
+        <blockquote key={`q-${blocks.length}`} className="border-l-2 border-teal-400 pl-3 py-0.5 text-slate-700">
+          <p className="leading-[1.68] sm:leading-7">{renderInlineContent(quoteMatch[1], highlightSequence)}</p>
         </blockquote>,
       );
       continue;

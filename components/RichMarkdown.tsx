@@ -177,7 +177,7 @@ export function RichMarkdown({ content }: { content: string }) {
     const quoteMatch = trimmed.match(/^>\s+(.+)$/);
     if (quoteMatch) {
       blocks.push(
-        <blockquote key={key++} className="my-2 rounded-2xl border-l-4 border-amber-400 bg-amber-50/70 px-3.5 py-2 text-sm leading-7 font-medium text-slate-800">
+        <blockquote key={key++} className="my-1.5 border-l-2 border-teal-400 pl-3 py-0.5 text-sm leading-7 text-slate-700">
           {renderInline(quoteMatch[1])}
         </blockquote>,
       );

@@ -21,6 +21,7 @@ const COMMON_FRACTIONS: Record<string, string> = {
 
 const LATEX_SYMBOLS: Record<string, string> = {
   "\\sum": "Σ",
+  "\\Sigma": "Σ",
   "\\Delta": "Δ",
   "\\delta": "δ",
   "\\mu": "μ",
@@ -94,7 +95,7 @@ export function cleanLatexMath(text: string): string {
   let out = text
     // ตัดตัวคั่น LaTeX ($...$, $$...$$, \(...\), \[...\]) โดยคงราคาเงิน เช่น $50 ไว้
     .replace(/\$\$([^$]+)\$\$/g, "$1")
-    .replace(/\$(?!\s*\d+(?:[.,]\d+)?(?:\s|$))([^$\n]+)\$/g, "$1")
+    .replace(/\$(?!\s*\d+(?:[.,]\d+)?(?:[\s,.;:!?)]|บาท|$))([^$\n]+)\$/g, "$1")
     .replace(/\\\[|\\\]|\\\(|\\\)/g, "")
     // คำสั่งข้อความและฟังก์ชันมาตรฐาน (ใส่ lookahead กันตัด \left/\right ออกจาก \leftarrow/\rightarrow)
     .replace(/\\(?:text|mathrm|mathbf|mathit|operatorname)\s*\{([^{}]*)\}/g, "$1")
@@ -127,11 +128,13 @@ export function cleanLatexMath(text: string): string {
 
   // สัญลักษณ์กรีกและเครื่องหมายคณิตศาสตร์
   out = out.replace(
-    /\\(sum|Delta|delta|mu|theta|alpha|beta|gamma|lambda|omega|Omega|rho|sigma|tau|phi|pi|infty|circ|times|cdot|div|pm|mp|leq|le|geq|ge|neq|ne|approx|equiv|propto|rightarrow|to|leftarrow|Rightarrow|Leftrightarrow)\b/g,
+    /\\(sum|Sigma|Delta|delta|mu|theta|alpha|beta|gamma|lambda|omega|Omega|rho|sigma|tau|phi|pi|infty|circ|times|cdot|div|pm|mp|leq|le|geq|ge|neq|ne|approx|equiv|propto|rightarrow|to|leftarrow|Rightarrow|Leftrightarrow)\b/g,
     (match) => LATEX_SYMBOLS[match] || match,
   );
 
   out = out
+    .replace(/\\Σ/g, "Σ")
+    .replace(/\\Δ/g, "Δ")
     .replace(/\bmu_?s\b/g, "μₛ")
     .replace(/\bmu_?k\b/g, "μₖ")
     .replace(/\^\s*°/g, "°")
@@ -141,8 +144,8 @@ export function cleanLatexMath(text: string): string {
     // ตัวยก ^{...} หรือ ^-2 / ^10
     .replace(/\^\{([^{}]+)\}/g, (_m, sup: string) => toSuperscript(sup))
     .replace(/\^(-?[0-9]+|n)(?![A-Za-z0-9])/g, (_m, sup: string) => toSuperscript(sup))
-    .replace(/\bSigma\s*F\b/g, "ΣF")
-    .replace(/\bSigma\s+(?=[A-Za-z])/g, "Σ")
+    .replace(/(?:\bSigma|Σ)\s*F\b/g, "ΣF")
+    .replace(/\bSigma\s+(?=[A-Za-zτΔθ](?![A-Za-z]))/g, "Σ")
     .replace(/\bDelta\s*([tvxpsEVTP])\b/g, "Δ$1")
     // แปลง * เป็น × เฉพาะนิพจน์คูณที่มีช่องว่างรอบ * หรือระหว่างตัวเลข (ไม่ทำลาย *italic*)
     .replace(/(\d|\))\s+\*\s+(\d|\()/g, "$1 × $2");
