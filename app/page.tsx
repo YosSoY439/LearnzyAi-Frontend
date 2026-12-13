@@ -3177,9 +3177,10 @@ export default function ChatPage() {
   let progressLabel = currentTopic.turnCount ? currentTopic.label : "พร้อมเริ่มเรียน";
   let progress = topicProgress[currentTopic.key] ?? 0;
 
-  if (serverActiveTopic && topicProgress[serverActiveTopic.key] !== undefined) {
+  const serverTopicValue = serverActiveTopic ? topicProgress[serverActiveTopic.key] : undefined;
+  if (serverActiveTopic && serverTopicValue !== undefined && (serverTopicValue > 0 || progressEntries.length === 0)) {
     progressLabel = serverActiveTopic.label;
-    progress = topicProgress[serverActiveTopic.key] ?? 0;
+    progress = serverTopicValue;
   } else if (progress === 0 && progressEntries.length > 0) {
     const [topKey, topValue] = progressEntries[0];
     progressLabel = TOPIC_LABELS[topKey]
