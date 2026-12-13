@@ -116,6 +116,202 @@ export function getProgressStatus(value: number): {
   };
 }
 
+export interface MasteryMedalInfo {
+  level: number;
+  shortLabel: string;
+  title: string;
+  icon: string;
+  masteredCount: number;
+  minMastered: number;
+  nextTarget: number | null;
+  nextTitle: string | null;
+  pillClass: string;
+  cardClass: string;
+  iconBgClass: string;
+}
+
+export const MASTERY_MEDAL_TIERS = [
+  {
+    level: 1,
+    minMastered: 1,
+    shortLabel: "Lv.1",
+    title: "เหรียญทองแดง",
+    icon: "🥉",
+    pillClass: "border-orange-300 bg-orange-50 text-orange-900",
+    cardClass: "border-orange-200 bg-gradient-to-br from-orange-50 via-amber-50/50 to-white",
+    iconBgClass: "bg-orange-100 ring-orange-300",
+  },
+  {
+    level: 2,
+    minMastered: 2,
+    shortLabel: "Lv.2",
+    title: "เหรียญเงิน",
+    icon: "🥈",
+    pillClass: "border-sky-300 bg-sky-50 text-sky-900",
+    cardClass: "border-sky-200 bg-gradient-to-br from-sky-50 via-slate-50 to-white",
+    iconBgClass: "bg-sky-100 ring-sky-300",
+  },
+  {
+    level: 3,
+    minMastered: 3,
+    shortLabel: "Lv.3",
+    title: "เหรียญทอง",
+    icon: "🥇",
+    pillClass: "border-amber-400 bg-amber-50 text-amber-950",
+    cardClass: "border-amber-300 bg-gradient-to-br from-amber-50 via-yellow-50/70 to-white",
+    iconBgClass: "bg-amber-100 ring-amber-400",
+  },
+  {
+    level: 4,
+    minMastered: 5,
+    shortLabel: "Lv.4",
+    title: "เหรียญแพลทินัม",
+    icon: "💎",
+    pillClass: "border-indigo-300 bg-indigo-50 text-indigo-950",
+    cardClass: "border-indigo-200 bg-gradient-to-br from-cyan-50 via-indigo-50/70 to-white",
+    iconBgClass: "bg-indigo-100 ring-indigo-300",
+  },
+  {
+    level: 5,
+    minMastered: 7,
+    shortLabel: "Lv.5 MAX",
+    title: "ปรมาจารย์มงกุฎ",
+    icon: "👑",
+    pillClass: "border-violet-400 bg-violet-50 text-violet-950",
+    cardClass: "border-violet-300 bg-gradient-to-br from-violet-50 via-amber-50/60 to-white",
+    iconBgClass: "bg-violet-100 ring-violet-400",
+  },
+] as const;
+
+export function getMasteryLevelMedal(masteredCount: number): MasteryMedalInfo {
+  const safeCount = Math.max(0, Math.floor(masteredCount));
+  let matchedIndex = -1;
+  for (let i = 0; i < MASTERY_MEDAL_TIERS.length; i++) {
+    if (safeCount >= MASTERY_MEDAL_TIERS[i].minMastered) {
+      matchedIndex = i;
+    }
+  }
+  if (matchedIndex < 0) {
+    const first = MASTERY_MEDAL_TIERS[0];
+    return {
+      level: 0,
+      shortLabel: "Lv.0",
+      title: "ผู้เริ่มต้น",
+      icon: "🌱",
+      masteredCount: safeCount,
+      minMastered: 0,
+      nextTarget: first.minMastered,
+      nextTitle: first.title,
+      pillClass: "border-slate-200 bg-slate-50 text-slate-600",
+      cardClass: "border-slate-200 bg-slate-50/80",
+      iconBgClass: "bg-slate-100 ring-slate-200",
+    };
+  }
+  const tier = MASTERY_MEDAL_TIERS[matchedIndex];
+  const next = MASTERY_MEDAL_TIERS[matchedIndex + 1] ?? null;
+  return {
+    level: tier.level,
+    shortLabel: tier.shortLabel,
+    title: tier.title,
+    icon: tier.icon,
+    masteredCount: safeCount,
+    minMastered: tier.minMastered,
+    nextTarget: next ? next.minMastered : null,
+    nextTitle: next ? next.title : null,
+    pillClass: tier.pillClass,
+    cardClass: tier.cardClass,
+    iconBgClass: tier.iconBgClass,
+  };
+}
+
+export function MasteryLevelCard({
+  masteredCount,
+  masteredTopicLabels = [],
+  compact = false,
+}: {
+  masteredCount: number;
+  masteredTopicLabels?: string[];
+  compact?: boolean;
+}) {
+  const medal = getMasteryLevelMedal(masteredCount);
+  const remaining = medal.nextTarget !== null ? Math.max(1, medal.nextTarget - medal.masteredCount) : 0;
+
+  return (
+    <div className={`rounded-2xl border p-3.5 ${medal.cardClass}`}>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-2xl ring-2 ${medal.iconBgClass}`}>
+            <span aria-hidden="true">{medal.icon}</span>
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${medal.pillClass}`}>
+                {medal.shortLabel}
+              </span>
+              <span className="truncate text-sm font-extrabold text-slate-900">{medal.title}</span>
+            </div>
+            <p className="mt-0.5 text-[11px] font-medium text-slate-600">
+              พิชิตบทเรียนครบ 100% แล้ว{" "}
+              <strong className="font-extrabold text-slate-900">{medal.masteredCount}</strong> บท
+            </p>
+          </div>
+        </div>
+        <span className="shrink-0 text-right text-[10px] font-bold text-slate-500">
+          {medal.nextTitle ? (
+            <>
+              อีก {remaining} บท
+              <br />
+              → {medal.nextTitle}
+            </>
+          ) : (
+            <span className="text-violet-700">ระดับสูงสุดแล้ว!</span>
+          )}
+        </span>
+      </div>
+
+      {/* 5-tier medal roadmap */}
+      <div className={`mt-2.5 grid grid-cols-5 gap-1.5 ${compact ? "" : "pt-0.5"}`}>
+        {MASTERY_MEDAL_TIERS.map((tier) => {
+          const unlocked = medal.masteredCount >= tier.minMastered;
+          const isCurrent = medal.level === tier.level;
+          return (
+            <div
+              key={tier.level}
+              title={`${tier.shortLabel} · ${tier.title} (ครบ 100% ${tier.minMastered} บท)`}
+              className={`flex flex-col items-center rounded-xl border px-1 py-1.5 text-center transition ${
+                isCurrent
+                  ? `${tier.pillClass} ring-1 ring-amber-400 shadow-xs`
+                  : unlocked
+                    ? "border-emerald-200 bg-white text-slate-800"
+                    : "border-slate-200/80 bg-white/60 text-slate-400 opacity-65"
+              }`}
+            >
+              <span className={`text-base leading-none ${unlocked ? "" : "grayscale"}`} aria-hidden="true">
+                {tier.icon}
+              </span>
+              <span className="mt-1 text-[9px] font-extrabold leading-none">{tier.shortLabel}</span>
+            </div>
+          );
+        })}
+      </div>
+
+      {masteredTopicLabels.length > 0 && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-1 border-t border-slate-200/70 pt-2">
+          <span className="text-[10px] font-bold text-slate-500">บท 100%:</span>
+          {masteredTopicLabels.map((label) => (
+            <span
+              key={label}
+              className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800"
+            >
+              ✓ {label}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function buildAchievements(input: {
   selfSolvedCount: number;
   honestTurns?: number;
@@ -613,6 +809,11 @@ export function ProgressHubModal({
 
           {activeTab === "achievements" && (
             <div className="space-y-3">
+              <MasteryLevelCard
+                masteredCount={masteredTopics}
+                masteredTopicLabels={topics.filter((t) => t.value >= 100).map((t) => t.label)}
+              />
+
               <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5">
                 <div className="flex items-center justify-between text-xs font-bold text-amber-950">
                   <span>ปลดล็อกเหรียญตราแล้ว</span>
