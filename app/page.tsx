@@ -128,7 +128,7 @@ const VALID_SUGGESTED_ACTIONS = new Set<SuggestedActionId>([
 interface QuickQuizData {
   question: string;
   options: string[];
-  correctIndex: number;
+  correctIndex: number | null;
 }
 
 interface ChatMessageMeta {
@@ -489,6 +489,146 @@ const FALLBACK_FOLLOWUP_QUESTIONS = [
   "ขอยกตัวอย่างใกล้ตัวเพิ่มได้ไหม?",
   "จุดไหนที่คนมักพลาดบ่อย?",
 ];
+
+const THAI_CHOICE_LETTERS = ["ก", "ข", "ค", "ง", "จ"] as const;
+const EN_CHOICE_LETTERS = ["A", "B", "C", "D", "E"] as const;
+
+interface ParsedChoiceLine {
+  lineIndex: number;
+  scheme: "th" | "en";
+  seqIndex: number;
+  formattedOption: string;
+}
+
+function parseQuizChoiceLine(rawLine: string, lineIndex: number): ParsedChoiceLine | null {
+  const thMatch = rawLine.match(/^\s*(?:[-*•]\s*)?(?:\*\*)?([กขคงจ])[.)]\s+(.+?)(?:\*\*)?\s*$/);
+  if (thMatch) {
+    const letter = thMatch[1];
+    const seqIndex = THAI_CHOICE_LETTERS.indexOf(letter as (typeof THAI_CHOICE_LETTERS)[number]);
+    const text = thMatch[2].replace(/\*\*\s*$/, "").trim();
+    if (seqIndex >= 0 && text) {
+      return { lineIndex, scheme: "th", seqIndex, formattedOption: `${letter}. ${text}` };
+    }
+  }
+  const enMatch = rawLine.match(/^\s*(?:[-*•]\s*)?(?:\*\*)?([A-Ea-e])[.)]\s+(.+?)(?:\*\*)?\s*$/);
+  if (enMatch) {
+    const letter = enMatch[1].toUpperCase();
+    const seqIndex = EN_CHOICE_LETTERS.indexOf(letter as (typeof EN_CHOICE_LETTERS)[number]);
+    const text = enMatch[2].replace(/\*\*\s*$/, "").trim();
+    if (seqIndex >= 0 && text) {
+      return { lineIndex, scheme: "en", seqIndex, formattedOption: `${letter}. ${text}` };
+    }
+  }
+  return null;
+}
+
+function extractTextChoiceQuiz(rawContent: string): { bodyContent: string; quiz: QuickQuizData } | null {
+  if (!rawContent) return null;
+  const lines = rawContent.split(/\r?\n/);
+
+  // Scan for the last valid sequential choice block (starting at ก or A with 2-5 items)
+  let bestGroup: ParsedChoiceLine[] | null = null;
+  let idx = 0;
+  while (idx < lines.length) {
+    const first = parseQuizChoiceLine(lines[idx], idx);
+    if (!first || first.seqIndex !== 0) {
+      idx++;
+      continue;
+    }
+    const group: ParsedChoiceLine[] = [first];
+    let scan = idx + 1;
+    let blanksAllowed = 1;
+    while (scan < lines.length && group.length < 5) {
+      const line = lines[scan];
+      if (!line.trim()) {
+        if (blanksAllowed > 0 && scan + 1 < lines.length && parseQuizChoiceLine(lines[scan + 1], scan + 1)) {
+          blanksAllowed = 0;
+          scan++;
+          continue;
+        }
+        break;
+      }
+      const next = parseQuizChoiceLine(line, scan);
+      if (next && next.scheme === first.scheme && next.seqIndex === group.length) {
+        group.push(next);
+        blanksAllowed = 1;
+        scan++;
+      } else {
+        break;
+      }
+    }
+    if (group.length >= 2) {
+      bestGroup = group;
+      idx = scan;
+    } else {
+      idx++;
+    }
+  }
+
+  if (!bestGroup) return null;
+
+  const firstChoiceLine = bestGroup[0].lineIndex;
+  const lastChoiceLine = bestGroup[bestGroup.length - 1].lineIndex;
+  const removedLines = new Set<number>();
+  for (let i = firstChoiceLine; i <= lastChoiceLine; i++) {
+    removedLines.add(i);
+  }
+
+  let questionLineIdx = firstChoiceLine - 1;
+  while (questionLineIdx >= 0 && !lines[questionLineIdx].trim()) {
+    questionLineIdx--;
+  }
+
+  let questionText = "เลือกคำตอบที่ถูกต้องที่สุด";
+  if (questionLineIdx >= 0) {
+    const candidate = lines[questionLineIdx].trim();
+    const cleanedSummary = candidate
+      .replace(/^(?:\*\*)?คำถามเช็กความเข้าใจ:\s*(?:\*\*)?\s*/, "")
+      .replace(/^\*\*(.+)\*\*$/, "$1")
+      .trim();
+    const isSummaryMarker = candidate.includes("คำถามเช็กความเข้าใจ:");
+    const looksLikeQuestion = isSummaryMarker
+      || /^(?:\*\*)?คำถาม[:\s]/.test(candidate)
+      || /[?:：]$/.test(cleanedSummary)
+      || /(?:ข้อใด|อะไร|ไหม|มั้ย|เท่าไร|เท่าไหร่|อย่างไร|ยังไง|ถูกต้อง)[?"'”’]*$/.test(cleanedSummary);
+    if (looksLikeQuestion && cleanedSummary) {
+      questionText = cleanedSummary.replace(/^(?:\*\*)?คำถาม[:\s]*(?:\*\*)?\s*/, "").trim() || cleanedSummary;
+      removedLines.add(questionLineIdx);
+    }
+  }
+
+  const remaining = lines.filter((_, lineIdx) => !removedLines.has(lineIdx));
+  const bodyContent = remaining.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  return {
+    bodyContent,
+    quiz: {
+      question: questionText,
+      options: bestGroup.map((item) => item.formattedOption),
+      correctIndex: null,
+    },
+  };
+}
+
+function inferHistoryQuizAnswerIndex(options: string[], nextMsg?: ChatMessage): number | null {
+  if (!nextMsg || nextMsg.role !== "user" || !nextMsg.content) return null;
+  const trimmed = nextMsg.content.trim();
+  if (!trimmed.startsWith("ตอบ:")) return null;
+  const answerBody = trimmed.slice(4).trim();
+  if (!answerBody) return null;
+  const normAnswer = answerBody.replace(/\s+/g, " ").toLowerCase();
+  const exactIdx = options.findIndex((opt) => opt.trim().replace(/\s+/g, " ").toLowerCase() === normAnswer);
+  if (exactIdx >= 0) return exactIdx;
+  const prefixMatch = answerBody.match(/^([กขคงจA-Ea-e])[.)\s]/);
+  if (prefixMatch) {
+    const pickedLetter = prefixMatch[1].toUpperCase();
+    const prefixIdx = options.findIndex((opt) => {
+      const m = opt.trim().match(/^([กขคงจA-Ea-e])[.)\s]/);
+      return m ? m[1].toUpperCase() === pickedLetter : false;
+    });
+    if (prefixIdx >= 0) return prefixIdx;
+  }
+  return null;
+}
 
 function resolveContextualQuickActions(
   message: ChatMessage,
@@ -962,7 +1102,7 @@ export default function ChatPage() {
     if (msg.trim()) feedback.warning(msg, "ตรวจสอบความซื่อสัตย์ทางวิชาการ");
   }, [feedback]);
   const [messageFeedback, setMessageFeedback] = useState<Record<string, "up" | "down">>({});
-  const [quizAnswers, setQuizAnswers] = useState<Record<string, { selectedIndex: number; isCorrect: boolean }>>({});
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, { selectedIndex: number; isCorrect: boolean | null }>>({});
   const [expandedSources, setExpandedSources] = useState<Record<string, boolean>>({});
   const [isAskHelperOpen, setIsAskHelperOpen] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
@@ -4532,7 +4672,23 @@ export default function ChatPage() {
             {/* Conversation Messages (excluding welcome since hero card above renders it) */}
             {displayedChatMessages.map((message, idx, arr) => {
               const isLatestAssistant = !activeArchive && message.role === "assistant" && idx === arr.length - 1;
+              const isStreamingThis = isLatestAssistant && isLoading;
               const feedback = messageFeedback[message.id];
+              const extractedTextQuiz = message.role === "assistant" && !message.isError && !message.meta?.quickQuiz && !isStreamingThis && message.content
+                ? extractTextChoiceQuiz(message.content)
+                : null;
+              const effectiveQuiz = message.role === "assistant" && !message.isError
+                ? (message.meta?.quickQuiz ?? extractedTextQuiz?.quiz ?? null)
+                : null;
+              const renderedAssistantContent = extractedTextQuiz ? extractedTextQuiz.bodyContent : message.content;
+              const historySelectedIdx = effectiveQuiz && !quizAnswers[message.id]
+                ? inferHistoryQuizAnswerIndex(effectiveQuiz.options, arr[idx + 1])
+                : null;
+              const resolvedQuizAnswer = quizAnswers[message.id]
+                ?? (historySelectedIdx !== null ? { selectedIndex: historySelectedIdx, isCorrect: null } : undefined);
+              const contextualMessage = effectiveQuiz && !message.meta?.quickQuiz
+                ? { ...message, meta: { ...message.meta, quickQuiz: effectiveQuiz } }
+                : message;
               return (
                 <div key={message.id} className={`flex w-full min-w-0 flex-col ${message.role === "user" ? "items-end" : "items-start"}`}>
                   <div className={`flex w-full min-w-0 items-start gap-2.5 ${message.role === "user" ? "justify-end" : "justify-start"}`}>
@@ -4617,22 +4773,25 @@ export default function ChatPage() {
                         )}
                       </div>
                     ) : message.role === "assistant"
-                      ? (message.content ? <AssistantContent content={message.content} onExplainStep={activeArchive ? undefined : handleExplainStep} /> : (
+                      ? (renderedAssistantContent ? <AssistantContent content={renderedAssistantContent} onExplainStep={activeArchive ? undefined : handleExplainStep} /> : (!effectiveQuiz ? (
                         <span className="inline-flex items-center gap-2 py-0.5">
                           <span className="h-2 w-2 animate-bounce rounded-full bg-blue-500" />
                           <span className="h-2 w-2 animate-bounce rounded-full bg-teal-500 [animation-delay:120ms]" />
                           <span className="h-2 w-2 animate-bounce rounded-full bg-amber-400 [animation-delay:240ms]" />
                           <span className="text-xs font-medium text-slate-500">พี่ LZ กำลังคิดคำอธิบายและคำถามชวนคิด…</span>
                         </span>
-                      ))
+                      ) : null))
                       : formatMathText(decodeHtmlEntities(message.content))}
 
-                    {message.role === "assistant" && !message.isError && message.meta?.quickQuiz && (() => {
-                      const quiz = message.meta.quickQuiz;
-                      const answered = quizAnswers[message.id];
+                    {message.role === "assistant" && !message.isError && effectiveQuiz && (() => {
+                      const quiz = effectiveQuiz;
+                      const answered = resolvedQuizAnswer;
                       const choiceLabels = ["ก", "ข", "ค", "ง", "จ"];
+                      const hasKnownAnswer = typeof quiz.correctIndex === "number"
+                        && quiz.correctIndex >= 0
+                        && quiz.correctIndex < quiz.options.length;
                       return (
-                        <div className={`mt-3 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3.5 shadow-xs ${answered && !answered.isCorrect ? "animate-quiz-shake" : ""}`}>
+                        <div className={`mt-3 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3.5 shadow-xs ${answered?.isCorrect === false ? "animate-quiz-shake" : ""}`}>
                           <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
                             <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-indigo-900">
                               <Award className="h-3.5 w-3.5 text-indigo-600" />
@@ -4647,21 +4806,24 @@ export default function ChatPage() {
                             {formatMathText(decodeHtmlEntities(quiz.question))}
                           </p>
                           <div className="grid gap-2">
-                            {quiz.options.map((opt, idx) => {
-                              const isPicked = answered?.selectedIndex === idx;
-                              const isRightOpt = idx === quiz.correctIndex;
+                            {quiz.options.map((opt, optIdx) => {
+                              const isPicked = answered?.selectedIndex === optIdx;
+                              const isRightOpt = hasKnownAnswer && optIdx === quiz.correctIndex;
                               const cleanOpt = formatMathText(decodeHtmlEntities(opt));
-                              const hasChoicePrefix = /^[ก-ฮA-D][.)]\s/.test(cleanOpt.trim());
+                              const hasChoicePrefix = /^[ก-ฮA-Ea-e][.)]\s/.test(cleanOpt.trim());
                               let btnStyle = "border-slate-200 bg-white text-slate-800 shadow-2xs hover:-translate-y-0.5 hover:border-indigo-300 hover:bg-indigo-50";
                               let badgeStyle = "bg-indigo-50 text-indigo-700";
                               if (answered) {
-                                if (isPicked && answered.isCorrect) {
+                                if (isPicked && answered.isCorrect === true) {
                                   btnStyle = "border-teal-500 bg-teal-600 text-white font-bold shadow-xs";
                                   badgeStyle = "bg-white/20 text-white";
-                                } else if (isPicked && !answered.isCorrect) {
+                                } else if (isPicked && answered.isCorrect === false) {
                                   btnStyle = "border-rose-400 bg-rose-500 text-white font-bold shadow-xs";
                                   badgeStyle = "bg-white/20 text-white";
-                                } else if (isRightOpt && answered.isCorrect) {
+                                } else if (isPicked) {
+                                  btnStyle = "border-indigo-500 bg-indigo-600 text-white font-bold shadow-xs";
+                                  badgeStyle = "bg-white/20 text-white";
+                                } else if (isRightOpt && answered.isCorrect === true) {
                                   btnStyle = "border-teal-300 bg-teal-50 text-teal-900";
                                   badgeStyle = "bg-teal-100 text-teal-800";
                                 } else {
@@ -4671,16 +4833,16 @@ export default function ChatPage() {
                               }
                               return (
                                 <button
-                                  key={idx}
+                                  key={optIdx}
                                   type="button"
-                                  disabled={Boolean(answered) || isLoading}
+                                  disabled={Boolean(answered) || isLoading || Boolean(activeArchive)}
                                   onClick={() => {
-                                    const isCorrect = idx === quiz.correctIndex;
-                                    setQuizAnswers((cur) => ({ ...cur, [message.id]: { selectedIndex: idx, isCorrect } }));
-                                    if (isCorrect) {
+                                    const isCorrect: boolean | null = hasKnownAnswer ? optIdx === quiz.correctIndex : null;
+                                    setQuizAnswers((cur) => ({ ...cur, [message.id]: { selectedIndex: optIdx, isCorrect } }));
+                                    if (isCorrect === true) {
                                       playCorrectChime();
                                       triggerStudyCelebration("small");
-                                    } else {
+                                    } else if (isCorrect === false) {
                                       playWrongTone();
                                     }
                                     void sendMessage(`ตอบ: ${opt}`, { suppressSound: true, includePendingImage: false, quickQuizAnswer: true });
@@ -4690,14 +4852,18 @@ export default function ChatPage() {
                                   <span className="flex min-w-0 items-center gap-2">
                                     {!hasChoicePrefix && (
                                       <span className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[11px] font-extrabold ${badgeStyle}`}>
-                                        {choiceLabels[idx] ?? idx + 1}
+                                        {choiceLabels[optIdx] ?? optIdx + 1}
                                       </span>
                                     )}
                                     <span className="min-w-0">{cleanOpt}</span>
                                   </span>
                                   {isPicked && (
                                     <span className="shrink-0 text-[11px] font-extrabold">
-                                      {answered.isCorrect ? "✓ ถูกต้อง! เก่งมาก" : "✗ ยังไม่ตรง ลองดูคำอธิบายต่อด้านล่างนะ"}
+                                      {answered.isCorrect === true
+                                        ? "✓ ถูกต้อง! เก่งมาก"
+                                        : answered.isCorrect === false
+                                          ? "✗ ยังไม่ตรง ลองดูคำอธิบายต่อด้านล่างนะ"
+                                          : "✓ ส่งคำตอบแล้ว"}
                                     </span>
                                   )}
                                 </button>
@@ -4809,14 +4975,14 @@ export default function ChatPage() {
 
                   {isLatestAssistant && !isLoading && (() => {
                     const { modeLabel, actions } = resolveContextualQuickActions(
-                      message,
+                      contextualMessage,
                       feedback,
-                      Boolean(quizAnswers[message.id]),
+                      Boolean(resolvedQuizAnswer),
                       bossBattle.active,
                     );
                     const followUpQuestions = resolveFollowUpQuestions(
-                      message,
-                      Boolean(quizAnswers[message.id]),
+                      contextualMessage,
+                      Boolean(resolvedQuizAnswer),
                       bossBattle.active,
                     );
                     if (actions.length === 0 && followUpQuestions.length === 0) return null;
@@ -5101,7 +5267,7 @@ export default function ChatPage() {
                   && lastMsg.role === "assistant"
                   && !lastMsg.isError
                   && (
-                    (lastMsg.meta?.quickQuiz && !quizAnswers[lastMsg.id])
+                    ((lastMsg.meta?.quickQuiz ?? extractTextChoiceQuiz(lastMsg.content)) && !quizAnswers[lastMsg.id])
                     || /(\?|ลองคิด|ลองตอบ|ลองเดา|ลองคำนวณ|ได้เท่าไร|ได้เท่าไหร่)/.test(lastMsg.content)
                   ),
                 );
