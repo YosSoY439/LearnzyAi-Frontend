@@ -40,6 +40,10 @@ const TeacherMarketplaceTab = dynamic(
   () => import("@/components/TeacherMarketplaceTab").then((m) => m.TeacherMarketplaceTab),
   { ssr: false },
 );
+const TeacherPersonaChatModal = dynamic(
+  () => import("@/components/TeacherPersonaChatModal").then((m) => m.TeacherPersonaChatModal),
+  { ssr: false },
+);
 
 const TEACHER_CLASSROOM_KEY = "learnzy-teacher-classroom-id-v1";
 const TITLE_PREFIX_PRESETS = ["นาย", "นาง", "นางสาว", "Mr.", "Ms.", "Mrs.", "ดร.", "ครู", "อาจารย์"];
@@ -336,6 +340,7 @@ export default function TeacherPage() {
   const [profilePrefix, setProfilePrefix] = useState("");
   const [profileDisplayName, setProfileDisplayName] = useState("");
   const [profileTeacherPersona, setProfileTeacherPersona] = useState("");
+  const [showTeacherPersonaChat, setShowTeacherPersonaChat] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [isStylePickerOpen, setIsStylePickerOpen] = useState(false);
   const [pickingStyleId, setPickingStyleId] = useState<number | null>(null);
@@ -775,14 +780,14 @@ export default function TeacherPage() {
     return () => setBackdropSubject("");
   }, [isTeacherAuthorized, classroomId, subjectName]);
 
-  const saveTeacherProfile = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!authUser) return;
-    const cleanName = profileDisplayName.trim();
+  const persistTeacherProfile = async (nextPersona?: string): Promise<boolean> => {
+    if (!authUser) return false;
+    const cleanName = profileDisplayName.trim() || authUser.displayName?.trim() || "";
     if (!cleanName) {
       setError("กรุณาระบุชื่อที่แสดง");
-      return;
+      return false;
     }
+    const personaToSave = (nextPersona !== undefined ? nextPersona : profileTeacherPersona).trim();
     setSavingProfile(true);
     setError("");
     setNotice("");
@@ -793,24 +798,36 @@ export default function TeacherPage() {
         body: JSON.stringify({
           titlePrefix: profilePrefix.trim(),
           displayName: cleanName,
-          teacherPersona: profileTeacherPersona.trim(),
+          teacherPersona: personaToSave,
         }),
       });
       const data = await readJsonSafe<AuthUser & { message?: string; error?: string }>(res);
       if (!res.ok) throw new Error(data.message || data.error || "บันทึกโปรไฟล์ไม่สำเร็จ");
       const updatedUser: AuthUser = { ...authUser, ...data };
       setAuthUser(updatedUser);
+      setProfileTeacherPersona(personaToSave);
       const token = getAuthToken();
       if (token) saveAuthSession(token, updatedUser);
-      setNotice(`บันทึกโปรไฟล์เรียบร้อยแล้ว (แสดงเป็น "${formatNameWithPrefix(updatedUser)}")`);
+      setNotice(
+        nextPersona !== undefined
+          ? `บันทึก Persona บุคลิกครูเรียบร้อยแล้ว ("${formatNameWithPrefix(updatedUser)}")`
+          : `บันทึกโปรไฟล์เรียบร้อยแล้ว (แสดงเป็น "${formatNameWithPrefix(updatedUser)}")`,
+      );
       if (classroomId) {
         void loadSchoolDashboard(classroomId);
       }
+      return true;
     } catch (cause) {
       setError(apiErrorMessage(cause, "บันทึกโปรไฟล์ไม่ได้", API_URL));
+      return false;
     } finally {
       setSavingProfile(false);
     }
+  };
+
+  const saveTeacherProfile = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    await persistTeacherProfile();
   };
 
   const saveTeacherAvatar = async (nextAvatarData: string) => {
@@ -3699,19 +3716,29 @@ export default function TeacherPage() {
                       </div>
 
                       <div>
-                        <div className="mb-1.5 flex items-center justify-between gap-2">
+                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                           <label className="block text-xs font-bold text-slate-700">
                             Persona สไตล์การสอนของครู <span className="font-normal text-slate-500">(ผสานกับ AI สไตล์ของแต่ละห้องเรียน)</span>
                           </label>
-                          {profileTeacherPersona.trim() && (
+                          <div className="flex items-center gap-2">
                             <button
                               type="button"
-                              onClick={() => setProfileTeacherPersona("")}
-                              className="text-[11px] font-semibold text-slate-400 hover:text-rose-600"
+                              onClick={() => setShowTeacherPersonaChat(true)}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-violet-300 bg-violet-50 px-3 py-1.5 text-xs font-bold text-violet-800 shadow-xs transition hover:bg-violet-100"
                             >
-                              ล้างข้อความ
+                              <Sparkles className="h-3.5 w-3.5" />
+                              คุยถาม-ตอบสร้าง Persona ครู
                             </button>
-                          )}
+                            {profileTeacherPersona.trim() && (
+                              <button
+                                type="button"
+                                onClick={() => setProfileTeacherPersona("")}
+                                className="text-[11px] font-semibold text-slate-400 hover:text-rose-600"
+                              >
+                                ล้างข้อความ
+                              </button>
+                            )}
+                          </div>
                         </div>
                         <div className="mb-2 flex flex-wrap gap-1.5">
                           {TEACHER_PERSONA_PRESETS.map((preset) => {
@@ -4058,6 +4085,26 @@ export default function TeacherPage() {
           );
         })}
       </nav>
+      {showTeacherPersonaChat && (
+        <TeacherPersonaChatModal
+          classroomId={classroomId}
+          subjectName={subjectName}
+          teacherName={teacherFormattedName}
+          currentPersona={profileTeacherPersona}
+          apiUrl={API_URL}
+          authFetch={authFetch}
+          onClose={() => setShowTeacherPersonaChat(false)}
+          onApplyPersona={async (personaText, saveImmediately) => {
+            setProfileTeacherPersona(personaText);
+            if (saveImmediately) {
+              const saved = await persistTeacherProfile(personaText);
+              if (!saved) throw new Error("บันทึก Persona ไม่สำเร็จ");
+            } else {
+              setNotice("นำข้อความ Persona จากการสัมภาษณ์มาใส่ในฟอร์มแล้ว กดบันทึกโปรไฟล์เมื่อพร้อมครับ");
+            }
+          }}
+        />
+      )}
     </main>
   );
 }

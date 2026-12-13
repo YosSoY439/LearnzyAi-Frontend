@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Award,
   BarChart3,
@@ -12,6 +13,7 @@ import {
   Lock,
   MessageSquare,
   Play,
+  RotateCcw,
   Send,
   SlidersHorizontal,
   Sparkles,
@@ -906,8 +908,19 @@ export function ProgressHubModal({
   );
 }
 
-const CAREER_CHIPS = ["แพทย์", "นักพัฒนาเกม", "สถาปนิก", "เจ้าของธุรกิจ", "วิศวกร AI"];
-const STYLE_CHIPS = ["อธิบายสั้นกระชับ", "ยกตัวอย่างเห็นภาพ", "ค่อยๆ ไล่ทีละขั้น"];
+const INITIAL_STUDENT_SUGGESTIONS = [
+  "อยากเป็นแพทย์ / สายสุขภาพ",
+  "อยากเป็นนักพัฒนาเกม / วิศวกร AI",
+  "อยากเป็นเจ้าของธุรกิจ / สถาปนิก",
+  "ยังไม่แน่ใจ แต่อยากเก่งวิชานี้",
+];
+
+function buildInitialStudentPersonaMessage(subjectName: string): PersonaChatMessage {
+  return {
+    role: "assistant",
+    content: `สวัสดีครับ! พี่ LZ ขอชวนคุยถาม-ตอบสั้น ๆ 3 คำถาม เพื่อรู้จักบุคลิกและสไตล์การเรียนของคุณ จะได้ปรับการสอนวิชา${subjectName} ให้เข้ามือที่สุด — ตอนนี้คุณสนใจเรื่องไหน หรือโตขึ้นอยากทำอาชีพอะไรครับ?`,
+  };
+}
 
 interface PersonaChatMessage {
   role: "user" | "assistant";
@@ -932,11 +945,12 @@ export function CareerPersonaModal({
   onSaved: (updated: GoalItemData, startBonus?: boolean) => void;
 }) {
   const [messages, setMessages] = useState<PersonaChatMessage[]>(() => [
-    {
-      role: "assistant",
-      content: `สวัสดีครับ! พี่ LZ อยากช่วยออกแบบโจทย์ Bonus วิชา${subjectName} ให้ตรงกับตัวเราที่สุด — โตขึ้นอยากทำอาชีพอะไร และชอบให้พี่ LZ อธิบายสไตล์ไหนครับ?`,
-    },
+    buildInitialStudentPersonaMessage(subjectName),
   ]);
+  const [suggestedReplies, setSuggestedReplies] = useState<string[]>(INITIAL_STUDENT_SUGGESTIONS);
+  const [traits, setTraits] = useState<string[]>([]);
+  const [step, setStep] = useState<number>(1);
+  const [totalSteps, setTotalSteps] = useState<number>(3);
   const [chatInput, setChatInput] = useState("");
   const [sending, setSending] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -944,7 +958,7 @@ export function CareerPersonaModal({
   const [dreamCareer, setDreamCareer] = useState(goalItem?.dreamCareer || "");
   const [learningStyle, setLearningStyle] = useState(goalItem?.learningStyle || "");
   const [personaSummary, setPersonaSummary] = useState(goalItem?.personaSummary || "");
-  const [readyToSave, setReadyToSave] = useState(Boolean(goalItem?.dreamCareer));
+  const [readyToSave, setReadyToSave] = useState(Boolean(goalItem?.personaSummary || goalItem?.dreamCareer));
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -958,6 +972,17 @@ export function CareerPersonaModal({
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, sending]);
+
+  const resetInterview = () => {
+    setMessages([buildInitialStudentPersonaMessage(subjectName)]);
+    setSuggestedReplies(INITIAL_STUDENT_SUGGESTIONS);
+    setTraits([]);
+    setStep(1);
+    setTotalSteps(3);
+    setReadyToSave(false);
+    setErrorMsg("");
+    setChatInput("");
+  };
 
   const sendPersonaTurn = async (text: string) => {
     const trimmed = text.trim();
@@ -978,6 +1003,10 @@ export function CareerPersonaModal({
         dreamCareer?: string;
         learningStyle?: string;
         personaSummary?: string;
+        traits?: string[];
+        suggestedReplies?: string[];
+        step?: number;
+        totalSteps?: number;
         readyToSave?: boolean;
         message?: string;
         error?: string;
@@ -997,7 +1026,19 @@ export function CareerPersonaModal({
       if (typeof data.personaSummary === "string" && data.personaSummary.trim()) {
         setPersonaSummary(data.personaSummary.trim());
       }
-      if (data.readyToSave) setReadyToSave(true);
+      if (Array.isArray(data.traits)) {
+        setTraits(data.traits.filter((t): t is string => typeof t === "string" && t.trim().length > 0));
+      }
+      if (Array.isArray(data.suggestedReplies)) {
+        setSuggestedReplies(data.suggestedReplies.filter((s): s is string => typeof s === "string" && s.trim().length > 0));
+      } else {
+        setSuggestedReplies([]);
+      }
+      if (typeof data.step === "number" && data.step > 0) setStep(data.step);
+      if (typeof data.totalSteps === "number" && data.totalSteps > 0) setTotalSteps(data.totalSteps);
+      if (typeof data.readyToSave === "boolean") {
+        setReadyToSave(data.readyToSave);
+      }
     } catch (cause) {
       setErrorMsg(cause instanceof Error ? cause.message : "เกิดข้อผิดพลาดในการสนทนา");
     } finally {
@@ -1005,8 +1046,11 @@ export function CareerPersonaModal({
     }
   };
 
+  const canSaveAnyPersona = Boolean(dreamCareer.trim() || personaSummary.trim() || learningStyle.trim());
+  const canStartBonus = Boolean(dreamCareer.trim() || personaSummary.trim());
+
   const handleSavePersona = async (startBonus: boolean) => {
-    if (!classroomId || saving || !dreamCareer.trim()) return;
+    if (!classroomId || saving || !canSaveAnyPersona) return;
     setSaving(true);
     setErrorMsg("");
     try {
@@ -1035,9 +1079,11 @@ export function CareerPersonaModal({
     }
   };
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/55 p-0 backdrop-blur-[1px] sm:items-center sm:p-4"
       role="presentation"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -1047,7 +1093,7 @@ export function CareerPersonaModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="career-persona-title"
-        className="flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[88dvh] sm:rounded-3xl"
+        className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[88dvh] sm:rounded-3xl"
       >
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-2.5">
@@ -1055,11 +1101,22 @@ export function CareerPersonaModal({
               <Briefcase className="h-5 w-5" />
             </div>
             <div>
-              <h2 id="career-persona-title" className="text-base font-extrabold text-slate-900">
-                ตั้งค่า Persona & อาชีพในฝัน
-              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 id="career-persona-title" className="text-base font-extrabold text-slate-900">
+                  สัมภาษณ์สร้าง Persona บุคลิกผู้เรียน
+                </h2>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                    readyToSave
+                      ? "bg-teal-100 text-teal-800"
+                      : "bg-indigo-100 text-indigo-800"
+                  }`}
+                >
+                  {readyToSave ? "พร้อมบันทึก Persona" : `คำถามที่ ${step}/${totalSteps}`}
+                </span>
+              </div>
               <p className="text-[11px] text-slate-500">
-                คุยสั้นๆ กับพี่ LZ หรือเลือกปุ่มด่วนเพื่อปรับโจทย์ Bonus สายอาชีพ
+                คุยถาม-ตอบกับพี่ LZ เพื่อเก็บตัวตน สไตล์ที่ชอบ และอาชีพในฝันให้ตรงใจคุณ
               </p>
             </div>
           </div>
@@ -1074,62 +1131,12 @@ export function CareerPersonaModal({
         </div>
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3.5 sm:px-6">
-          {/* Quick-select career & style chips */}
-          <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-3">
-            <div>
-              <p className="mb-1.5 text-[11px] font-bold text-slate-600">เลือกอาชีพด่วน</p>
-              <div className="flex flex-wrap gap-1.5">
-                {CAREER_CHIPS.map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    disabled={sending}
-                    onClick={() => {
-                      setDreamCareer(chip);
-                      void sendPersonaTurn(`อยากเป็น${chip}ครับ`);
-                    }}
-                    className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-50 ${
-                      dreamCareer === chip
-                        ? "border-teal-500 bg-teal-50 text-teal-800"
-                        : "border-slate-200 bg-white text-slate-700 hover:border-teal-300 hover:bg-teal-50"
-                    }`}
-                  >
-                    {chip}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <p className="mb-1.5 text-[11px] font-bold text-slate-600">สไตล์การสอนที่ชอบ</p>
-              <div className="flex flex-wrap gap-1.5">
-                {STYLE_CHIPS.map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    disabled={sending}
-                    onClick={() => {
-                      setLearningStyle(chip);
-                      void sendPersonaTurn(`ชอบสไตล์การสอนแบบ${chip}`);
-                    }}
-                    className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-50 ${
-                      learningStyle === chip
-                        ? "border-indigo-500 bg-indigo-50 text-indigo-800"
-                        : "border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50"
-                    }`}
-                  >
-                    {chip}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Short chat thread */}
-          <div className="max-h-48 space-y-2 overflow-y-auto rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
+          {/* Interactive Q&A chat thread */}
+          <div className="max-h-56 space-y-2.5 overflow-y-auto rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
             {messages.map((msg, idx) => (
               <div key={idx} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
                 <div
-                  className={`max-w-[85%] rounded-2xl px-3 py-2 text-xs leading-relaxed ${
+                  className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
                     msg.role === "user"
                       ? "bg-indigo-600 text-white"
                       : "border border-slate-200 bg-white text-slate-800"
@@ -1141,13 +1148,33 @@ export function CareerPersonaModal({
             ))}
             {sending && (
               <div className="flex justify-start">
-                <span className="rounded-2xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] text-slate-500">
-                  พี่ LZ กำลังสรุป Persona…
+                <span className="rounded-2xl border border-slate-200 bg-white px-3.5 py-2 text-[11px] text-slate-500">
+                  พี่ LZ กำลังทำความรู้จักและสรุป Persona…
                 </span>
               </div>
             )}
             <div ref={endRef} />
           </div>
+
+          {/* Dynamic quick-answer pills matching the current question */}
+          {suggestedReplies.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-bold text-slate-600">เลือกตอบด่วน (หรือพิมพ์คำตอบของคุณด้านล่าง):</p>
+              <div className="flex flex-wrap gap-1.5">
+                {suggestedReplies.map((pill) => (
+                  <button
+                    key={pill}
+                    type="button"
+                    disabled={sending || !classroomId}
+                    onClick={() => void sendPersonaTurn(pill)}
+                    className="rounded-full border border-indigo-200 bg-indigo-50/80 px-3 py-1.5 text-left text-[11px] font-semibold text-indigo-900 transition hover:border-indigo-400 hover:bg-indigo-100 disabled:opacity-50"
+                  >
+                    {pill}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <form
             onSubmit={(e) => {
@@ -1160,8 +1187,8 @@ export function CareerPersonaModal({
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
               maxLength={300}
-              placeholder="พิมพ์บอกอาชีพในฝัน หรือสไตล์ที่อยากให้พี่ LZ สอน..."
-              className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-base outline-none focus:border-indigo-400 sm:text-xs"
+              placeholder="พิมพ์ตอบบอกตัวตน อาชีพที่สนใจ หรือสไตล์ที่ชอบ..."
+              className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-base text-slate-900 outline-none focus:border-indigo-400 sm:text-xs"
             />
             <button
               type="submit"
@@ -1182,72 +1209,96 @@ export function CareerPersonaModal({
           {/* Live editable preview card */}
           <div className={`space-y-2.5 rounded-2xl border p-3.5 ${readyToSave ? "border-teal-300 bg-teal-50/50" : "border-slate-200 bg-white"}`}>
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-extrabold text-slate-800">ตัวอย่าง Persona (แก้ไขได้ทันที)</p>
+              <p className="text-xs font-extrabold text-slate-800">สรุปบุคลิก & Persona ของฉัน (แก้ไขได้ทันที)</p>
               {readyToSave && (
                 <span className="rounded-full bg-teal-600 px-2 py-0.5 text-[10px] font-bold text-white">
                   พร้อมบันทึก
                 </span>
               )}
             </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <label className="block text-[11px] font-bold text-slate-600">
-                อาชีพในฝัน *
-                <input
-                  value={dreamCareer}
-                  onChange={(e) => setDreamCareer(e.target.value)}
-                  maxLength={120}
-                  placeholder="เช่น แพทย์, นักพัฒนาเกม"
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-base font-normal text-slate-900 outline-none focus:border-teal-500 sm:text-xs"
-                />
-              </label>
-              <label className="block text-[11px] font-bold text-slate-600">
-                สไตล์การเรียน
-                <input
-                  value={learningStyle}
-                  onChange={(e) => setLearningStyle(e.target.value)}
-                  maxLength={160}
-                  placeholder="เช่น ยกตัวอย่างเห็นภาพ"
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-base font-normal text-slate-900 outline-none focus:border-teal-500 sm:text-xs"
-                />
-              </label>
-            </div>
+            {traits.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {traits.map((trait) => (
+                  <span
+                    key={trait}
+                    className="rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-[11px] font-semibold text-teal-800"
+                  >
+                    #{trait}
+                  </span>
+                ))}
+              </div>
+            )}
             <label className="block text-[11px] font-bold text-slate-600">
-              สรุป Persona สำหรับสร้างโจทย์ Bonus
+              สรุปบุคลิก &amp; Persona ประจำตัว (พี่ LZ จะใช้ปรับน้ำเสียงและโจทย์ทุกโหมด)
               <textarea
                 value={personaSummary}
                 onChange={(e) => setPersonaSummary(e.target.value)}
                 rows={2}
                 maxLength={300}
-                placeholder="พี่ LZ จะสรุปแนวทางการตั้งโจทย์ให้โดยอัตโนมัติ หรือพิมพ์ปรับเองได้"
-                className="mt-1 w-full resize-none rounded-xl border border-slate-300 px-2.5 py-1.5 text-base font-normal text-slate-900 outline-none focus:border-teal-500 sm:text-xs"
+                placeholder="ตอบคำถามด้านบนแล้วพี่ LZ จะสรุปบุคลิกและสไตล์ของคุณให้โดยอัตโนมัติ หรือพิมพ์ปรับเองได้"
+                className="mt-1 w-full resize-none rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-base font-normal text-slate-900 outline-none focus:border-teal-500 sm:text-xs"
               />
             </label>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="block text-[11px] font-bold text-slate-600">
+                อาชีพในฝัน / สายที่สนใจ
+                <input
+                  value={dreamCareer}
+                  onChange={(e) => setDreamCareer(e.target.value)}
+                  maxLength={120}
+                  placeholder="เช่น แพทย์, นักพัฒนาเกม"
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-base font-normal text-slate-900 outline-none focus:border-teal-500 sm:text-xs"
+                />
+              </label>
+              <label className="block text-[11px] font-bold text-slate-600">
+                สไตล์การอธิบายที่ชอบ
+                <input
+                  value={learningStyle}
+                  onChange={(e) => setLearningStyle(e.target.value)}
+                  maxLength={160}
+                  placeholder="เช่น ยกตัวอย่างเห็นภาพ"
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-base font-normal text-slate-900 outline-none focus:border-teal-500 sm:text-xs"
+                />
+              </label>
+            </div>
             <p className="text-[11px] text-slate-500">
               แต้ม XP ใช้สะท้อนความตั้งใจฝึกฝน ไม่นำไปตัดเกรด
             </p>
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-slate-100 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
           <button
             type="button"
-            disabled={saving || !dreamCareer.trim() || !classroomId}
-            onClick={() => void handleSavePersona(false)}
-            className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-45"
+            disabled={sending || saving}
+            onClick={resetInterview}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-45"
           >
-            บันทึกอย่างเดียว
+            <RotateCcw className="h-3.5 w-3.5" />
+            เริ่มคุยใหม่
           </button>
-          <button
-            type="button"
-            disabled={saving || !dreamCareer.trim() || !classroomId}
-            onClick={() => void handleSavePersona(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-teal-700 disabled:opacity-45"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            {saving ? "กำลังบันทึก…" : "บันทึก Persona & เริ่มโจทย์ Bonus"}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={saving || !canSaveAnyPersona || !classroomId}
+              onClick={() => void handleSavePersona(false)}
+              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-45"
+            >
+              บันทึก Persona
+            </button>
+            <button
+              type="button"
+              disabled={saving || !canStartBonus || !classroomId}
+              onClick={() => void handleSavePersona(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-teal-700 disabled:opacity-45"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {saving ? "กำลังบันทึก…" : "บันทึก & เริ่มโจทย์ Bonus"}
+            </button>
+          </div>
         </div>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }

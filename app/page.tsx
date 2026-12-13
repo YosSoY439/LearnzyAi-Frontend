@@ -5552,7 +5552,7 @@ export default function ChatPage() {
                   <div className="space-y-2.5 border-t border-slate-200/80 pt-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-bold text-indigo-900">
-                        Persona การเรียน &amp; อาชีพในฝัน (สำหรับโจทย์ Bonus)
+                        Persona บุคลิกผู้เรียน &amp; อาชีพในฝัน
                       </span>
                       <button
                         type="button"
@@ -5560,12 +5560,18 @@ export default function ChatPage() {
                           setIsProfileEditorOpen(false);
                           setShowPersonaModal(true);
                         }}
-                        className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 transition hover:bg-indigo-100"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-300 bg-indigo-600 px-3 py-1.5 text-[11px] font-bold text-white shadow-xs transition hover:bg-indigo-700"
                       >
-                        <Sparkles className="h-3 w-3" />
-                        ให้พี่ LZ ช่วยคุยตั้งค่า
+                        <Sparkles className="h-3.5 w-3.5" />
+                        คุยถาม-ตอบสร้าง Persona กับพี่ LZ
                       </button>
                     </div>
+                    {goalItem?.personaSummary?.trim() && (
+                      <div className="rounded-xl border border-teal-200 bg-teal-50/70 px-3 py-2 text-[11px] text-teal-950">
+                        <span className="font-bold text-teal-800">บุคลิก &amp; Persona ที่บันทึกไว้: </span>
+                        {goalItem.personaSummary}
+                      </div>
+                    )}
 
                     <div>
                       <label className="block text-xs font-semibold text-slate-700">
@@ -5663,8 +5669,10 @@ export default function ChatPage() {
           onClose={() => setShowPersonaModal(false)}
           onSaved={(updated, startBonus) => {
             setGoalItem(updated);
+            setCareerDraft(updated.dreamCareer || "");
+            setStyleDraft(updated.learningStyle || "");
             setShowPersonaModal(false);
-            setGoalBanner(updated.notice || "บันทึก Persona สายอาชีพเรียบร้อยแล้ว");
+            setGoalBanner(updated.notice || "บันทึก Persona ประจำตัวเรียบร้อยแล้ว");
             if (startBonus) {
               setLearningMode("BONUS");
               playCorrectChime();
