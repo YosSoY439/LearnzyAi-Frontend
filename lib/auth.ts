@@ -3,7 +3,7 @@ export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8081
 const AUTH_TOKEN_KEY = "learnzy-auth-token-v1";
 const AUTH_USER_KEY = "learnzy-auth-user-v1";
 
-export type UserRole = "STUDENT" | "TEACHER" | "ADMIN";
+export type UserRole = "STUDENT" | "TEACHER" | "ADMIN" | "PARENT";
 
 export interface AuthUser {
   id: number;

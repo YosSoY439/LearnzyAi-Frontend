@@ -5,8 +5,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft, ArrowUp, Award, BookOpen, Camera, Check, CheckCheck, Clock3, Compass, Cookie, Copy, Download, Flame, GraduationCap, Heart, HelpCircle, History, Image as ImageIcon, KeyRound, LockOpen, LogIn, LogOut,
-  Menu, MessageSquarePlus, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Paperclip, Plus, QrCode, RefreshCw, School, Send, ShieldAlert, Sparkles, Square, Swords, ThumbsDown, ThumbsUp, Trash2, Trophy, Undo2, UploadCloud, UserRound, FileText,
+  ArrowLeft, ArrowUp, Award, BookOpen, Camera, Check, CheckCheck, ClipboardList, Clock3, Compass, Cookie, Copy, Download, Flame, GraduationCap, Heart, HeartHandshake, HelpCircle, History, Image as ImageIcon, KeyRound, Lock, LockOpen, LogIn, LogOut,
+  Menu, MessageSquarePlus, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Paperclip, Plus, QrCode, RefreshCw, School, Send, ShieldAlert, ShieldCheck, Sparkles, Square, Swords, ThumbsDown, ThumbsUp, Trash2, Trophy, Undo2, UploadCloud, UserRound, FileText,
   MessageCircle, Volume2, VolumeX, X, UserRoundCog,
 } from "lucide-react";
 import { apiErrorMessage, readJsonSafe } from "@/lib/apiError";
@@ -31,6 +31,7 @@ import {
 import { GuestChatbotView } from "@/components/GuestChatbotView";
 import { LearnZyLoadingCard } from "@/components/LearnZyLoadingCard";
 import { LearnZyMascotAvatar, LearnZyMascotFull } from "@/components/LearnZyMascot";
+import { QuotaStatusBanner, QuotaStatusData } from "@/components/QuotaStatusBanner";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useFeedback } from "@/components/FeedbackProvider";
 import { cleanLatexMath } from "@/lib/formatMath";
@@ -49,6 +50,10 @@ const CareerPersonaModal = dynamic(
 );
 const QrScannerModal = dynamic(
   () => import("@/components/QrScannerModal").then((m) => m.QrScannerModal),
+  { ssr: false },
+);
+const StudentAssignmentsDrawer = dynamic(
+  () => import("@/components/StudentAssignmentsDrawer").then((m) => m.StudentAssignmentsDrawer),
   { ssr: false },
 );
 
@@ -962,6 +967,18 @@ export default function ChatPage() {
   const [learningMode, setLearningMode] = useState<"NORMAL" | "STORY" | "BONUS">("NORMAL");
   const [bonusDirection, setBonusDirection] = useState<"AUTO" | "APPLY" | "BRIDGE">("AUTO");
   const [showPersonaModal, setShowPersonaModal] = useState(false);
+  const [isAssignmentsDrawerOpen, setIsAssignmentsDrawerOpen] = useState(false);
+  const [pendingAssignmentCount, setPendingAssignmentCount] = useState(0);
+  const [quotaStatus, setQuotaStatus] = useState<QuotaStatusData | null>(null);
+  const [isParentLinkModalOpen, setIsParentLinkModalOpen] = useState(false);
+  const [parentLinkData, setParentLinkData] = useState<{
+    inviteCode: string;
+    linkedParents: Array<{ linkId: number; parentName: string; linkedAt?: string; parentPremiumActive?: boolean }>;
+    pdpaNotice?: string;
+  } | null>(null);
+  const [parentLinkBusy, setParentLinkBusy] = useState(false);
+  const [revokingLinkId, setRevokingLinkId] = useState<number | null>(null);
+  const [copiedInviteCode, setCopiedInviteCode] = useState(false);
   const [bossBattle, setBossBattle] = useState<{ active: boolean; hp: number; maxHp: number; round: number; hitShake: boolean }>({
     active: false,
     hp: 3,
@@ -1154,6 +1171,9 @@ export default function ChatPage() {
         };
         setStudentProfile(synced);
         setProfileDraft(synced);
+        if (me.role === "PARENT") {
+          router.replace("/parent");
+        }
       } catch {
         // ignore
       } finally {
@@ -1161,7 +1181,7 @@ export default function ChatPage() {
       }
     });
     return () => { cancelled = true; };
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     if (!authUser || !isChatRestored || !classroomId) return;
@@ -1533,6 +1553,102 @@ export default function ChatPage() {
     };
   }, [authUser, classroomId, classrooms.length, joinRequests.length, loadStudentClassrooms]);
 
+  const refreshRoomAssignmentsAndQuota = useCallback(async (roomId: number | null) => {
+    if (!authUserId || !roomId) {
+      setQuotaStatus(null);
+      setPendingAssignmentCount(0);
+      return;
+    }
+    const [quotaRes, assignRes] = await Promise.all([
+      authFetch(`${API_URL}/student/quota?classroomId=${roomId}`).catch(() => null),
+      authUserRole === "STUDENT"
+        ? authFetch(`${API_URL}/student/assignments?classroomId=${roomId}`).catch(() => null)
+        : Promise.resolve(null),
+    ]);
+    if (quotaRes && quotaRes.ok) {
+      const q = await readJsonSafe<QuotaStatusData>(quotaRes);
+      if (q && typeof q.studentUsed === "number") {
+        setQuotaStatus(q as QuotaStatusData);
+      }
+    }
+    if (assignRes && assignRes.ok) {
+      const list = (await assignRes.json().catch(() => [])) as Array<{
+        status?: string;
+        submission?: unknown;
+        mySubmission?: unknown;
+      }>;
+      if (Array.isArray(list)) {
+        setPendingAssignmentCount(
+          list.filter((a) => !a.submission && !a.mySubmission && a.status !== "CLOSED").length,
+        );
+      }
+    }
+  }, [authUserId, authUserRole]);
+
+  const openParentLinkModal = async () => {
+    setIsParentLinkModalOpen(true);
+    setParentLinkBusy(true);
+    try {
+      const res = await authFetch(`${API_URL}/student/parent-link`);
+      if (res.ok) {
+        const data = await readJsonSafe<{
+          inviteCode?: string;
+          linkedParents?: Array<{ linkId: number; parentName: string; linkedAt?: string; parentPremiumActive?: boolean }>;
+          pdpaNotice?: string;
+        }>(res);
+        setParentLinkData({
+          inviteCode: data.inviteCode || "",
+          linkedParents: Array.isArray(data.linkedParents) ? data.linkedParents : [],
+          pdpaNotice: data.pdpaNotice,
+        });
+      }
+    } catch (cause) {
+      setError(apiErrorMessage(cause, "โหลดข้อมูลเชื่อมผู้ปกครองไม่สำเร็จ", API_URL));
+    } finally {
+      setParentLinkBusy(false);
+    }
+  };
+
+  const generateParentInviteCode = async () => {
+    if (parentLinkBusy) return;
+    setParentLinkBusy(true);
+    try {
+      const res = await authFetch(`${API_URL}/student/parent-link/generate`, { method: "POST" });
+      const data = await readJsonSafe<{ inviteCode?: string; pdpaNotice?: string; message?: string }>(res);
+      if (!res.ok) throw new Error(data.message || "สร้างรหัสเชิญไม่สำเร็จ");
+      setParentLinkData((prev) => ({
+        inviteCode: data.inviteCode || "",
+        linkedParents: prev?.linkedParents ?? [],
+        pdpaNotice: data.pdpaNotice || prev?.pdpaNotice,
+      }));
+    } catch (cause) {
+      setError(apiErrorMessage(cause, "สร้างรหัสเชิญไม่สำเร็จ", API_URL));
+    } finally {
+      setParentLinkBusy(false);
+    }
+  };
+
+  const revokeParentLinkById = async (linkId: number) => {
+    if (revokingLinkId === linkId) return;
+    setRevokingLinkId(linkId);
+    try {
+      const res = await authFetch(`${API_URL}/student/parent-link/${linkId}`, { method: "DELETE" });
+      if (!res.ok) {
+        const err = await readJsonSafe<{ message?: string }>(res);
+        throw new Error(err.message || "ยกเลิกสิทธิ์ผู้ปกครองไม่สำเร็จ");
+      }
+      setParentLinkData((prev) => (prev ? {
+        ...prev,
+        linkedParents: prev.linkedParents.filter((item) => item.linkId !== linkId),
+      } : prev));
+      feedback.success("ยกเลิกการเชื่อมบัญชีผู้ปกครองเรียบร้อยแล้ว");
+    } catch (cause) {
+      setError(apiErrorMessage(cause, "ยกเลิกสิทธิ์ผู้ปกครองไม่สำเร็จ", API_URL));
+    } finally {
+      setRevokingLinkId(null);
+    }
+  };
+
   useEffect(() => {
     if (!authUserId || !classroomId) return;
     let cancelled = false;
@@ -1542,9 +1658,12 @@ export default function ChatPage() {
       void authFetch(`${API_URL}/chat/config?classroomId=${roomIdAtMount}`)
         .then(async (response) => {
           if (!response.ok || cancelled) return;
-          const data = await readJsonSafe<Partial<ChatConfig>>(response);
+          const data = await readJsonSafe<Partial<ChatConfig> & { quotaStatus?: QuotaStatusData }>(response);
           if (cancelled) return;
           setConfig((current) => ({ ...current, ...data }));
+          if (data.quotaStatus && typeof data.quotaStatus.studentUsed === "number") {
+            setQuotaStatus(data.quotaStatus);
+          }
           if (syncDefaultGrade) {
             setStudentProfile((current) => current.name === defaultStudentProfile.name
               ? { ...current, gradeLevel: data.gradeLevel || current.gradeLevel }
@@ -1552,6 +1671,7 @@ export default function ChatPage() {
           }
         })
         .catch(() => undefined);
+      void refreshRoomAssignmentsAndQuota(roomIdAtMount);
     };
     loadConfig(true);
     const refreshConfig = () => loadConfig(false);
@@ -1562,7 +1682,7 @@ export default function ChatPage() {
       window.clearInterval(timer);
       window.removeEventListener("focus", refreshConfig);
     };
-  }, [authUserId, classroomId]);
+  }, [authUserId, classroomId, refreshRoomAssignmentsAndQuota]);
 
   const syncActivityToServer = useCallback((snapshot: StudentActivity) => {
     if (!authUserId || !classroomId || !isChatRestored) return;
@@ -2364,6 +2484,13 @@ export default function ChatPage() {
       feedback.info("สลับกลับเป็นโหมดติวปกติแล้ว");
       return;
     }
+    if (quotaStatus?.bonusLockedByReserve) {
+      feedback.warning(
+        "โควตา AI ถึง 85% แล้ว ระบบสงวนโควตา 15% สุดท้ายสำหรับงานหลักก่อนโจทย์ Bonus (ขอโควตาเสริมจากครูได้)",
+        "สงวนโควตางานหลัก",
+      );
+      return;
+    }
     if (!goalItem?.dreamCareer?.trim()) {
       setShowPersonaModal(true);
       return;
@@ -2548,6 +2675,17 @@ export default function ChatPage() {
         setRiskBanner(meta.riskWarning);
       }
 
+      if (data.quotaStatus && typeof data.quotaStatus === "object") {
+        setQuotaStatus(data.quotaStatus as QuotaStatusData);
+      }
+      if (Boolean(data.reviewModeTriggered)) {
+        if (learningMode === "BONUS") setLearningMode("NORMAL");
+        feedback.info(
+          "โควตา AI ประจำวันครบ 100% แล้ว — ระบบแสดงสรุปหัวข้อจากสไลด์ครูให้ทบทวน (ยังส่งงานที่ได้รับมอบหมายได้ตามปกติ)",
+          "โหมดทบทวนสไลด์",
+        );
+      }
+
       if (typeof data.detectedTopicKey === "string" && data.detectedTopicKey.trim()) {
         const key = data.detectedTopicKey.trim();
         const label = typeof data.detectedTopic === "string" && data.detectedTopic.trim()
@@ -2702,6 +2840,7 @@ export default function ChatPage() {
       quickQuizAnswer: Boolean(options?.quickQuizAnswer),
     });
 
+    let syncFallbackError = "";
     const trySyncFallback = async (): Promise<boolean> => {
       try {
         const fallbackRes = await authFetch(`${API_URL}/chat`, {
@@ -2710,7 +2849,15 @@ export default function ChatPage() {
           body: chatRequestBody,
           signal: controller.signal,
         });
-        if (!fallbackRes.ok) return false;
+        if (!fallbackRes.ok) {
+          if (fallbackRes.status === 429) {
+            const errData = (await fallbackRes.json().catch(() => ({}))) as { message?: string; error?: string };
+            syncFallbackError = errData.message || errData.error || "";
+            if (effectiveLearningMode === "BONUS") setLearningMode("NORMAL");
+            void refreshRoomAssignmentsAndQuota(classroomId);
+          }
+          return false;
+        }
         const parsed = await readJsonSafe<Record<string, unknown>>(fallbackRes);
         if (typeof parsed.reply !== "string" || !parsed.reply.trim()) return false;
         applyServerMeta(parsed);
@@ -2739,6 +2886,11 @@ export default function ChatPage() {
         }
         const errData = (await response.json().catch(() => ({}))) as { message?: string; error?: string };
         const rawErr = errData.message || errData.error || "";
+        if (response.status === 429) {
+          if (effectiveLearningMode === "BONUS") setLearningMode("NORMAL");
+          void refreshRoomAssignmentsAndQuota(classroomId);
+          throw new Error(rawErr || "โควตา AI ประจำวันถึง 85% แล้ว ระบบสงวนโควตา 15% สุดท้ายสำหรับงานหลักก่อนโจทย์ Bonus");
+        }
         const friendlyErr = !rawErr || rawErr === "No message available"
           ? "ผู้ช่วยสอนใช้เวลาตอบนานกว่าปกติ กรุณากดลองส่งอีกครั้ง"
           : rawErr;
@@ -2816,9 +2968,10 @@ export default function ChatPage() {
 
       if (!controller.signal.aborted && !receivedAnyReply) {
         if (await trySyncFallback()) return;
-        const fallbackErr = !streamErrorMessage || streamErrorMessage === "No message available"
+        const resolvedErr = syncFallbackError || streamErrorMessage;
+        const fallbackErr = !resolvedErr || resolvedErr === "No message available"
           ? "พี่ LZ ไม่สามารถสร้างคำตอบได้ในขณะนี้ กรุณากดลองส่งอีกครั้ง"
-          : streamErrorMessage;
+          : resolvedErr;
         setError(fallbackErr);
         setMessages((current) => current.map((msg) => (
           msg.id === streamingAssistantId
@@ -3497,24 +3650,34 @@ export default function ChatPage() {
 
             <button
               type="button"
+              disabled={Boolean(quotaStatus?.bonusLockedByReserve && learningMode !== "BONUS")}
+              title={quotaStatus?.bonusLockedByReserve ? "สงวนโควตา 15% สุดท้ายสำหรับงานหลักก่อนโจทย์ Bonus (ขอโควตาเสริมจากครูได้)" : "เปิดโหมดโจทย์ Bonus สายอาชีพ"}
               onClick={() => {
                 toggleBonusMode();
                 setIsSidebarOpen(false);
               }}
-              className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-bold transition ${
+              className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-55 ${
                 learningMode === "BONUS"
                   ? "bg-indigo-600 text-white shadow-xs hover:bg-indigo-700"
                   : "border border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-800"
               }`}
             >
               <span className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4" />
+                {quotaStatus?.bonusLockedByReserve && learningMode !== "BONUS" ? (
+                  <Lock className="h-4 w-4 text-amber-600" />
+                ) : (
+                  <Sparkles className="h-4 w-4" />
+                )}
                 โจทย์ Bonus สายอาชีพ
               </span>
               <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                learningMode === "BONUS" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
+                learningMode === "BONUS"
+                  ? "bg-white/20 text-white"
+                  : quotaStatus?.bonusLockedByReserve
+                    ? "bg-amber-100 text-amber-800"
+                    : "bg-slate-100 text-slate-500"
               }`}>
-                {learningMode === "BONUS" ? "เปิด" : "ปิด"}
+                {learningMode === "BONUS" ? "เปิด" : quotaStatus?.bonusLockedByReserve ? "ล็อก 15%" : "ปิด"}
               </span>
             </button>
 
@@ -3590,6 +3753,26 @@ export default function ChatPage() {
             <button
               type="button"
               onClick={() => {
+                setIsAssignmentsDrawerOpen(true);
+                setIsSidebarOpen(false);
+              }}
+              className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-white hover:text-indigo-700"
+            >
+              <span className="inline-flex items-center gap-2.5">
+                <ClipboardList className="h-4 w-4 text-indigo-600" />
+                งานที่ได้รับมอบหมาย
+              </span>
+              {pendingAssignmentCount > 0 && (
+                <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-amber-950">
+                  {pendingAssignmentCount} รอส่ง
+                </span>
+              )}
+            </button>
+          )}
+          {canChat && (
+            <button
+              type="button"
+              onClick={() => {
                 void requestDocuments();
                 setIsSidebarOpen(false);
               }}
@@ -3608,6 +3791,19 @@ export default function ChatPage() {
                   ยังไม่มีไฟล์
                 </span>
               ) : null}
+            </button>
+          )}
+          {authUser?.role === "STUDENT" && (
+            <button
+              type="button"
+              onClick={() => {
+                void openParentLinkModal();
+                setIsSidebarOpen(false);
+              }}
+              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-white hover:text-teal-700"
+            >
+              <HeartHandshake className="h-4 w-4 text-teal-600" />
+              เชื่อมบัญชีผู้ปกครอง (PDPA)
             </button>
           )}
           {authUser && (
@@ -4795,6 +4991,12 @@ export default function ChatPage() {
             onChange={handleSelectPhoto}
           />
 
+          {canChat && !activeArchive && quotaStatus && (quotaStatus.warning80 || quotaStatus.bonusLockedByReserve || quotaStatus.reviewModeOnly || quotaStatus.hasParentPremium) && (
+            <div className="mx-auto mb-2 max-w-3xl">
+              <QuotaStatusBanner quota={quotaStatus} compact />
+            </div>
+          )}
+
           {canChat && !activeArchive && learningMode === "BONUS" && (
             <div className="mx-auto mb-2 max-w-3xl rounded-2xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 shadow-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -5268,6 +5470,151 @@ export default function ChatPage() {
             }
           }}
         />
+      )}
+
+      {isAssignmentsDrawerOpen && classroomId && (
+        <StudentAssignmentsDrawer
+          classroomId={classroomId}
+          subjectName={config.subjectName}
+          apiUrl={API_URL}
+          authFetch={authFetch}
+          onClose={() => {
+            setIsAssignmentsDrawerOpen(false);
+            void refreshRoomAssignmentsAndQuota(classroomId);
+          }}
+          onAskTutorAboutAssignment={(title, description) => {
+            setIsAssignmentsDrawerOpen(false);
+            const detail = description?.trim() ? ` (${description.trim().slice(0, 180)})` : "";
+            void sendMessage(
+              `ครูมอบหมายงาน "${title}"${detail} ช่วยแนะนำแนวคิดและแตกขั้นตอนการทำทีละขั้นแบบไม่เฉลยคำตอบให้หน่อยครับ`,
+              { modeOverride: "NORMAL", includePendingImage: false },
+            );
+          }}
+        />
+      )}
+
+      {isParentLinkModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="parent-link-modal-title"
+          className="animate-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+          onMouseDown={(e) => { if (e.target === e.currentTarget) setIsParentLinkModalOpen(false); }}
+        >
+          <div className="animate-modal-pop max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-slate-200 bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl sm:pb-0">
+            <div className="flex items-center justify-between border-b border-slate-100 bg-teal-50/70 px-5 py-4">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-teal-600 text-white">
+                  <HeartHandshake className="h-4 w-4" />
+                </span>
+                <div>
+                  <h2 id="parent-link-modal-title" className="text-sm font-extrabold text-slate-900">
+                    เชื่อมบัญชีผู้ปกครอง (PDPA)
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    แชร์รหัสเชิญให้ผู้ปกครองติดตามพัฒนาการและคะแนนงาน
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsParentLinkModalOpen(false)}
+                className="rounded-xl p-1.5 text-slate-400 hover:bg-white hover:text-slate-700"
+                aria-label="ปิด"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4 p-5 text-xs">
+              <div className="rounded-2xl border border-teal-200 bg-teal-50/60 p-3 text-[11px] leading-5 text-teal-900">
+                <p className="flex items-center gap-1.5 font-bold">
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-teal-600" />
+                  การคุ้มครองความเป็นส่วนตัวตาม พ.ร.บ. PDPA
+                </p>
+                <p className="mt-1">
+                  {parentLinkData?.pdpaNotice || "ผู้ปกครองจะเห็นเฉพาะความคืบหน้า คะแนนงาน และโควตาเรียน ไม่สามารถเปิดดูประวัติแชตส่วนตัวกับพี่ LZ หรือครูได้"}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+                <p className="font-bold text-slate-700">รหัสเชิญผู้ปกครอง (Invite Code)</p>
+                {parentLinkData?.inviteCode ? (
+                  <div className="mt-2 flex items-center gap-2">
+                    <span className="flex-1 rounded-xl border border-teal-200 bg-white px-3 py-2 text-center font-mono text-base font-extrabold tracking-widest text-teal-800">
+                      {parentLinkData.inviteCode}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(parentLinkData.inviteCode).then(() => {
+                          setCopiedInviteCode(true);
+                          window.setTimeout(() => setCopiedInviteCode(false), 2000);
+                        }).catch(() => undefined);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl bg-teal-600 px-3 py-2 text-xs font-bold text-white hover:bg-teal-700"
+                    >
+                      {copiedInviteCode ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copiedInviteCode ? "คัดลอกแล้ว" : "คัดลอก"}
+                    </button>
+                  </div>
+                ) : (
+                  <p className="mt-1 text-slate-500">ยังไม่มีรหัสเชิญที่รอใช้งาน กดสร้างรหัสเชิญใหม่ได้ทันที</p>
+                )}
+                <button
+                  type="button"
+                  disabled={parentLinkBusy}
+                  onClick={() => void generateParentInviteCode()}
+                  className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-teal-300 bg-white px-3 py-2 text-xs font-bold text-teal-800 hover:bg-teal-50 disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${parentLinkBusy ? "animate-spin" : ""}`} />
+                  {parentLinkData?.inviteCode ? "รีเฟรช / สร้างรหัสเชิญ" : "สร้างรหัสเชิญ LZP-XXXXXX"}
+                </button>
+              </div>
+
+              <div>
+                <p className="mb-2 font-bold text-slate-700">
+                  ผู้ปกครองที่เชื่อมต่ออยู่ ({parentLinkData?.linkedParents.length ?? 0})
+                </p>
+                {!parentLinkData || parentLinkData.linkedParents.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-slate-200 px-3 py-4 text-center text-slate-400">
+                    ยังไม่มีบัญชีผู้ปกครองเชื่อมต่อ
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {parentLinkData.linkedParents.map((item) => (
+                      <div key={item.linkId} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="truncate font-bold text-slate-800">{item.parentName}</span>
+                            {item.parentPremiumActive && (
+                              <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800">
+                                Premium +30
+                              </span>
+                            )}
+                          </div>
+                          {item.linkedAt && (
+                            <p className="text-[10px] text-slate-400">
+                              เชื่อมเมื่อ {new Date(item.linkedAt).toLocaleDateString("th-TH")}
+                            </p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={revokingLinkId === item.linkId}
+                          onClick={() => void revokeParentLinkById(item.linkId)}
+                          className="shrink-0 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-45"
+                        >
+                          {revokingLinkId === item.linkId ? "กำลังยกเลิก…" : "ยกเลิกสิทธิ์"}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       {isMasteryCelebrationOpen && (

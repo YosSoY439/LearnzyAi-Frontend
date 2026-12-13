@@ -471,11 +471,14 @@ export default function SchoolPage() {
         deletedChatMessages?: number;
         deletedTeacherMessages?: number;
         anonymizedActivities?: number;
+        anonymizedSubmissions?: number;
+        deletedQuotaRecords?: number;
+        deactivatedExpiredLicenses?: number;
         message?: string;
       }>(res);
       if (!res.ok) throw new Error(data.message || "ปิดปีการศึกษาและลบข้อมูล PDPA ไม่สำเร็จ");
       setNotice(
-        `ปิดปีการศึกษาตาม PDPA สำเร็จ: ลบประวัติแชต ${data.deletedChatMessages ?? 0} ข้อความ, ข้อความครู ${data.deletedTeacherMessages ?? 0} ข้อความ และตัดข้อมูลระบุตัวตน ${data.anonymizedActivities ?? 0} รายการ`,
+        `ปิดปีการศึกษาตาม PDPA สำเร็จ: ลบประวัติแชต ${data.deletedChatMessages ?? 0} ข้อความ, ข้อความครู ${data.deletedTeacherMessages ?? 0} ข้อความ, ตัดข้อมูลระบุตัวตนกิจกรรม ${data.anonymizedActivities ?? 0} รายการ, งานส่ง ${data.anonymizedSubmissions ?? 0} ชิ้น, ลบโควตา ${data.deletedQuotaRecords ?? 0} รายการ และปิดสิทธิ์สื่อหมดอายุ ${data.deactivatedExpiredLicenses ?? 0} รายการ`,
       );
       setConfirmPdpaArchive(false);
     } catch (cause) {

@@ -5,9 +5,9 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import Image from "next/image";
 import {
-  ArrowLeft, Award, BarChart3, Bell, BookOpen, Brain, Camera, Check, CheckCheck, ChevronLeft, ChevronRight, ClipboardList, Clock3,
+  ArrowLeft, Award, BarChart3, Bell, BookOpen, Brain, Camera, Check, CheckCheck, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardList, Clock3,
   Download, Eye, FileText, HelpCircle, Image as ImageIcon, Loader2, LogIn, LogOut, MessageCircle, MessageSquareText,
-  Mic, MoreHorizontal, Paperclip, PencilLine, Plus, RefreshCw, School, Search, Send, ShieldAlert, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, Undo2, UploadCloud, UserRoundCog, Users, X,
+  Mic, MoreHorizontal, Paperclip, PencilLine, Plus, RefreshCw, School, Search, Send, ShieldAlert, ShieldCheck, SlidersHorizontal, Sparkles, Store, Trash2, Undo2, UploadCloud, UserRoundCog, Users, X, Zap,
 } from "lucide-react";
 import { apiErrorMessage, readJsonSafe } from "@/lib/apiError";
 import { API_URL, authFetch, AuthUser, clearAuthSession, formatNameWithPrefix, getAuthToken, getStoredUser, saveAuthSession } from "@/lib/auth";
@@ -20,6 +20,7 @@ import { GoalItemArtwork, GoalItemData } from "@/components/GoalItemWidget";
 import { LearnZyLoadingCard } from "@/components/LearnZyLoadingCard";
 import { LearnZyMascotAvatar, LearnZyMascotFull } from "@/components/LearnZyMascot";
 import { RichMarkdown } from "@/components/RichMarkdown";
+import type { QuotaStatusData } from "@/components/QuotaStatusBanner";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useFeedback } from "@/components/FeedbackProvider";
 
@@ -29,6 +30,14 @@ const ChatImageLightbox = dynamic(
 );
 const TeacherClassroomManager = dynamic(
   () => import("@/components/TeacherClassroomManager").then((m) => m.TeacherClassroomManager),
+  { ssr: false },
+);
+const TeacherAssignmentsTab = dynamic(
+  () => import("@/components/TeacherAssignmentsTab").then((m) => m.TeacherAssignmentsTab),
+  { ssr: false },
+);
+const TeacherMarketplaceTab = dynamic(
+  () => import("@/components/TeacherMarketplaceTab").then((m) => m.TeacherMarketplaceTab),
   { ssr: false },
 );
 
@@ -190,6 +199,27 @@ const PROGRESS_TOPIC_LABELS: Record<string, string> = {
   "ratio-proportion": "อัตราส่วนและสัดส่วน", algebra: "พีชคณิต", "addition-subtraction": "การบวกและการลบ",
 };
 
+interface StudentQuotaRow {
+  studentId: number;
+  studentName: string;
+  coreTurnsUsed: number;
+  bonusTurnsUsed: number;
+  totalUsed: number;
+  studentLimit: number;
+  extraReserveApproved: number;
+  parentPremiumQuota: number;
+  percent: number;
+  warning80: boolean;
+  bonusLockedByReserve: boolean;
+  reviewModeOnly: boolean;
+  hasParentPremium: boolean;
+}
+
+interface TeacherQuotaState {
+  classroomStatus: QuotaStatusData;
+  students: StudentQuotaRow[];
+}
+
 interface InboxMessage {
   id: number;
   studentId?: number | null;
@@ -294,7 +324,9 @@ export default function TeacherPage() {
   const [classrooms, setClassrooms] = useState<TeacherClassroom[]>([]);
   const [pendingJoinRequestCount, setPendingJoinRequestCount] = useState(0);
   const [selectedStyleId, setSelectedStyleId] = useState<number | null>(null);
-  const [activeTab, setActiveTab] = useState<"chat" | "overview" | "classroom" | "students" | "ai" | "profile">("overview");
+  const [activeTab, setActiveTab] = useState<"chat" | "overview" | "assignments" | "classroom" | "students" | "ai" | "marketplace" | "profile">("overview");
+  const [teacherQuota, setTeacherQuota] = useState<TeacherQuotaState | null>(null);
+  const [approvingStudentId, setApprovingStudentId] = useState<number | null>(null);
   const [profilePrefix, setProfilePrefix] = useState("");
   const [profileDisplayName, setProfileDisplayName] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
@@ -376,6 +408,7 @@ export default function TeacherPage() {
     setActiveChatStudent("");
     setChatAttachment(null);
     setClassSummary(null);
+    setTeacherQuota(null);
     setOralQuizModal(null);
     setEditingDocId(null);
     setAiClassSummaryText("");
@@ -475,9 +508,10 @@ export default function TeacherPage() {
   const loadAnalyticsAndGoals = useCallback(async (roomId: number | null) => {
     if (!isTeacherAuthorized) return;
     const query = roomId ? `?classroomId=${roomId}` : "";
-    const [summaryRes, goalRes] = await Promise.all([
+    const [summaryRes, goalRes, quotaRes] = await Promise.all([
       authFetch(`${API_URL}/teacher/analytics/classroom-summary${query}`),
       authFetch(`${API_URL}/teacher/goal-items${query}`),
+      roomId ? authFetch(`${API_URL}/teacher/quota?classroomId=${roomId}`) : Promise.resolve(null),
     ]);
     if (summaryRes.ok) {
       const summaryData = (await summaryRes.json()) as ClassroomSummaryData;
@@ -486,7 +520,45 @@ export default function TeacherPage() {
     if (goalRes.ok) {
       setGoalItems((await goalRes.json()) as GoalItemData[]);
     }
+    if (quotaRes && quotaRes.ok) {
+      const quotaData = await readJsonSafe<TeacherQuotaState>(quotaRes);
+      if (quotaData.classroomStatus) {
+        setTeacherQuota({
+          classroomStatus: quotaData.classroomStatus,
+          students: Array.isArray(quotaData.students) ? quotaData.students : [],
+        });
+      }
+    } else if (!roomId) {
+      setTeacherQuota(null);
+    }
   }, [isTeacherAuthorized]);
+
+  const handleApproveStudentQuota = async (studentId: number, studentName: string) => {
+    if (!classroomId || approvingStudentId === studentId) return;
+    setApprovingStudentId(studentId);
+    setError("");
+    try {
+      const res = await authFetch(`${API_URL}/teacher/quota/approve-reserve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ classroomId, studentId, extraTurns: 5 }),
+      });
+      const updatedRow = await readJsonSafe<StudentQuotaRow & { message?: string; error?: string }>(res);
+      if (!res.ok || typeof updatedRow.studentId !== "number") {
+        throw new Error(updatedRow.message || updatedRow.error || "อนุมัติโควตาเสริมไม่สำเร็จ");
+      }
+      const nextRow = updatedRow as StudentQuotaRow;
+      setTeacherQuota((prev) => (prev ? {
+        ...prev,
+        students: prev.students.map((row) => (row.studentId === studentId ? nextRow : row)),
+      } : prev));
+      setNotice(`อนุมัติโควตาเสริม +5 รอบให้ "${studentName}" เรียบร้อยแล้ว`);
+    } catch (cause) {
+      setError(apiErrorMessage(cause, "อนุมัติโควตาเสริมไม่สำเร็จ", API_URL));
+    } finally {
+      setApprovingStudentId(null);
+    }
+  };
 
   const applyInboxSnapshot = useCallback((rawMessages: InboxMessage[], roomKey: number | null) => {
     const clean = rawMessages.filter((m) => !(m.messageText || "").startsWith("ขอเปิดดูเอกสารประกอบการเรียน:"));
@@ -1696,6 +1768,17 @@ export default function TeacherPage() {
               </button>
               <button
                 type="button"
+                onClick={() => { setActiveTab("assignments"); setError(""); setNotice(""); }}
+                className={`flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-left text-xs font-bold transition ${activeTab === "assignments" ? "cosmo-sidebar-item-active" : "cosmo-sidebar-item"
+                  }`}
+              >
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <ClipboardCheck className="h-4 w-4 shrink-0" />
+                  <span className="truncate">มอบหมายงาน & ตรวจงาน</span>
+                </span>
+              </button>
+              <button
+                type="button"
                 onClick={() => { setActiveTab("classroom"); setError(""); setNotice(""); }}
                 className={`flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-left text-xs font-bold transition ${activeTab === "classroom" ? "cosmo-sidebar-item-active" : "cosmo-sidebar-item"
                   }`}
@@ -1748,6 +1831,17 @@ export default function TeacherPage() {
               </button>
               <button
                 type="button"
+                onClick={() => { setActiveTab("marketplace"); setError(""); setNotice(""); }}
+                className={`flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-left text-xs font-bold transition ${activeTab === "marketplace" ? "cosmo-sidebar-item-active" : "cosmo-sidebar-item"
+                  }`}
+              >
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <Store className="h-4 w-4 shrink-0" />
+                  <span className="truncate">คลังสื่อการสอน</span>
+                </span>
+              </button>
+              <button
+                type="button"
                 onClick={openProfileTab}
                 className={`flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-left text-xs font-bold transition ${activeTab === "profile" ? "cosmo-sidebar-item-active" : "cosmo-sidebar-item"
                   }`}
@@ -1776,6 +1870,23 @@ export default function TeacherPage() {
 
           {/* พื้นที่เนื้อหาหลักตามเมนูที่เลือก */}
           <div className="min-w-0">
+
+            {activeTab === "assignments" && (
+              <div className="animate-card-rise">
+                <TeacherAssignmentsTab classroomId={classroomId} apiUrl={API_URL} authFetch={authFetch} />
+              </div>
+            )}
+
+            {activeTab === "marketplace" && (
+              <div className="animate-card-rise">
+                <TeacherMarketplaceTab
+                  classroomId={classroomId}
+                  documents={courseDocuments.map((doc) => ({ id: doc.id, fileName: doc.fileName }))}
+                  apiUrl={API_URL}
+                  authFetch={authFetch}
+                />
+              </div>
+            )}
 
             {activeTab === "classroom" && (
               <div className="animate-card-rise">
@@ -1972,6 +2083,117 @@ export default function TeacherPage() {
                 </button>
               </section>
             ))}
+
+            {activeTab === "overview" && teacherQuota && (() => {
+              const roomQ = teacherQuota.classroomStatus;
+              const roomPct = Math.min(100, Math.max(0, Math.round(roomQ.classroomPercent)));
+              const roomBarTone = roomQ.reviewModeOnly
+                ? "bg-rose-500"
+                : roomQ.bonusLockedByReserve || roomQ.warning80
+                  ? "bg-amber-500"
+                  : "bg-teal-600";
+              return (
+                <section className="animate-card-rise mb-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+                        <Zap className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <h2 className="text-sm font-bold text-slate-900">โควตา AI ประจำวันของห้องเรียน & รายบุคคล</h2>
+                        <p className="text-xs text-slate-500">
+                          เตือนอัตโนมัติที่ 80%, สงวน 15% สุดท้ายสำหรับงานหลักที่ 85% และเปิดโหมดทบทวนสไลด์เมื่อครบ 100%
+                        </p>
+                      </div>
+                    </div>
+                    <span className={`rounded-full px-3 py-1 text-xs font-bold ${
+                      roomQ.reviewModeOnly
+                        ? "bg-rose-100 text-rose-800"
+                        : roomQ.bonusLockedByReserve || roomQ.warning80
+                          ? "bg-amber-100 text-amber-900"
+                          : "bg-teal-50 text-teal-800"
+                    }`}>
+                      ทั้งห้อง {roomQ.classroomUsed}/{roomQ.classroomLimit} รอบ ({roomPct}%)
+                    </span>
+                  </div>
+
+                  <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
+                    <div className={`h-full rounded-full transition-all duration-300 ${roomBarTone}`} style={{ width: `${roomPct}%` }} />
+                  </div>
+                  {roomQ.notice && (
+                    <p className="mt-2 text-xs font-semibold text-amber-800">{roomQ.notice}</p>
+                  )}
+
+                  {teacherQuota.students.length === 0 ? (
+                    <p className="mt-3 text-xs text-slate-400">ยังไม่มีข้อมูลการใช้งานโควตา AI ของนักเรียนในวันนี้</p>
+                  ) : (
+                    <div className="mt-4 overflow-x-auto">
+                      <table className="w-full min-w-[540px] border-collapse text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-slate-200 text-[11px] font-bold text-slate-500">
+                            <th className="py-2 pr-3">นักเรียน</th>
+                            <th className="py-2 pr-3">ใช้ไปวันนี้ (หลัก / Bonus)</th>
+                            <th className="py-2 pr-3">สถานะ</th>
+                            <th className="py-2 text-right">การจัดการ</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {teacherQuota.students.map((row) => (
+                            <tr key={row.studentId} className="hover:bg-slate-50/70">
+                              <td className="py-2.5 pr-3 font-semibold text-slate-800">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span>{row.studentName || `นักเรียน #${row.studentId}`}</span>
+                                  {row.hasParentPremium && (
+                                    <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                                      Parent Premium +{row.parentPremiumQuota}
+                                    </span>
+                                  )}
+                                  {row.extraReserveApproved > 0 && (
+                                    <span className="rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-800">
+                                      ครูเสริม +{row.extraReserveApproved}
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="py-2.5 pr-3 text-slate-600">
+                                <span className="font-bold text-slate-900">{row.totalUsed}/{row.studentLimit}</span>{" "}
+                                <span className="text-[11px] text-slate-400">({row.coreTurnsUsed} หลัก · {row.bonusTurnsUsed} Bonus)</span>
+                              </td>
+                              <td className="py-2.5 pr-3">
+                                <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  row.reviewModeOnly
+                                    ? "bg-rose-100 text-rose-800"
+                                    : row.bonusLockedByReserve || row.warning80
+                                      ? "bg-amber-100 text-amber-900"
+                                      : "bg-emerald-50 text-emerald-700"
+                                }`}>
+                                  {row.reviewModeOnly ? "โหมดทบทวน 100%" : row.bonusLockedByReserve ? `ล็อก Bonus (${row.percent}%)` : `${row.percent}%`}
+                                </span>
+                              </td>
+                              <td className="py-2.5 text-right">
+                                <button
+                                  type="button"
+                                  disabled={approvingStudentId === row.studentId}
+                                  onClick={() => void handleApproveStudentQuota(row.studentId, row.studentName)}
+                                  className="inline-flex items-center gap-1 rounded-xl border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-bold text-teal-800 transition hover:bg-teal-100 disabled:opacity-45"
+                                >
+                                  {approvingStudentId === row.studentId ? (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <Plus className="h-3 w-3" />
+                                  )}
+                                  อนุมัติโควตาเสริม +5
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </section>
+              );
+            })()}
 
             {/* ตั้งค่าระดับการให้คำใบ้ (Scaffolding Level) กติกาเฉพาะวิชา คาแรกเตอร์ และเอกสารสอน */}
             {activeTab === "ai" && (
@@ -3718,14 +3940,16 @@ export default function TeacherPage() {
       {/* แถบเมนูล่างสไตล์แอปมือถือสำหรับหลังบ้านครู (< lg) */}
       <nav
         aria-label="เมนูหลักมือถือหลังบ้านครู"
-        className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 px-1 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden"
+        className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-30 flex items-center overflow-x-auto px-1 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden"
       >
         {[
           { id: "chat" as const, label: "แชต", icon: MessageCircle, badge: totalUnreadCount > 0 ? totalUnreadCount : 0, badgeTone: "bg-rose-500 text-white" },
           { id: "overview" as const, label: "ภาพรวม", icon: BarChart3, badge: 0, badgeTone: "" },
+          { id: "assignments" as const, label: "งาน", icon: ClipboardCheck, badge: 0, badgeTone: "" },
           { id: "classroom" as const, label: "ห้องเรียน", icon: Users, badge: pendingJoinRequestCount, badgeTone: "bg-amber-400 text-amber-950" },
           { id: "students" as const, label: "นักเรียน", icon: ShieldAlert, badge: 0, badgeTone: "" },
           { id: "ai" as const, label: "AI/ไฟล์", icon: Sparkles, badge: 0, badgeTone: "" },
+          { id: "marketplace" as const, label: "คลังสื่อ", icon: Store, badge: 0, badgeTone: "" },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -3743,7 +3967,7 @@ export default function TeacherPage() {
                 setError("");
                 setNotice("");
               }}
-              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition ${
+              className={`relative flex min-w-[3.25rem] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition ${
                 active ? "text-teal-700" : "text-slate-500"
               }`}
             >
