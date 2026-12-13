@@ -1084,6 +1084,7 @@ export default function ChatPage() {
   const [profileDraft, setProfileDraft] = useState<StudentProfile>(defaultStudentProfile);
   const [careerDraft, setCareerDraft] = useState("");
   const [styleDraft, setStyleDraft] = useState("");
+  const [personaSummaryDraft, setPersonaSummaryDraft] = useState("");
   const [activity, setActivity] = useState<StudentActivity>(defaultActivity);
   const [topicProgress, setTopicProgress] = useState<TopicProgressMap>({});
   const [otherRoomsMedals, setOtherRoomsMedals] = useState<LessonMedalItem[]>([]);
@@ -1347,8 +1348,9 @@ export default function ChatPage() {
     void Promise.resolve().then(() => {
       setCareerDraft(goalItem?.dreamCareer || "");
       setStyleDraft(goalItem?.learningStyle || "");
+      setPersonaSummaryDraft(goalItem?.personaSummary || "");
     });
-  }, [isProfileEditorOpen, goalItem?.dreamCareer, goalItem?.learningStyle]);
+  }, [isProfileEditorOpen, goalItem?.dreamCareer, goalItem?.learningStyle, goalItem?.personaSummary]);
 
   useEffect(() => {
     if (!authUser || !isChatRestored || !classroomId) return;
@@ -1383,7 +1385,7 @@ export default function ChatPage() {
           messages?: ChatMessage[];
           progressByTopic?: TopicProgressMap;
           activity?: Partial<StudentActivity>;
-          otherRoomsMasteredMedals?: LessonMedalItem[];
+          otherRoomsMasteredMedals?: Array<LessonMedalItem & { topicKey?: string }>;
         }>(res);
         if (cancelled) return;
         // เมื่อกลับมาเข้าเว็บ/เปิดห้องเรียน ให้เริ่มแชตใหม่เสมอ และย้ายประวัติแชตเดิมไปเก็บฝั่งซ้าย (คงความคืบหน้าไว้ครบ)
@@ -1453,10 +1455,16 @@ export default function ChatPage() {
         setTopicProgress(nextProgress);
         setOtherRoomsMedals(
           Array.isArray(data.otherRoomsMasteredMedals)
-            ? data.otherRoomsMasteredMedals.filter(
-                (m): m is LessonMedalItem =>
-                  Boolean(m && typeof m.key === "string" && typeof m.label === "string" && m.label.trim()),
-              )
+            ? data.otherRoomsMasteredMedals
+                .filter(
+                  (m): m is LessonMedalItem & { topicKey?: string } =>
+                    Boolean(m && typeof m.key === "string" && typeof m.label === "string" && m.label.trim()),
+                )
+                .map((m) => ({
+                  key: m.key,
+                  label: (m.topicKey && TOPIC_LABELS[m.topicKey]) || m.label,
+                  ...(m.subjectName ? { subjectName: m.subjectName } : {}),
+                }))
             : [],
         );
         if (data.activity && typeof data.activity === "object" && Object.keys(data.activity).length > 0) {
@@ -1945,10 +1953,12 @@ export default function ChatPage() {
     };
     const nextCareer = careerDraft.trim();
     const nextStyle = styleDraft.trim();
+    const nextSummary = personaSummaryDraft.trim();
     const personaChanged = Boolean(
       classroomId && (
         nextCareer !== (goalItem?.dreamCareer || "").trim() ||
-        nextStyle !== (goalItem?.learningStyle || "").trim()
+        nextStyle !== (goalItem?.learningStyle || "").trim() ||
+        nextSummary !== (goalItem?.personaSummary || "").trim()
       ),
     );
     setStudentProfile(next);
@@ -1985,7 +1995,7 @@ export default function ChatPage() {
         void saveGoalItem(
           goalItem?.targetMajor || "คณะวิทยาศาสตร์ / วิศวกรรมศาสตร์",
           goalItem?.itemTheme || "rocket",
-          { dreamCareer: nextCareer, learningStyle: nextStyle },
+          { dreamCareer: nextCareer, learningStyle: nextStyle, personaSummary: nextSummary },
         ).catch((cause) => {
           setError(apiErrorMessage(cause, "บันทึก Persona ไม่สำเร็จ", API_URL));
         });
@@ -2921,14 +2931,23 @@ export default function ChatPage() {
       if (data.serverProgressByTopic && typeof data.serverProgressByTopic === "object") {
         const nextMap = data.serverProgressByTopic as TopicProgressMap;
         const prevMap = topicProgressRef.current;
-        const newlyMasteredEntry = Object.entries(nextMap).find(([k, v]) => v === 100 && (prevMap[k] ?? 0) < 100);
+        const newlyMasteredEntries = Object.entries(nextMap).filter(([k, v]) => v === 100 && (prevMap[k] ?? 0) < 100);
+        const preferredTopicKey =
+          (typeof data.detectedTopicKey === "string" && data.detectedTopicKey.trim()) || serverActiveTopic?.key;
+        const newlyMasteredEntry =
+          (preferredTopicKey && preferredTopicKey !== GENERAL_TOPIC.key && !preferredTopicKey.startsWith("subject-")
+            ? newlyMasteredEntries.find(([k]) => k === preferredTopicKey)
+            : undefined)
+          || newlyMasteredEntries.find(([k]) => k !== GENERAL_TOPIC.key && !k.startsWith("subject-"))
+          || (preferredTopicKey ? newlyMasteredEntries.find(([k]) => k === preferredTopicKey) : undefined)
+          || newlyMasteredEntries[0];
         reachedMastery = Boolean(newlyMasteredEntry);
         topicProgressRef.current = nextMap;
         setTopicProgress(nextMap);
         if (newlyMasteredEntry) {
           const masteredKey = newlyMasteredEntry[0];
           const masteredLabel = TOPIC_LABELS[masteredKey]
-            || (masteredKey === GENERAL_TOPIC.key
+            || (masteredKey === GENERAL_TOPIC.key || masteredKey === "general-subject"
               ? config.subjectName
               : masteredKey.startsWith("lesson-")
                 ? masteredKey.slice(7).replace(/-/g, " ")
@@ -3381,6 +3400,7 @@ export default function ChatPage() {
     .filter(([, value]) => typeof value === "number" && Number.isFinite(value) && value > 0)
     .sort((a, b) => b[1] - a[1]);
 
+  const activeEnrolledRoom = classroomId ? classrooms.find((room) => room.id === classroomId) || null : null;
   let progressLabel = currentTopic.turnCount ? currentTopic.label : "พร้อมเริ่มเรียน";
   let progress = topicProgress[currentTopic.key] ?? 0;
 
@@ -3391,7 +3411,7 @@ export default function ChatPage() {
   } else if (progress === 0 && progressEntries.length > 0) {
     const [topKey, topValue] = progressEntries[0];
     progressLabel = TOPIC_LABELS[topKey]
-      || (topKey === GENERAL_TOPIC.key ? config.subjectName : topKey.startsWith("lesson-") ? topKey.slice(7).replace(/-/g, " ") : topKey);
+      || (topKey === GENERAL_TOPIC.key || topKey === "general-subject" ? config.subjectName : topKey.startsWith("lesson-") ? topKey.slice(7).replace(/-/g, " ") : topKey);
     progress = topValue;
   }
   const allTopicEntries: TopicProgressEntry[] = Object.entries(topicProgress)
@@ -3400,7 +3420,7 @@ export default function ChatPage() {
     .map(([key, value]) => ({
       key,
       label: TOPIC_LABELS[key]
-        || (key === GENERAL_TOPIC.key ? config.subjectName : key.startsWith("lesson-") ? key.slice(7).replace(/-/g, " ") : key),
+        || (key === GENERAL_TOPIC.key || key === "general-subject" ? config.subjectName : key.startsWith("lesson-") ? key.slice(7).replace(/-/g, " ") : key),
       value: Math.max(0, Math.min(100, Math.round(value))),
     }));
   const masteredTopicEntries = allTopicEntries.filter((entry) => entry.value >= 100);
@@ -3436,7 +3456,6 @@ export default function ChatPage() {
   const teacherDisplay = (config.teacherName || "ครูประจำวิชา").trim();
   const unreadFromTeacherCount = teacherMessages.filter((m) => m.sender === "TEACHER" && !m.unsent && !m.readAt).length;
   const lastStudentSentMessageId = [...teacherMessages].reverse().find((m) => m.sender === "STUDENT" && !m.unsent)?.id ?? null;
-  const activeEnrolledRoom = classroomId ? classrooms.find((room) => room.id === classroomId) || null : null;
   const canChat = Boolean(authUser && activeEnrolledRoom);
   const activeBackdropSubject = canChat ? (activeEnrolledRoom?.subjectName || config.subjectName) : "";
 
@@ -5678,12 +5697,19 @@ export default function ChatPage() {
                         คุยถาม-ตอบสร้าง Persona กับพี่ LZ
                       </button>
                     </div>
-                    {goalItem?.personaSummary?.trim() && (
-                      <div className="rounded-xl border border-teal-200 bg-teal-50/70 px-3 py-2 text-[11px] text-teal-950">
-                        <span className="font-bold text-teal-800">บุคลิก &amp; Persona ที่บันทึกไว้: </span>
-                        {goalItem.personaSummary}
-                      </div>
-                    )}
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700">
+                        สรุปบุคลิก &amp; Persona (พี่ LZ ใช้ปรับสไตล์การคุย)
+                        <textarea
+                          value={personaSummaryDraft}
+                          onChange={(e) => setPersonaSummaryDraft(e.target.value)}
+                          rows={2}
+                          maxLength={300}
+                          placeholder="เช่น ชอบเรียนผ่านตัวอย่างเกม เข้าใจเร็วเมื่อค่อย ๆ ไล่ทีละขั้น"
+                          className="mt-1 w-full resize-none rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-indigo-400"
+                        />
+                      </label>
+                    </div>
 
                     <div>
                       <label className="block text-xs font-semibold text-slate-700">
@@ -5757,6 +5783,7 @@ export default function ChatPage() {
           achievements={achievements}
           goalItem={goalItem}
           otherRoomsMedals={otherRoomsMedals}
+          earnedLessonMedals={earnedLessonMedals}
           comboStreak={comboStreak}
           bestCombo={bestCombo}
           selfSolvedCount={activity.selfSolvedCount}
@@ -5784,6 +5811,7 @@ export default function ChatPage() {
             setGoalItem(updated);
             setCareerDraft(updated.dreamCareer || "");
             setStyleDraft(updated.learningStyle || "");
+            setPersonaSummaryDraft(updated.personaSummary || "");
             setShowPersonaModal(false);
             setGoalBanner(updated.notice || "บันทึก Persona ประจำตัวเรียบร้อยแล้ว");
             if (startBonus) {

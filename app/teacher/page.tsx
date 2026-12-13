@@ -273,7 +273,8 @@ const SCAFFOLDING_OPTIONS = [
   { level: 3, title: "ระดับ 3 · ชี้จุดผิด + ใบ้เจาะจง (ดูแลใกล้ชิด)", desc: "ช่วยชี้ตำแหน่งแนวคิดที่คลาดเคลื่อนและแตกขั้นตอนย่อย แต่ยังคงไม่เฉลยคำตอบสุดท้าย" },
 ];
 
-function topicLabel(key: string) {
+function topicLabel(key: string, subjectFallback?: string) {
+  if (key === "general-subject") return subjectFallback || "ภาพรวมรายวิชา";
   return PROGRESS_TOPIC_LABELS[key] || (key.startsWith("lesson-") ? key.slice(7).replace(/-/g, " ") : key);
 }
 
@@ -1508,7 +1509,7 @@ export default function TeacherPage() {
     : undefined;
   const activeStudentTopics = activeStudent
     ? Object.entries(activeStudent.progressByTopic || {})
-      .filter(([key]) => key in PROGRESS_TOPIC_LABELS || key.startsWith("lesson-"))
+      .filter(([key, val]) => Boolean(key.trim()) && typeof val === "number" && Number.isFinite(val))
       .sort((left, right) => right[1] - left[1])
     : [];
   const activeStudentHasPrev = activeIndex > 0;
@@ -2057,7 +2058,7 @@ export default function TeacherPage() {
                               key={item.topicKey}
                               className="inline-flex items-center gap-1 rounded-full border border-rose-300 bg-white px-2.5 py-0.5 text-[11px] font-bold text-rose-800"
                             >
-                              {topicLabel(item.topicKey)} · {item.averageProgress}%
+                              {topicLabel(item.topicKey, subjectName)} · {item.averageProgress}%
                             </span>
                           ))}
                         </div>
@@ -2070,7 +2071,7 @@ export default function TeacherPage() {
                         {classSummary.topicOverview.slice(0, 6).map((topic) => (
                           <div key={topic.topicKey}>
                             <div className="mb-1 flex justify-between text-xs">
-                              <span className="font-medium text-slate-700">{topicLabel(topic.topicKey)} <span className="text-slate-400">({topic.studentCount} คน)</span></span>
+                              <span className="font-medium text-slate-700">{topicLabel(topic.topicKey, subjectName)} <span className="text-slate-400">({topic.studentCount} คน)</span></span>
                               <span className={`font-bold ${topic.averageProgress < 50 ? "text-rose-600" : "text-indigo-700"}`}>{topic.averageProgress}%</span>
                             </div>
                             <div className="h-2 overflow-hidden rounded-full bg-slate-100">
@@ -2624,8 +2625,9 @@ export default function TeacherPage() {
                               ? Math.round(topicValues.reduce((sum, val) => sum + val, 0) / topicValues.length)
                               : 0;
                             const masteredLabels = Object.entries(item.progressByTopic || {})
-                              .filter(([, val]) => val >= 100)
-                              .map(([key]) => topicLabel(key));
+                              .filter(([key, val]) => Boolean(key.trim()) && typeof val === "number" && Number.isFinite(val) && val >= 100)
+                              .sort((left, right) => right[1] - left[1])
+                              .map(([key]) => topicLabel(key, subjectName));
                             const goal = goalItems.find(
                               (g) => (item.studentId != null && (g as { studentId?: number }).studentId === item.studentId) || g.studentName === item.studentName,
                             );
@@ -2774,8 +2776,9 @@ export default function TeacherPage() {
 
                         {(() => {
                           const activeMasteredLabels = Object.entries(activeStudent.progressByTopic || {})
-                            .filter(([, v]) => v >= 100)
-                            .map(([k]) => topicLabel(k));
+                            .filter(([k, v]) => Boolean(k.trim()) && typeof v === "number" && Number.isFinite(v) && v >= 100)
+                            .sort((left, right) => right[1] - left[1])
+                            .map(([key]) => ({ key, label: topicLabel(key, subjectName) }));
                           if (!activeStudentGoal && activeMasteredLabels.length === 0) return null;
                           return (
                             <div className="mb-4 flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
@@ -2793,13 +2796,13 @@ export default function TeacherPage() {
                                   {activeStudentGoal && (
                                     <p className="text-xs font-bold text-indigo-900">ไอเทมเป้าหมาย: {activeStudentGoal.stageTitle} ({activeStudentGoal.xp} XP)</p>
                                   )}
-                                  {activeMasteredLabels.map((label) => (
+                                  {activeMasteredLabels.map((badge) => (
                                     <span
-                                      key={label}
+                                      key={badge.key}
                                       className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-950"
                                     >
                                       <span aria-hidden="true">🏅</span>
-                                      <span>{label} 100%</span>
+                                      <span>{badge.label} 100%</span>
                                     </span>
                                   ))}
                                   {activeStudentGoal?.dreamCareer && (
@@ -2983,7 +2986,7 @@ export default function TeacherPage() {
                               {activeStudentTopics.map(([key, value]) => (
                                 <div key={key}>
                                   <div className="mb-1 flex items-center justify-between gap-2 text-xs">
-                                    <span className="truncate font-medium text-slate-700">{topicLabel(key)}</span>
+                                    <span className="truncate font-medium text-slate-700">{topicLabel(key, subjectName)}</span>
                                     <span className="shrink-0 font-bold text-indigo-700">{value}%</span>
                                   </div>
                                   <div className="h-2 overflow-hidden rounded-full bg-slate-100">
@@ -3067,7 +3070,7 @@ export default function TeacherPage() {
                                           <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-amber-800">สุ่มปรับโจทย์</span>
                                         )}
                                         {msg.topicKey && (
-                                          <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-slate-600">{topicLabel(msg.topicKey)}</span>
+                                          <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-slate-600">{topicLabel(msg.topicKey, subjectName)}</span>
                                         )}
                                         {msg.createdAt && (
                                           <span>{new Date(msg.createdAt).toLocaleString("th-TH")}</span>

@@ -157,16 +157,16 @@ export function LessonMedalShelf({
           {medals.map((medal) => (
             <div
               key={medal.key}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-2.5 py-1.5 shadow-2xs"
+              className="inline-flex max-w-full items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-2.5 py-1.5 shadow-2xs"
             >
-              <span className="text-base leading-none" aria-hidden="true">🏅</span>
+              <span className="shrink-0 text-base leading-none" aria-hidden="true">🏅</span>
               <div className="min-w-0">
                 <span className="block truncate text-xs font-extrabold text-slate-900">{medal.label}</span>
                 {showSubjects && medal.subjectName && (
                   <span className="block truncate text-[9px] font-semibold text-slate-500">{medal.subjectName}</span>
                 )}
               </div>
-              <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-extrabold text-emerald-800">
+              <span className="shrink-0 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-extrabold text-emerald-800">
                 100%
               </span>
             </div>
@@ -399,6 +399,7 @@ export function ProgressHubModal({
   achievements,
   goalItem,
   otherRoomsMedals = [],
+  earnedLessonMedals,
   comboStreak,
   bestCombo,
   selfSolvedCount,
@@ -415,6 +416,7 @@ export function ProgressHubModal({
   achievements: AchievementItem[];
   goalItem: GoalItemData | null;
   otherRoomsMedals?: LessonMedalItem[];
+  earnedLessonMedals?: LessonMedalItem[];
   comboStreak: number;
   bestCombo: number;
   selfSolvedCount: number;
@@ -442,11 +444,11 @@ export function ProgressHubModal({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && !saving) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, saving]);
 
   const unlockedCount = achievements.filter((a) => a.unlocked).length;
   const masteredTopics = topics.filter((t) => t.value >= 100).length;
@@ -477,7 +479,7 @@ export function ProgressHubModal({
       className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4"
       role="presentation"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget && !saving) onClose();
       }}
     >
       <section
@@ -504,8 +506,9 @@ export function ProgressHubModal({
             </div>
             <button
               type="button"
+              disabled={saving}
               onClick={onClose}
-              className="rounded-xl p-2 text-slate-500 transition hover:bg-slate-100"
+              className="rounded-xl p-2 text-slate-500 transition hover:bg-slate-100 disabled:opacity-40"
               aria-label="ปิด"
             >
               <X className="h-4 w-4" />
@@ -677,10 +680,12 @@ export function ProgressHubModal({
           {activeTab === "achievements" && (
             <div className="space-y-3">
               <LessonMedalShelf
-                medals={[
-                  ...topics.filter((t) => t.value >= 100).map((t) => ({ key: t.key, label: t.label })),
-                  ...otherRoomsMedals,
-                ]}
+                medals={
+                  earnedLessonMedals ?? [
+                    ...topics.filter((t) => t.value >= 100).map((t) => ({ key: t.key, label: t.label })),
+                    ...otherRoomsMedals,
+                  ]
+                }
               />
 
               <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5">
@@ -1029,15 +1034,16 @@ export function CareerPersonaModal({
   const [learningStyle, setLearningStyle] = useState(goalItem?.learningStyle || "");
   const [personaSummary, setPersonaSummary] = useState(goalItem?.personaSummary || "");
   const [readyToSave, setReadyToSave] = useState(Boolean(goalItem?.personaSummary || goalItem?.dreamCareer));
+  const [isFreshInterview, setIsFreshInterview] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && !saving) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, saving]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -1055,6 +1061,7 @@ export function CareerPersonaModal({
     setReadyToSave(false);
     setErrorMsg("");
     setChatInput("");
+    setIsFreshInterview(true);
   };
 
   const sendPersonaTurn = async (text: string) => {
@@ -1069,7 +1076,7 @@ export function CareerPersonaModal({
       const res = await authFetch(`${apiUrl}/student/goal-item/persona-chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ classroomId, messages: nextMessages }),
+        body: JSON.stringify({ classroomId, messages: nextMessages, reset: isFreshInterview }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         reply?: string;
@@ -1114,6 +1121,7 @@ export function CareerPersonaModal({
       }
     } catch (cause) {
       setMessages(messages);
+      setChatInput(trimmed);
       setErrorMsg(cause instanceof Error ? cause.message : "เกิดข้อผิดพลาดในการสนทนา");
     } finally {
       setSending(false);
@@ -1160,7 +1168,7 @@ export function CareerPersonaModal({
       className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/55 p-0 backdrop-blur-[1px] sm:items-center sm:p-4"
       role="presentation"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget && !saving) onClose();
       }}
     >
       <section
@@ -1196,8 +1204,9 @@ export function CareerPersonaModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
-            className="rounded-xl p-2 text-slate-500 transition hover:bg-slate-100"
+            disabled={saving}
+            onClick={() => { if (!saving) onClose(); }}
+            className="rounded-xl p-2 text-slate-500 transition hover:bg-slate-100 disabled:opacity-45"
             aria-label="ปิด"
           >
             <X className="h-4 w-4" />
@@ -1354,7 +1363,7 @@ export function CareerPersonaModal({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              disabled={saving || !canSaveAnyPersona || !classroomId}
+              disabled={sending || saving || !canSaveAnyPersona || !classroomId}
               onClick={() => void handleSavePersona(false)}
               className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-45"
             >
@@ -1362,7 +1371,7 @@ export function CareerPersonaModal({
             </button>
             <button
               type="button"
-              disabled={saving || !canStartBonus || !classroomId}
+              disabled={sending || saving || !canStartBonus || !classroomId}
               onClick={() => void handleSavePersona(true)}
               className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-teal-700 disabled:opacity-45"
             >

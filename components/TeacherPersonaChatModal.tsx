@@ -61,11 +61,11 @@ export function TeacherPersonaChatModal({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && !saving) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, saving]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -139,6 +139,7 @@ export function TeacherPersonaChatModal({
       if (typeof data.readyToSave === "boolean") setReadyToSave(data.readyToSave);
     } catch (cause) {
       setMessages(messages);
+      setChatInput(trimmed);
       setErrorMsg(cause instanceof Error ? cause.message : "เกิดข้อผิดพลาดระหว่างการสัมภาษณ์");
     } finally {
       setSending(false);
@@ -167,7 +168,7 @@ export function TeacherPersonaChatModal({
       className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/55 p-0 backdrop-blur-[1px] sm:items-center sm:p-4"
       role="presentation"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget && !saving) onClose();
       }}
     >
       <section
@@ -203,8 +204,9 @@ export function TeacherPersonaChatModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
-            className="rounded-xl p-2 text-slate-500 transition hover:bg-slate-100"
+            disabled={saving}
+            onClick={() => { if (!saving) onClose(); }}
+            className="rounded-xl p-2 text-slate-500 transition hover:bg-slate-100 disabled:opacity-45"
             aria-label="ปิด"
           >
             <X className="h-4 w-4" />
@@ -336,7 +338,7 @@ export function TeacherPersonaChatModal({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              disabled={saving || !draftPersona.trim()}
+              disabled={sending || saving || !draftPersona.trim()}
               onClick={() => void handleApply(false)}
               className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-45"
             >
@@ -344,7 +346,7 @@ export function TeacherPersonaChatModal({
             </button>
             <button
               type="button"
-              disabled={saving || !draftPersona.trim()}
+              disabled={sending || saving || !draftPersona.trim()}
               onClick={() => void handleApply(true)}
               className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-violet-700 disabled:opacity-45"
             >
