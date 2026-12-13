@@ -728,6 +728,11 @@ export default function TeacherPage() {
       loadAnalyticsAndGoals(activeRoomId),
     ]);
     if (activeRoomId !== classroomIdRef.current) return;
+    if (engagementResponse.status === 401) {
+      clearAuthSession();
+      setAuthUser(null);
+      return;
+    }
     if (engagementResponse.ok) setEngagement((await engagementResponse.json().catch(() => [])) as EngagementItem[]);
   }, [isTeacherAuthorized, loadAnalyticsAndGoals]);
 
@@ -755,6 +760,12 @@ export default function TeacherPage() {
       void authFetch(`${API_URL}/teacher/inbox?classroomId=${roomIdAtMount}`)
         .then(async (res) => {
           if (cancelled || classroomIdRef.current !== roomIdAtMount) return;
+          if (res.status === 401) {
+            cancelled = true;
+            clearAuthSession();
+            setAuthUser(null);
+            return;
+          }
           if (res.status === 403) {
             setInboxPdpaBlocked(true);
             applyInboxSnapshot([], roomIdAtMount);
@@ -771,7 +782,14 @@ export default function TeacherPage() {
       if (activeTab === "classroom") return;
       void authFetch(`${API_URL}/teacher/classrooms/${roomIdAtMount}/students`)
         .then(async (res) => {
-          if (cancelled || !res.ok || classroomIdRef.current !== roomIdAtMount) return;
+          if (cancelled || classroomIdRef.current !== roomIdAtMount) return;
+          if (res.status === 401) {
+            cancelled = true;
+            clearAuthSession();
+            setAuthUser(null);
+            return;
+          }
+          if (!res.ok) return;
           const data = await readJsonSafe<{ pendingRequests?: unknown[] }>(res);
           setPendingJoinRequestCount(Array.isArray(data.pendingRequests) ? data.pendingRequests.length : 0);
         })
@@ -1780,7 +1798,7 @@ export default function TeacherPage() {
           </div>
         </header>
 
-        <div className="grid items-start gap-5 lg:grid-cols-[248px_minmax(0,1fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[248px_minmax(0,1fr)]">
           {/* แถบเมนูด้านข้าง (Sidebar) หลังบ้านครู — ซ่อนบนมือถือเพราะใช้ Bottom Nav ด้านล่างแทน */}
           <aside className="cosmo-sidebar-glass hidden rounded-3xl p-3 lg:sticky lg:top-6 lg:block">
             <p className="cosmo-sidebar-heading mb-2 hidden px-3 text-[11px] font-bold tracking-wide lg:block">
@@ -1924,7 +1942,7 @@ export default function TeacherPage() {
           </aside>
 
           {/* พื้นที่เนื้อหาหลักตามเมนูที่เลือก */}
-          <div className="min-w-0">
+          <div className="min-w-0 w-full overflow-x-hidden">
 
             {activeTab === "assignments" && (
               <div className="animate-card-rise">
@@ -2182,7 +2200,9 @@ export default function TeacherPage() {
                   {teacherQuota.students.length === 0 ? (
                     <p className="mt-3 text-xs text-slate-400">ยังไม่มีข้อมูลการใช้งานโควตา AI ของนักเรียนในวันนี้</p>
                   ) : (
-                    <div className="mt-4 overflow-x-auto">
+                    <>
+                      <p className="mt-3 mb-1.5 text-[11px] text-slate-400 sm:hidden">← เลื่อนซ้าย-ขวาเพื่อดูสถานะและปุ่มอนุมัติ →</p>
+                      <div className="overflow-x-auto">
                       <table className="w-full min-w-[540px] border-collapse text-left text-xs">
                         <thead>
                           <tr className="border-b border-slate-200 text-[11px] font-bold text-slate-500">
@@ -2239,7 +2259,8 @@ export default function TeacherPage() {
                           ))}
                         </tbody>
                       </table>
-                    </div>
+                      </div>
+                    </>
                   )}
                 </section>
               );
@@ -2247,11 +2268,11 @@ export default function TeacherPage() {
 
             {/* ตั้งค่าระดับการให้คำใบ้ (Scaffolding Level) กติกาเฉพาะวิชา คาแรกเตอร์ และเอกสารสอน */}
             {activeTab === "ai" && (
-              <div className="animate-card-rise">
-                <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                  <div className="mb-4 flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-700"><SlidersHorizontal className="h-5 w-5" /></div>
-                    <div>
+              <div className="animate-card-rise min-w-0 w-full">
+                <section className="mb-5 min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                  <div className="mb-4 flex min-w-0 items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700"><SlidersHorizontal className="h-5 w-5" /></div>
+                    <div className="min-w-0">
                       <h2 className="font-bold text-slate-900">ระดับการให้คำใบ้ของ AI (Scaffolding Level) & กติกาประจำวิชา</h2>
                       <p className="text-xs text-slate-500">ควบคุมความเข้มข้นของคำใบ้ที่ AI ส่งให้ผู้เรียนในรายวิชานี้โดยไม่บอกเฉลยทันที</p>
                     </div>
@@ -2302,12 +2323,12 @@ export default function TeacherPage() {
                   </div>
                 </section>
 
-                <div className="grid gap-5 xl:grid-cols-[1.1fr_0.9fr]">
-                  <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                    <div className="mb-4 flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600"><Sparkles className="h-5 w-5" /></div>
-                        <div>
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[1.1fr_0.9fr]">
+                  <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                    <div className="mb-4 flex min-w-0 flex-wrap items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600"><Sparkles className="h-5 w-5" /></div>
+                        <div className="min-w-0">
                           <h2 className="font-bold text-slate-900">เลือกคาแรกเตอร์และสไตล์การสอน</h2>
                           <p className="text-xs text-slate-500">กดที่การ์ดด้านล่างเพื่อดูและเปลี่ยนเป็นสไตล์การสอนอื่น</p>
                         </div>
@@ -2342,23 +2363,23 @@ export default function TeacherPage() {
                           aria-expanded={isStylePickerOpen}
                           className={`cosmo-shimmer-card group w-full rounded-2xl border border-indigo-400 bg-indigo-50/70 p-4 text-left ring-2 ring-indigo-100 transition hover:-translate-y-0.5 hover:border-indigo-500 hover:shadow-lg ${styleSwapKey > 0 ? "animate-style-swap" : ""}`}
                         >
-                          <div className="flex items-center gap-3">
+                          <div className="flex min-w-0 items-center gap-3">
                             <div className={`flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br ${activePreset.color} transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-3`}>
                               <Image src={`/personas/${activePreset.key}.svg`} alt={`รูปคาแรกเตอร์${activePreset.name}`} width={64} height={64} unoptimized className="h-16 w-16 object-cover" />
                             </div>
                             <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <div className="flex flex-wrap items-center gap-2">
+                              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                                <div className="flex min-w-0 flex-wrap items-center gap-2">
                                   <h3 className="font-semibold text-slate-900">{activePreset.name}</h3>
                                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
                                     <Check className="h-3 w-3" />กำลังใช้
                                   </span>
                                 </div>
-                                <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-200 transition group-hover:bg-indigo-600 group-hover:text-white group-hover:shadow-sm">
+                                <span className="inline-flex max-w-full shrink-0 items-center gap-1 rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-200 transition group-hover:bg-indigo-600 group-hover:text-white group-hover:shadow-sm">
                                   เปลี่ยนสไตล์ ({styles.length}) <ChevronRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
                                 </span>
                               </div>
-                              <p className="mt-1 text-xs leading-5 text-slate-600">{activePreset.description}</p>
+                              <p className="mt-1 break-words text-xs leading-5 text-slate-600">{activePreset.description}</p>
                             </div>
                           </div>
                           <p className="mt-3 border-t border-indigo-200/70 pt-3 text-xs leading-5 text-slate-600">{activePreset.instructions}</p>
@@ -2367,11 +2388,11 @@ export default function TeacherPage() {
                     })()}
                   </section>
 
-                  <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50 text-violet-600"><BookOpen className="h-5 w-5" /></div>
-                        <div>
+                  <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                    <div className="mb-5 flex min-w-0 flex-wrap items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600"><BookOpen className="h-5 w-5" /></div>
+                        <div className="min-w-0">
                           <h2 className="font-bold text-slate-900">เอกสารการสอน ( PDF )</h2>
                         </div>
                       </div>
@@ -2496,24 +2517,26 @@ export default function TeacherPage() {
                                   </div>
                                 </div>
                               ) : (
-                                <div className="flex items-center gap-3">
-                                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600"><FileText className="h-5 w-5" /></div>
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex flex-wrap items-center gap-1.5">
-                                      <p className="truncate text-sm font-medium text-slate-800" title={document.fileName}>{document.fileName}</p>
-                                      <span
-                                        className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                          (document.vectorCount ?? 0) > 0
-                                            ? "bg-emerald-100 text-emerald-800"
-                                            : "bg-amber-100 text-amber-800"
-                                        }`}
-                                      >
-                                        Vector {document.vectorCount ?? 0}/{document.chunkCount ?? 0}
-                                      </span>
+                                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600"><FileText className="h-5 w-5" /></div>
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                                        <p className="min-w-0 flex-1 truncate text-sm font-medium text-slate-800" title={document.fileName}>{document.fileName}</p>
+                                        <span
+                                          className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                            (document.vectorCount ?? 0) > 0
+                                              ? "bg-emerald-100 text-emerald-800"
+                                              : "bg-amber-100 text-amber-800"
+                                          }`}
+                                        >
+                                          Vector {document.vectorCount ?? 0}/{document.chunkCount ?? 0}
+                                        </span>
+                                      </div>
+                                      <p className="text-xs text-slate-500">เพิ่มเมื่อ {new Date(document.uploadedAt).toLocaleString("th-TH")}</p>
                                     </div>
-                                    <p className="text-xs text-slate-500">เพิ่มเมื่อ {new Date(document.uploadedAt).toLocaleString("th-TH")}</p>
                                   </div>
-                                  <div className="flex shrink-0 items-center gap-1">
+                                  <div className="flex shrink-0 flex-wrap items-center gap-1">
                                     <button
                                       type="button"
                                       disabled={isBusyDoc}
@@ -2570,13 +2593,13 @@ export default function TeacherPage() {
 
             {/* วินิจฉัยผู้เรียนรายบุคคล + ค้นหาชื่อ/รหัสนักเรียน + เลือกดูทีละคน + วิเคราะห์จุดอ่อน + สุ่มสอบปากเปล่า */}
             {activeTab === "students" && (
-              <section className="animate-card-rise rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><Users className="h-5 w-5" /></div>
-                    <div>
+              <section className="animate-card-rise min-w-0 w-full overflow-x-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <div className="mb-4 flex min-w-0 flex-wrap items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><Users className="h-5 w-5" /></div>
+                    <div className="min-w-0">
                       <h2 className="font-bold text-slate-900">วินิจฉัยพฤติกรรม จุดอ่อนรายบุคคล & สุ่มสอบปากเปล่า ({engagement.length} คนในห้องนี้)</h2>
-                      <p className="text-xs text-slate-500">ค้นหาด้วยชื่อหรือรหัสนักเรียน แล้วเลือกดูรายละเอียดทีละคนทางด้านขวา</p>
+                      <p className="text-xs text-slate-500">ค้นหาด้วยชื่อหรือรหัสนักเรียน แล้วแตะเลือกนักเรียนเพื่อดูรายละเอียด</p>
                     </div>
                   </div>
                 </div>
@@ -2593,7 +2616,7 @@ export default function TeacherPage() {
                     </button>
                   </div>
                 ) : (
-                  <div className="grid items-start gap-4 xl:grid-cols-[290px_minmax(0,1fr)]">
+                  <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[290px_minmax(0,1fr)]">
                     {/* ซ้าย: ช่องค้นหาชื่อ/รหัสนักเรียน + รายชื่อเลือกดูทีละคน (บนมือถือซ่อนเมื่อกำลังดูรายละเอียด) */}
                     <div className={`${mobileShowStudentDetail && activeStudent ? "hidden xl:block" : "block"} rounded-2xl border border-indigo-100 bg-indigo-50/35 p-3`}>
                       <div className="relative">
@@ -2720,8 +2743,8 @@ export default function TeacherPage() {
 
                     {/* ขวา: รายละเอียดการวินิจฉัยของนักเรียนที่เลือกทีละ 1 คน (บนมือถือโชว์เต็มหน้าพร้อมปุ่มกลับรายชื่อ) */}
                     {activeStudent ? (
-                      <div key={activeStudent.id} className={`${mobileShowStudentDetail ? "block" : "hidden xl:block"} animate-card-rise rounded-2xl border border-indigo-100 bg-white p-3.5 shadow-xs sm:p-5`}>
-                        <div className="mb-3 flex items-center justify-between gap-2 xl:hidden">
+                      <div key={activeStudent.id} className={`${mobileShowStudentDetail ? "block" : "hidden xl:block"} animate-card-rise min-w-0 w-full max-w-full overflow-x-hidden rounded-2xl border border-indigo-100 bg-white p-3.5 shadow-xs sm:p-5`}>
+                        <div className="mb-3 flex min-w-0 items-center justify-between gap-2 xl:hidden">
                           <button
                             type="button"
                             onClick={() => setMobileShowStudentDetail(false)}
@@ -2733,7 +2756,7 @@ export default function TeacherPage() {
                             คนที่ {activeIndex + 1}/{filteredStudents.length}
                           </span>
                         </div>
-                        <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-indigo-100 pb-4">
+                        <div className="mb-4 flex min-w-0 flex-col gap-2.5 border-b border-indigo-100 pb-4 sm:flex-row sm:items-start sm:justify-between">
                           <div className="flex min-w-0 flex-1 items-start gap-3">
                             <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-indigo-200 bg-indigo-100 text-sm font-extrabold text-indigo-700">
                               {activeStudent.avatarData ? (
@@ -2744,15 +2767,15 @@ export default function TeacherPage() {
                               )}
                             </div>
                             <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="text-lg font-extrabold text-slate-900">{activeStudent.studentName}</h3>
+                            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                              <h3 className="break-words text-lg font-extrabold text-slate-900">{activeStudent.studentName}</h3>
                               {activeStudent.studentCode && (
                                 <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
                                   #{activeStudent.studentCode}
                                 </span>
                               )}
                               <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${activeStudentRiskStyle}`}>
-                                <ShieldAlert className="h-3.5 w-3.5" /> ความเสี่ยง {activeStudentRiskScore}/100 ({activeStudentRiskLevel})
+                                <ShieldAlert className="h-3.5 w-3.5 shrink-0" /> ความเสี่ยง {activeStudentRiskScore}/100 ({activeStudentRiskLevel})
                               </span>
                               {(activeStudent.peakRiskScore ?? 0) > activeStudentRiskScore && (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
@@ -2760,14 +2783,14 @@ export default function TeacherPage() {
                                 </span>
                               )}
                             </div>
-                            <p className="mt-1 text-xs text-slate-500">
+                            <p className="mt-1 break-words text-xs text-slate-500">
                               {activeStudent.gradeLevel || school.gradeLevel || "ไม่ระบุระดับชั้น"} · {activeStudent.updatedAt ? `อัปเดตล่าสุด ${new Date(activeStudent.updatedAt).toLocaleString("th-TH")}` : "ยังไม่เริ่มใช้งาน"}
                             </p>
                             </div>
                           </div>
 
                           {filteredStudents.length > 1 && (
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex shrink-0 items-center gap-1.5">
                               <span className="mr-1 text-[11px] font-semibold text-slate-400">
                                 {activeIndex + 1}/{filteredStudents.length}
                               </span>
@@ -2800,7 +2823,7 @@ export default function TeacherPage() {
                             .map(([key]) => ({ key, label: topicLabel(key, subjectName) }));
                           if (!activeStudentGoal && activeMasteredLabels.length === 0) return null;
                           return (
-                            <div className="mb-4 flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
+                            <div className="mb-4 flex min-w-0 flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
                               {activeStudentGoal ? (
                                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white shadow-xs">
                                   <GoalItemArtwork theme={activeStudentGoal.itemTheme} stage={activeStudentGoal.stage} size={42} />
@@ -2811,21 +2834,21 @@ export default function TeacherPage() {
                                 </div>
                               )}
                               <div className="min-w-0 flex-1">
-                                <div className="flex flex-wrap items-center gap-1.5">
+                                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                                   {activeStudentGoal && (
                                     <p className="text-xs font-bold text-indigo-900">ไอเทมเป้าหมาย: {activeStudentGoal.stageTitle} ({activeStudentGoal.xp} XP)</p>
                                   )}
                                   {activeMasteredLabels.map((badge) => (
                                     <span
                                       key={badge.key}
-                                      className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-950"
+                                      className="inline-flex max-w-full items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-950"
                                     >
                                       <span aria-hidden="true">🏅</span>
-                                      <span>{badge.label} 100%</span>
+                                      <span className="truncate">{badge.label} 100%</span>
                                     </span>
                                   ))}
                                   {activeStudentGoal?.dreamCareer && (
-                                    <span className="rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-800">
+                                    <span className="max-w-full truncate rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-800">
                                       อาชีพ: {activeStudentGoal.dreamCareer}
                                     </span>
                                   )}
@@ -2836,13 +2859,13 @@ export default function TeacherPage() {
                                   )}
                                 </div>
                                 {activeStudentGoal && (
-                                  <p className="mt-0.5 truncate text-xs text-slate-600">
+                                  <p className="mt-0.5 max-w-full truncate text-xs text-slate-600">
                                     เป้าหมายศึกษาต่อ: {activeStudentGoal.targetMajor} · คิดแก้โจทย์เองสำเร็จ {activeStudentGoal.honestTurns} ครั้ง
                                     {activeStudentGoal.learningStyle ? ` · สไตล์: ${activeStudentGoal.learningStyle}` : ""}
                                   </p>
                                 )}
                                 {activeStudentGoal?.personaSummary && (
-                                  <p className="mt-1 rounded-lg border border-teal-200/80 bg-white px-2.5 py-1 text-[11px] text-slate-700">
+                                  <p className="mt-1 break-words [overflow-wrap:anywhere] rounded-lg border border-teal-200/80 bg-white px-2.5 py-1 text-[11px] text-slate-700">
                                     <span className="font-bold text-teal-800">บุคลิก &amp; Persona: </span>
                                     {activeStudentGoal.personaSummary}
                                   </p>
@@ -2852,43 +2875,43 @@ export default function TeacherPage() {
                           );
                         })()}
 
-                        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                          <div className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                            <p className="flex items-center gap-1 text-[11px] text-slate-500"><MessageCircle className="h-3.5 w-3.5 text-indigo-500" /> ตอบ/ถาม</p>
+                        <div className="grid min-w-0 grid-cols-2 gap-2.5 sm:grid-cols-4">
+                          <div className="min-w-0 rounded-xl border border-slate-100 bg-slate-50 p-3">
+                            <p className="flex items-center gap-1 text-[11px] text-slate-500"><MessageCircle className="h-3.5 w-3.5 shrink-0 text-indigo-500" /> ตอบ/ถาม</p>
                             <p className="mt-0.5 text-base font-bold text-slate-900">{activeStudent.answerCount} รอบ</p>
                           </div>
-                          <div className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                            <p className="flex items-center gap-1 text-[11px] text-slate-500"><PencilLine className="h-3.5 w-3.5 text-indigo-500" /> พิมพ์แก้ไข</p>
+                          <div className="min-w-0 rounded-xl border border-slate-100 bg-slate-50 p-3">
+                            <p className="flex items-center gap-1 text-[11px] text-slate-500"><PencilLine className="h-3.5 w-3.5 shrink-0 text-indigo-500" /> พิมพ์แก้ไข</p>
                             <p className="mt-0.5 text-base font-bold text-slate-900">{activeStudent.editCount} ครั้ง</p>
                           </div>
-                          <div className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                            <p className="flex items-center gap-1 text-[11px] text-slate-500"><Trash2 className="h-3.5 w-3.5 text-slate-500" /> ลบข้อความ</p>
+                          <div className="min-w-0 rounded-xl border border-slate-100 bg-slate-50 p-3">
+                            <p className="flex items-center gap-1 text-[11px] text-slate-500"><Trash2 className="h-3.5 w-3.5 shrink-0 text-slate-500" /> ลบข้อความ</p>
                             <p className="mt-0.5 text-base font-bold text-slate-900">{activeStudent.deleteCount ?? 0} ครั้ง</p>
                           </div>
-                          <div className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                            <p className="flex items-center gap-1 text-[11px] text-slate-500"><ClipboardList className="h-3.5 w-3.5 text-fuchsia-500" /> วางข้อความ</p>
+                          <div className="min-w-0 rounded-xl border border-slate-100 bg-slate-50 p-3">
+                            <p className="flex items-center gap-1 text-[11px] text-slate-500"><ClipboardList className="h-3.5 w-3.5 shrink-0 text-fuchsia-500" /> วางข้อความ</p>
                             <p className="mt-0.5 text-base font-bold text-slate-900">{activeStudent.pasteCount} ครั้ง</p>
                           </div>
-                          <div className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                            <p className="flex items-center gap-1 text-[11px] text-slate-500"><Eye className="h-3.5 w-3.5 text-rose-500" /> สลับแท็บ</p>
+                          <div className="min-w-0 rounded-xl border border-slate-100 bg-slate-50 p-3">
+                            <p className="flex items-center gap-1 text-[11px] text-slate-500"><Eye className="h-3.5 w-3.5 shrink-0 text-rose-500" /> สลับแท็บ</p>
                             <p className="mt-0.5 text-base font-bold text-slate-900">{activeStudent.tabSwitchCount ?? 0} ครั้ง</p>
                           </div>
-                          <div className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                            <p className="flex items-center gap-1 text-[11px] text-slate-500"><HelpCircle className="h-3.5 w-3.5 text-amber-600" /> ขอคำใบ้</p>
+                          <div className="min-w-0 rounded-xl border border-slate-100 bg-slate-50 p-3">
+                            <p className="flex items-center gap-1 text-[11px] text-slate-500"><HelpCircle className="h-3.5 w-3.5 shrink-0 text-amber-600" /> ขอคำใบ้</p>
                             <p className="mt-0.5 text-base font-bold text-slate-900">{activeStudent.hintRequestCount ?? 0} ครั้ง</p>
                           </div>
-                          <div className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                            <p className="flex items-center gap-1 text-[11px] text-slate-500"><Check className="h-3.5 w-3.5 text-emerald-600" /> คิดแก้โจทย์เอง</p>
+                          <div className="min-w-0 rounded-xl border border-slate-100 bg-slate-50 p-3">
+                            <p className="flex items-center gap-1 text-[11px] text-slate-500"><Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" /> คิดแก้โจทย์เอง</p>
                             <p className="mt-0.5 text-base font-bold text-slate-900">{activeStudent.selfSolvedCount ?? 0} ครั้ง</p>
                           </div>
-                          <div className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                            <p className="flex items-center gap-1 text-[11px] text-slate-500"><Clock3 className="h-3.5 w-3.5 text-sky-600" /> เวลาเรียนสะสม</p>
+                          <div className="min-w-0 rounded-xl border border-slate-100 bg-slate-50 p-3">
+                            <p className="flex items-center gap-1 text-[11px] text-slate-500"><Clock3 className="h-3.5 w-3.5 shrink-0 text-sky-600" /> เวลาเรียนสะสม</p>
                             <p className="mt-0.5 text-base font-bold text-slate-900">{Math.floor(activeStudent.activeSeconds / 60)} นาที</p>
                           </div>
                         </div>
 
                         {activeStudent.riskFlags && activeStudent.riskFlags.length > 0 && (
-                          <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
+                          <div className="mt-4 min-w-0 break-words [overflow-wrap:anywhere] rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
                             <strong>สัญญาณพฤติกรรมที่ตรวจพบ:</strong> {activeStudent.riskFlags.join(" · ")}
                           </div>
                         )}
@@ -2907,13 +2930,13 @@ export default function TeacherPage() {
                               : dt.toLocaleString("th-TH", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
                           };
                           return (
-                          <div className="mt-4 rounded-2xl border border-indigo-100 bg-indigo-50/35 p-3.5">
-                            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                          <div className="mt-4 min-w-0 rounded-2xl border border-indigo-100 bg-indigo-50/35 p-3.5">
+                            <div className="mb-2.5 flex min-w-0 flex-wrap items-center justify-between gap-2">
                               <p className="flex items-center gap-1.5 text-xs font-bold text-indigo-950">
-                                <ShieldAlert className="h-3.5 w-3.5 text-violet-600" />
+                                <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-violet-600" />
                                 ไทม์ไลน์หลักฐานพฤติกรรมความเสี่ยง (ล่าสุดอยู่บนสุด)
                               </p>
-                              <div className="inline-flex rounded-full border border-indigo-200 bg-white p-0.5 text-[10px] font-bold">
+                              <div className="inline-flex max-w-full flex-wrap rounded-full border border-indigo-200 bg-white p-0.5 text-[10px] font-bold">
                                 <button
                                   type="button"
                                   onClick={() => setRiskTimelineFilter("ALL")}
@@ -2942,13 +2965,13 @@ export default function TeacherPage() {
                                 return (
                                   <div
                                     key={idx}
-                                    className={`rounded-xl border px-3 py-2 text-xs ${isDecay
+                                    className={`min-w-0 rounded-xl border px-3 py-2 text-xs ${isDecay
                                       ? "border-emerald-200 bg-emerald-50/75 text-emerald-950"
                                       : "border-amber-200/80 bg-white text-slate-800"
                                       }`}
                                   >
-                                    <div className="flex flex-wrap items-center justify-between gap-1.5">
-                                      <div className="flex flex-wrap items-center gap-1.5">
+                                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-1.5">
+                                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                                         <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${isDecay ? "bg-emerald-600 text-white" : "bg-amber-100 text-amber-900"
                                           }`}>
                                           {isDecay ? "ฟื้นฟูคะแนน" : `ความเสี่ยงรอบนี้ ${ev.turnScore ?? 0}`}
@@ -2969,7 +2992,7 @@ export default function TeacherPage() {
                                       )}
                                     </div>
                                     {ev.reasons && ev.reasons.length > 0 && (
-                                      <p className="mt-1 text-[11px] font-medium">{ev.reasons.join(" · ")}</p>
+                                      <p className="mt-1 break-words [overflow-wrap:anywhere] text-[11px] font-medium">{ev.reasons.join(" · ")}</p>
                                     )}
                                     {ev.snippet && (
                                       <p className="mt-1 truncate text-[10px] text-slate-500">ข้อความ: “{ev.snippet}”</p>
@@ -3017,31 +3040,31 @@ export default function TeacherPage() {
                           )}
                         </div>
 
-                        <div className="mt-5 flex flex-wrap gap-2.5">
+                        <div className="mt-5 flex min-w-0 flex-wrap gap-2">
                           {!isAdminRole && (
                             <button
                               type="button"
                               onClick={() => void loadStudentTranscript(activeStudent.id)}
-                              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-indigo-200 bg-white px-4 py-2.5 text-xs font-bold text-indigo-800 hover:bg-indigo-50"
+                              className="inline-flex min-w-[140px] flex-1 items-center justify-center gap-1.5 rounded-2xl border border-indigo-200 bg-white px-4 py-2.5 text-xs font-bold text-indigo-800 hover:bg-indigo-50"
                             >
-                              <MessageSquareText className="h-4 w-4 text-violet-600" /> {showTranscript ? "ซ่อนประวัติแชต AI" : "ดูประวัติแชตกับ AI"}
+                              <MessageSquareText className="h-4 w-4 shrink-0 text-violet-600" /> {showTranscript ? "ซ่อนประวัติแชต AI" : "ดูประวัติแชตกับ AI"}
                             </button>
                           )}
                           <button
                             type="button"
                             disabled={activeStudent.id <= 0 || analyzingStudentId === activeStudent.id}
                             onClick={() => void analyzeWeakness(activeStudent.id)}
-                            className="cosmo-action-chip inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold disabled:opacity-50"
+                            className="cosmo-action-chip inline-flex min-w-[140px] flex-1 items-center justify-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold disabled:opacity-50"
                           >
-                            <Sparkles className="h-4 w-4" /> {analyzingStudentId === activeStudent.id ? "กำลังวิเคราะห์จุดอ่อน…" : "วิเคราะห์จุดอ่อน (AI)"}
+                            <Sparkles className="h-4 w-4 shrink-0" /> {analyzingStudentId === activeStudent.id ? "กำลังวิเคราะห์จุดอ่อน…" : "วิเคราะห์จุดอ่อน (AI)"}
                           </button>
                           <button
                             type="button"
                             disabled={activeStudent.id <= 0 || loadingOralQuizId === activeStudent.id}
                             onClick={() => void generateOralQuiz(activeStudent.id)}
-                            className="cosmo-user-bubble inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50"
+                            className="cosmo-user-bubble inline-flex min-w-[140px] flex-1 items-center justify-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50"
                           >
-                            <Mic className="h-4 w-4" /> {loadingOralQuizId === activeStudent.id ? "กำลังสุ่มคำถาม…" : "สุ่มคำถามสอบปากเปล่า"}
+                            <Mic className="h-4 w-4 shrink-0" /> {loadingOralQuizId === activeStudent.id ? "กำลังสุ่มคำถาม…" : "สุ่มคำถามสอบปากเปล่า"}
                           </button>
                         </div>
 
@@ -3096,11 +3119,11 @@ export default function TeacherPage() {
                                         )}
                                       </div>
                                       {msg.role === "assistant" ? (
-                                        <div className="text-xs leading-6">
+                                        <div className="min-w-0 break-words [overflow-wrap:anywhere] text-xs leading-6">
                                           <RichMarkdown content={msg.content} />
                                         </div>
                                       ) : (
-                                        <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                                        <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{msg.content}</p>
                                       )}
                                     </div>
                                   </div>
@@ -3111,7 +3134,7 @@ export default function TeacherPage() {
                         )}
 
                         {activeStudent.weaknessSummary && (
-                          <div className="mt-4 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 text-slate-800">
+                          <div className="mt-4 min-w-0 break-words [overflow-wrap:anywhere] rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 text-slate-800">
                             <p className="mb-2 text-xs font-bold text-indigo-900">ผลวิเคราะห์จุดอ่อนรายบุคคล</p>
                             <RichMarkdown content={activeStudent.weaknessSummary} />
                           </div>

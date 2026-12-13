@@ -286,11 +286,11 @@ export function TeacherMarketplaceTab({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 w-full max-w-full space-y-5 overflow-x-hidden">
       {/* Header summary */}
-      <section className="cosmo-card rounded-3xl p-4 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
+      <section className="cosmo-card min-w-0 overflow-x-hidden rounded-3xl p-4 sm:p-6">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">
             <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-900 sm:text-lg">
               <Store className="h-5 w-5 text-teal-600" />
               คลังสื่อการสอน (เช่าใช้ & เผยแพร่)
@@ -316,9 +316,9 @@ export function TeacherMarketplaceTab({
       ) : (
         <>
           {/* Section A: คลังสื่อกลางให้เช่า */}
-          <section className="cosmo-card rounded-3xl p-4 sm:p-6">
+          <section className="cosmo-card min-w-0 overflow-x-hidden rounded-3xl p-4 sm:p-6">
             <h3 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-              <BookOpen className="h-4 w-4 text-blue-600" />
+              <BookOpen className="h-4 w-4 shrink-0 text-blue-600" />
               (ก) คลังสื่อกลางให้เช่า ({listings.filter((l) => l.active).length} รายการ)
             </h3>
             {listings.filter((l) => l.active).length === 0 ? (
@@ -326,27 +326,27 @@ export function TeacherMarketplaceTab({
                 ยังไม่มีสื่อในคลังกลางขณะนี้
               </p>
             ) : (
-              <div className="mt-3 grid gap-3 md:grid-cols-2">
+              <div className="mt-3 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
                 {listings.filter((l) => l.active).map((listing) => (
-                  <article key={listing.id} className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4">
-                    <div>
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <h4 className="text-sm font-extrabold text-slate-900">{listing.title}</h4>
+                  <article key={listing.id} className="flex min-w-0 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4">
+                    <div className="min-w-0">
+                      <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+                        <h4 className="min-w-0 break-words text-sm font-extrabold text-slate-900">{listing.title}</h4>
                         <span className="shrink-0 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-[11px] font-bold text-teal-800">
                           {listing.pricePerStudentThb} บาท/คน
                         </span>
                       </div>
-                      <p className="mt-1 text-[11px] text-slate-500">
+                      <p className="mt-1 break-words text-[11px] text-slate-500">
                         โดย {listing.ownerTeacherName || "ครูผู้สอน"}
                         {listing.subjectName ? ` · ${listing.subjectName}` : ""}
                         {listing.gradeLevel ? ` (${listing.gradeLevel})` : ""}
                       </p>
                       {listing.description && (
-                        <p className="mt-2 line-clamp-2 text-xs text-slate-600">{listing.description}</p>
+                        <p className="mt-2 line-clamp-2 break-words text-xs text-slate-600">{listing.description}</p>
                       )}
                     </div>
 
-                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+                    <div className="mt-3 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
                       <span className="text-[10px] font-semibold text-slate-500">สัญญาเช่า 180 วัน · ลายน้ำดิจิทัล</span>
                       <button
                         type="button"
@@ -364,13 +364,13 @@ export function TeacherMarketplaceTab({
           </section>
 
           {/* Section B: สื่อที่ฉันเผยแพร่ */}
-          <section className="cosmo-card rounded-3xl p-4 sm:p-6">
+          <section className="cosmo-card min-w-0 overflow-x-hidden rounded-3xl p-4 sm:p-6">
             <h3 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-              <FileText className="h-4 w-4 text-teal-600" />
+              <FileText className="h-4 w-4 shrink-0 text-teal-600" />
               (ข) สื่อที่ฉันเผยแพร่ ({myListings.length} รายการ)
             </h3>
 
-            <form onSubmit={handlePublish} className="mt-3 space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <form onSubmit={handlePublish} className="mt-3 min-w-0 space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
               <p className="text-xs font-extrabold text-slate-800">เผยแพร่ไฟล์ PDF จากเอกสารในห้องเรียนนี้</p>
               {documents.length === 0 ? (
                 <p className="text-xs text-slate-500">
@@ -378,13 +378,13 @@ export function TeacherMarketplaceTab({
                 </p>
               ) : (
                 <>
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    <div>
+                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-3">
+                    <div className="min-w-0">
                       <label className="mb-1 block text-[11px] font-bold text-slate-700">เลือกเอกสาร PDF *</label>
                       <select
                         value={effectiveDocId}
                         onChange={(e) => setSelectedDocId(e.target.value)}
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 sm:text-xs"
+                        className="w-full min-w-0 max-w-full truncate rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 sm:text-xs"
                       >
                         {documents.map((doc) => (
                           <option key={doc.id} value={String(doc.id)}>
@@ -393,7 +393,7 @@ export function TeacherMarketplaceTab({
                         ))}
                       </select>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <label className="mb-1 block text-[11px] font-bold text-slate-700">ชื่อสื่อในคลังกลาง *</label>
                       <input
                         type="text"
@@ -401,10 +401,10 @@ export function TeacherMarketplaceTab({
                         onChange={(e) => setPubTitle(e.target.value)}
                         placeholder={effectiveDoc ? effectiveDoc.fileName.replace(/\.pdf$/i, "") : "ชื่อสื่อการสอน"}
                         maxLength={200}
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 sm:text-xs"
+                        className="w-full min-w-0 max-w-full truncate rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 sm:text-xs"
                       />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <label className="mb-1 block text-[11px] font-bold text-slate-700">ราคาเช่า (9–15 บาท/คน)</label>
                       <input
                         type="number"
@@ -413,21 +413,21 @@ export function TeacherMarketplaceTab({
                         value={pubPrice}
                         onChange={(e) => setPubPrice(Number(e.target.value))}
                         required
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 sm:text-xs"
+                        className="w-full min-w-0 max-w-full truncate rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 sm:text-xs"
                       />
                     </div>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <label className="mb-1 block text-[11px] font-bold text-slate-700">คำอธิบายสื่อการสอน</label>
                     <textarea
                       rows={2}
                       value={pubDesc}
                       onChange={(e) => setPubDesc(e.target.value)}
                       placeholder="สรุปจุดเด่น เนื้อหา และระดับชั้นที่เหมาะสม..."
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 sm:text-xs"
+                      className="w-full min-w-0 max-w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 sm:text-xs"
                     />
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                     <span className="text-[11px] text-slate-500">
                       ส่วนแบ่งรายได้: <strong>75% ครูเจ้าของผลงาน</strong> / 25% แพลตฟอร์ม
                     </span>
@@ -449,10 +449,10 @@ export function TeacherMarketplaceTab({
                 {myListings.map((item) => (
                   <div
                     key={item.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
+                    className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
                   >
-                    <div className="min-w-0">
-                      <p className="font-bold text-slate-900">{item.title}</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words font-bold text-slate-900">{item.title}</p>
                       <p className="text-[11px] text-slate-500">
                         ราคา {item.pricePerStudentThb} บาท/คน · สถานะ:{" "}
                         <span className={item.active ? "font-bold text-emerald-700" : "font-bold text-slate-500"}>
@@ -476,9 +476,9 @@ export function TeacherMarketplaceTab({
           </section>
 
           {/* Section C: สื่อที่เช่าใช้อยู่ */}
-          <section className="cosmo-card rounded-3xl p-4 sm:p-6">
+          <section className="cosmo-card min-w-0 overflow-x-hidden rounded-3xl p-4 sm:p-6">
             <h3 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-              <BadgeCheck className="h-4 w-4 text-indigo-600" />
+              <BadgeCheck className="h-4 w-4 shrink-0 text-indigo-600" />
               (ค) สื่อที่เช่าใช้อยู่ ({myLicenses.length} รายการ)
             </h3>
             {myLicenses.length === 0 ? (
@@ -495,11 +495,11 @@ export function TeacherMarketplaceTab({
                   return (
                     <div
                       key={lic.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 text-xs"
+                      className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3.5 text-xs"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="font-extrabold text-slate-900">{title}</p>
+                        <div className="flex min-w-0 flex-wrap items-center gap-2">
+                          <p className="break-words font-extrabold text-slate-900">{title}</p>
                           <span
                             className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
                               isExpired

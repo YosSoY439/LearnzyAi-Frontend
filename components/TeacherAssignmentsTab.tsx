@@ -863,10 +863,10 @@ export function TeacherAssignmentsTab({
   });
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 w-full space-y-4 overflow-x-hidden">
       {selectedId === null ? (
         /* ==================== VIEW 1: MODERN TEACHER ASSIGNMENT STUDIO ==================== */
-        <section className="cosmo-card rounded-3xl p-4 sm:p-6">
+        <section className="cosmo-card min-w-0 overflow-x-hidden rounded-3xl p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-900 sm:text-lg">
@@ -977,7 +977,7 @@ export function TeacherAssignmentsTab({
                           isClosed ? "bg-slate-400" : pending > 0 ? "bg-amber-500" : "bg-teal-500"
                         }`}
                       />
-                      <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <h3 className="text-sm font-extrabold text-slate-900 group-hover:text-teal-700">
@@ -1032,7 +1032,7 @@ export function TeacherAssignmentsTab({
                         </div>
 
                         <div
-                          className="flex shrink-0 items-center gap-1.5"
+                          className="flex shrink-0 flex-wrap items-center gap-1.5"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <button
@@ -1080,16 +1080,16 @@ export function TeacherAssignmentsTab({
         </section>
       ) : (
         /* ==================== VIEW 2: FOCUSED 2-COLUMN GRADING WORKSPACE ==================== */
-        <section className="cosmo-card rounded-3xl p-4 sm:p-6">
+        <section className="cosmo-card min-w-0 overflow-x-hidden rounded-3xl p-4 sm:p-6">
           {loadingSubs ? (
             <div className="flex items-center justify-center gap-2 py-12 text-xs text-slate-500">
               <Loader2 className="h-4 w-4 animate-spin" /> กำลังเปิดห้องตรวจงาน…
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="min-w-0 space-y-4">
               {/* Top Bar */}
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3.5">
-                <div className="min-w-0 flex-1">
+              <div className="flex flex-col gap-3 border-b border-slate-100 pb-3.5 md:flex-row md:items-start md:justify-between">
+                <div className="min-w-0 w-full flex-1">
                   <button
                     type="button"
                     onClick={() => {
@@ -1144,7 +1144,7 @@ export function TeacherAssignmentsTab({
                               false,
                             )
                           }
-                          className="inline-flex max-w-full items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100"
+                          className="inline-flex min-w-0 max-w-full items-center gap-1 overflow-hidden rounded-xl border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100"
                         >
                           <FileText className="h-3 w-3 shrink-0" />
                           <span className="truncate">เปิดดูไฟล์ใบงาน ({selectedAssignment?.attachmentFileName})</span>
@@ -1181,7 +1181,7 @@ export function TeacherAssignmentsTab({
                 </div>
 
                 {selectedAssignment && (
-                  <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2 md:shrink-0">
                     <button
                       type="button"
                       onClick={handleExportScoresCsv}

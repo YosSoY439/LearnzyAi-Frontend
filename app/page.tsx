@@ -3509,8 +3509,8 @@ export default function ChatPage() {
               value={joinCodeInput}
               onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
               maxLength={8}
-              placeholder={compactGrid ? "รหัสห้องเรียน 6 หลัก (ขอเข้าเพิ่ม)" : "กรอกรหัสห้องเรียน 6 หลัก"}
-              className="w-full rounded-xl bg-white py-2 pl-9 pr-3 font-mono text-base font-bold uppercase tracking-wider text-slate-900 outline-none ring-1 ring-slate-200 focus:ring-blue-500 sm:text-xs"
+              placeholder={compactGrid ? "รหัสห้อง 6 หลัก (เข้าเพิ่ม)" : "กรอกรหัสห้องเรียน 6 หลัก"}
+              className="w-full rounded-xl bg-white py-2 pl-9 pr-3 font-mono text-base font-bold uppercase tracking-wider text-slate-900 outline-none ring-1 ring-slate-200 placeholder:tracking-normal focus:ring-blue-500 sm:text-xs"
             />
           </div>
           <div className="flex gap-2">
@@ -5451,10 +5451,10 @@ export default function ChatPage() {
                 );
                 return lastAsks
                   ? "ลองเล่าไอเดียหรือพิมพ์คำตอบดูนะ ไม่ต้องกลัวผิด..."
-                  : "สงสัยอะไรถามพี่ LZ ได้เลย หรือกดปุ่มด้านบน...";
+                  : "ถามพี่ LZ หรือพิมพ์แนวคิดได้เลย...";
               })()}
               aria-label="ข้อความของคุณ"
-              className="max-h-28 min-h-9 flex-1 resize-none overflow-y-auto bg-transparent px-1.5 py-1.5 text-base leading-6 text-slate-900 outline-none placeholder:text-slate-400 sm:max-h-32 sm:min-h-10 sm:px-2 sm:py-2 sm:text-sm sm:leading-5"
+              className="max-h-28 min-h-[42px] flex-1 resize-none overflow-y-auto bg-transparent px-1.5 py-1.5 text-base leading-snug text-slate-900 outline-none placeholder:text-slate-400 sm:max-h-32 sm:min-h-10 sm:px-2 sm:py-2 sm:text-sm sm:leading-5"
             />
             {isLoading ? (
               <button
@@ -5899,8 +5899,8 @@ export default function ChatPage() {
       {isDocumentOpen && (() => {
         const activeDoc = studentDocuments.find((document) => document.id === activeDocumentId);
         const pdfFragment = activeDocumentPage
-          ? `#page=${activeDocumentPage}&toolbar=0&navpanes=0&view=FitH`
-          : "#toolbar=0&navpanes=0&view=FitH";
+          ? `#page=${activeDocumentPage}&toolbar=0&navpanes=0`
+          : "#toolbar=0&navpanes=0";
         const fullViewHref = activeDoc?.viewUrl
           ? `${activeDoc.viewUrl}${activeDocumentPage ? `#page=${activeDocumentPage}` : ""}`
           : undefined;
