@@ -15,6 +15,7 @@ export interface AuthUser {
   interests: string;
   schoolName: string;
   avatarData?: string;
+  teacherPersona?: string;
 }
 
 export function formatNameWithPrefix(

@@ -43,6 +43,14 @@ const TeacherMarketplaceTab = dynamic(
 
 const TEACHER_CLASSROOM_KEY = "learnzy-teacher-classroom-id-v1";
 const TITLE_PREFIX_PRESETS = ["นาย", "นาง", "นางสาว", "Mr.", "Ms.", "Mrs.", "ดร.", "ครู", "อาจารย์"];
+const TEACHER_PERSONA_PRESETS = [
+  "อธิบายเห็นภาพด้วยตัวอย่างใกล้ตัว",
+  "เน้นตั้งคำถามย่อยทีละขั้น",
+  "เป็นกันเอง สนุก มีมุกเล็กน้อย",
+  "เน้นเหตุผลและลำดับขั้นตอนชัดเจน",
+  "ให้กำลังใจบ่อย ไม่เร่งรีบ",
+  "เชื่อมโยงโจทย์กับการใช้งานจริง",
+];
 const PDPA_CHAT_LOCK_NOTICE = "ตามนโยบาย PDPA ข้อ 5.2 ผู้ดูแลระบบไม่สามารถเปิดดูแชตส่วนตัวของนักเรียนได้ (สงวนสิทธิ์เฉพาะครูประจำวิชา)";
 
 interface TeachingStyle {
@@ -327,6 +335,7 @@ export default function TeacherPage() {
   const [approvingStudentId, setApprovingStudentId] = useState<number | null>(null);
   const [profilePrefix, setProfilePrefix] = useState("");
   const [profileDisplayName, setProfileDisplayName] = useState("");
+  const [profileTeacherPersona, setProfileTeacherPersona] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
   const [isStylePickerOpen, setIsStylePickerOpen] = useState(false);
   const [pickingStyleId, setPickingStyleId] = useState<number | null>(null);
@@ -382,9 +391,19 @@ export default function TeacherPage() {
   const openProfileTab = () => {
     setProfilePrefix(authUser?.titlePrefix || "");
     setProfileDisplayName(authUser?.displayName || "");
+    setProfileTeacherPersona(authUser?.teacherPersona || "");
     setActiveTab("profile");
     setError("");
     setNotice("");
+  };
+
+  const toggleTeacherPersonaPreset = (preset: string) => {
+    setProfileTeacherPersona((prev) => {
+      const parts = prev.split(",").map((item) => item.trim()).filter(Boolean);
+      const exists = parts.includes(preset);
+      const next = exists ? parts.filter((item) => item !== preset) : [...parts, preset];
+      return next.join(", ").slice(0, 500);
+    });
   };
 
   const isTeacherAuthorized = Boolean(authUser && (authUser.role === "TEACHER" || authUser.role === "ADMIN"));
@@ -774,6 +793,7 @@ export default function TeacherPage() {
         body: JSON.stringify({
           titlePrefix: profilePrefix.trim(),
           displayName: cleanName,
+          teacherPersona: profileTeacherPersona.trim(),
         }),
       });
       const data = await readJsonSafe<AuthUser & { message?: string; error?: string }>(res);
@@ -3572,6 +3592,12 @@ export default function TeacherPage() {
                 { titlePrefix: profilePrefix, displayName: profileDisplayName },
                 authUser?.displayName || "ครูประจำวิชา",
               );
+              const activeRoomStyleName = styles.find((style) => style.active)?.name || "สไตล์มาตรฐานของห้องเรียน";
+              const selectedPersonaTags = profileTeacherPersona
+                .split(",")
+                .map((item) => item.trim())
+                .filter(Boolean);
+              const cleanPersonaPreview = profileTeacherPersona.trim();
               return (
                 <section className="animate-card-rise rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
                   <div className="mb-5 flex items-center gap-3 border-b border-indigo-100 pb-4">
@@ -3580,7 +3606,7 @@ export default function TeacherPage() {
                     </div>
                     <div>
                       <h2 className="font-bold text-slate-900">โปรไฟล์ของฉัน</h2>
-                      <p className="text-xs text-slate-500">ตั้งค่ารูปโปรไฟล์ คำนำหน้าชื่อ และชื่อที่แสดงให้นักเรียนและพี่ LZ เรียก (แยกอิสระตามบัญชีครูแต่ละคน)</p>
+                      <p className="text-xs text-slate-500">ตั้งค่ารูปโปรไฟล์ คำนำหน้าชื่อ ชื่อที่แสดง และ Persona สไตล์การสอนของครูเพื่อผสานกับ AI ประจำห้องเรียน (แยกอิสระตามบัญชีครูแต่ละคน)</p>
                     </div>
                   </div>
 
@@ -3672,6 +3698,50 @@ export default function TeacherPage() {
                         />
                       </div>
 
+                      <div>
+                        <div className="mb-1.5 flex items-center justify-between gap-2">
+                          <label className="block text-xs font-bold text-slate-700">
+                            Persona สไตล์การสอนของครู <span className="font-normal text-slate-500">(ผสานกับ AI สไตล์ของแต่ละห้องเรียน)</span>
+                          </label>
+                          {profileTeacherPersona.trim() && (
+                            <button
+                              type="button"
+                              onClick={() => setProfileTeacherPersona("")}
+                              className="text-[11px] font-semibold text-slate-400 hover:text-rose-600"
+                            >
+                              ล้างข้อความ
+                            </button>
+                          )}
+                        </div>
+                        <div className="mb-2 flex flex-wrap gap-1.5">
+                          {TEACHER_PERSONA_PRESETS.map((preset) => {
+                            const isSelected = selectedPersonaTags.includes(preset);
+                            return (
+                              <button
+                                key={preset}
+                                type="button"
+                                onClick={() => toggleTeacherPersonaPreset(preset)}
+                                className={`rounded-full px-3 py-1 text-xs font-semibold transition ${isSelected
+                                  ? "cosmo-user-bubble text-white shadow-xs"
+                                  : "border border-slate-200 bg-white text-slate-600 hover:border-indigo-300 hover:text-indigo-700"
+                                  }`}
+                              >
+                                {isSelected ? `✓ ${preset}` : `+ ${preset}`}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <textarea
+                          rows={3}
+                          value={profileTeacherPersona}
+                          onChange={(event) => setProfileTeacherPersona(event.target.value)}
+                          maxLength={500}
+                          placeholder="เช่น ชอบยกตัวอย่างจากชีวิตจริงก่อนขึ้นสูตร ถามย่อยทีละขั้น และสรุปประเด็นสำคัญสั้น ๆ ท้ายคำอธิบาย"
+                          className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                        />
+                        <p className="mt-1 text-right text-[11px] text-slate-400">{profileTeacherPersona.length}/500</p>
+                      </div>
+
                       <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-3.5 text-xs text-indigo-950">
                         <p className="font-bold text-indigo-800">ตัวอย่างการแสดงผลบนหน้านักเรียน</p>
                         <p className="mt-1 text-slate-700">
@@ -3679,6 +3749,15 @@ export default function TeacherPage() {
                         </p>
                         <p className="mt-0.5 text-slate-700">
                           • ปุ่มแชตกับผู้สอน: <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 font-semibold text-violet-700 ring-1 ring-violet-200">คุยกับ {previewFullName}</span>
+                        </p>
+                        <p className="mt-0.5 text-slate-700">
+                          • สไตล์การสอนของพี่ LZ ในห้องนี้:{" "}
+                          <span className="font-semibold text-indigo-700">{activeRoomStyleName}</span>
+                          {cleanPersonaPreview ? (
+                            <span className="text-slate-600"> ผสานกับ Persona ครู (“{cleanPersonaPreview}”)</span>
+                          ) : (
+                            <span className="text-slate-500"> (ยังไม่ได้ระบุ Persona ส่วนตัวของครู)</span>
+                          )}
                         </p>
                       </div>
 
