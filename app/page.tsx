@@ -3693,7 +3693,7 @@ export default function ChatPage() {
                             setIsSidebarOpen(false);
                           }}
                           title="คลิกเพื่อดูเหรียญรางวัลบทเรียน 100% ทั้งหมด"
-                          className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[9px] font-extrabold leading-none transition hover:brightness-95 ${
+                          className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[10px] font-extrabold leading-none transition hover:brightness-95 ${
                             earnedLessonMedals.length > 0
                               ? "border-amber-300 bg-white text-amber-900"
                               : "border-slate-200 bg-white/80 text-slate-500"
@@ -4198,7 +4198,7 @@ export default function ChatPage() {
 
   return (
     <main className="flex h-[100dvh] flex-col items-center justify-center overflow-hidden p-0 sm:h-auto sm:min-h-screen sm:overflow-visible sm:px-4 sm:py-0">
-      <section className="cosmo-shell mobile-edge-shell flex h-[100dvh] w-full flex-col overflow-hidden sm:mx-auto sm:h-[100dvh] sm:min-h-[620px] sm:max-w-[1440px] sm:rounded-t-[1.75rem] sm:rounded-b-none sm:border-y-0 sm:shadow-none lg:w-[86vw] xl:w-[82vw]">
+      <section className="cosmo-shell mobile-edge-shell flex h-[100dvh] w-full flex-col overflow-hidden sm:mx-auto sm:h-[100dvh] sm:max-w-[1440px] sm:rounded-t-[1.75rem] sm:rounded-b-none sm:border-y-0 sm:shadow-none lg:w-[86vw] xl:w-[82vw]">
         {/* แถบสีแบรนด์ 4 ช่องแบบสีพื้นเรียบ (ไม่ไล่เฟด) เพิ่มความสดใสน่าเรียน */}
         <div className="grid h-1 w-full shrink-0 grid-cols-4 sm:h-1.5" aria-hidden="true">
           <span className="bg-blue-500" />
@@ -4214,7 +4214,7 @@ export default function ChatPage() {
               <button
                 type="button"
                 onClick={handleBackToRooms}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-blue-50 hover:text-blue-700 sm:h-9 sm:w-9"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-blue-50 hover:text-blue-700"
                 aria-label="กลับไปเลือกห้องเรียน"
                 title="กลับไปเลือกห้องเรียนอื่น"
               >
@@ -4224,7 +4224,7 @@ export default function ChatPage() {
             <button
               type="button"
               onClick={() => setIsSidebarOpen(true)}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-blue-50 hover:text-blue-700 sm:h-9 sm:w-9"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-blue-50 hover:text-blue-700"
               aria-label="เปิดแถบเมนู"
             >
               <Menu className="h-4 w-4" />
@@ -4252,7 +4252,7 @@ export default function ChatPage() {
                 <button
                   type="button"
                   onClick={() => setProgressHubTab("progress")}
-                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-extrabold text-emerald-800 transition hover:bg-emerald-100 sm:h-9 sm:px-2.5 sm:text-xs"
+                  className="inline-flex h-9 min-h-9 min-w-9 shrink-0 items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-extrabold text-emerald-800 transition hover:bg-emerald-100 sm:px-2.5 sm:text-xs"
                   aria-label="เปิดความคืบหน้าและความสำเร็จ"
                   title="ความคืบหน้า & เหรียญตรา"
                 >
@@ -4262,7 +4262,7 @@ export default function ChatPage() {
                 <button
                   type="button"
                   onClick={() => setIsTeacherChatOpen((open) => !open)}
-                  className="relative inline-flex h-8 shrink-0 items-center gap-1 rounded-xl bg-[#0f4c5c] px-2 text-[11px] font-bold text-white shadow-xs transition hover:bg-[#155e75] sm:h-9 sm:gap-1.5 sm:px-2.5 sm:text-xs"
+                  className="relative inline-flex h-9 min-h-9 min-w-9 shrink-0 items-center gap-1 rounded-xl bg-[#0f4c5c] px-2 text-[11px] font-bold text-white shadow-xs transition hover:bg-[#155e75] sm:gap-1.5 sm:px-2.5 sm:text-xs"
                   aria-label={`เปิดแชตกับ ${teacherDisplay}`}
                   title={`คุยกับ ${teacherDisplay}`}
                 >
@@ -4286,7 +4286,7 @@ export default function ChatPage() {
                   onClick={openNewChatConfirmation}
                   title={viewingArchiveId ? "กลับแชตปัจจุบัน" : "เริ่มแชตใหม่"}
                   aria-label={viewingArchiveId ? "กลับแชตปัจจุบัน" : "เริ่มแชตใหม่"}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-blue-700 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:w-9"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-blue-700 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <MessageSquarePlus className="h-4 w-4" />
                 </button>
@@ -5098,7 +5098,7 @@ export default function ChatPage() {
                           <button
                             type="button"
                             onClick={() => setMessageFeedback((cur) => ({ ...cur, [message.id]: "up" }))}
-                            className={`flex h-7 w-7 items-center justify-center rounded-full transition ${
+                            className={`flex min-h-8 min-w-8 items-center justify-center rounded-full p-1.5 transition ${
                               feedback === "up" ? "bg-amber-100 text-amber-600" : "bg-slate-100/80 text-slate-400 hover:bg-indigo-50 hover:text-indigo-600"
                             }`}
                             aria-label="คำอธิบายนี้เข้าใจง่าย"
@@ -5109,7 +5109,7 @@ export default function ChatPage() {
                           <button
                             type="button"
                             onClick={() => setMessageFeedback((cur) => ({ ...cur, [message.id]: "down" }))}
-                            className={`flex h-7 w-7 items-center justify-center rounded-full transition ${
+                            className={`flex min-h-8 min-w-8 items-center justify-center rounded-full p-1.5 transition ${
                               feedback === "down" ? "bg-rose-100 text-rose-600" : "bg-slate-100/80 text-slate-400 hover:bg-rose-50 hover:text-rose-500"
                             }`}
                             aria-label="ยังงงอยู่"
@@ -5633,10 +5633,10 @@ export default function ChatPage() {
                 </div>
               )}
               <label className="mb-3 block text-sm font-medium text-slate-700">ชื่อที่แสดง
-                <input value={profileDraft.name} onChange={(event) => setProfileDraft((current) => ({ ...current, name: event.target.value }))} maxLength={120} className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2.5 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" />
+                <input value={profileDraft.name} onChange={(event) => setProfileDraft((current) => ({ ...current, name: event.target.value }))} maxLength={120} className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 sm:text-sm" />
               </label>
               <label className="mb-3 block text-sm font-medium text-slate-700">ระดับชั้น
-                <select value={profileDraft.gradeLevel} onChange={(event) => setProfileDraft((current) => ({ ...current, gradeLevel: event.target.value }))} className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100">
+                <select value={profileDraft.gradeLevel} onChange={(event) => setProfileDraft((current) => ({ ...current, gradeLevel: event.target.value }))} className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 sm:text-sm">
                   {GRADE_LEVELS.map((grade) => <option key={grade}>{grade}</option>)}
                 </select>
               </label>
@@ -5649,7 +5649,7 @@ export default function ChatPage() {
                       onChange={(event) => setProfileDraft((current) => ({ ...current, interests: event.target.value }))}
                       maxLength={120}
                       placeholder="เช่น ฟุตบอล, เกม, อวกาศ, ทำอาหาร, ดนตรี"
-                      className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                      className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 sm:text-sm"
                     />
                   </label>
                   <div className="mt-2 flex flex-wrap gap-1.5">
@@ -5706,7 +5706,7 @@ export default function ChatPage() {
                           rows={2}
                           maxLength={300}
                           placeholder="เช่น ชอบเรียนผ่านตัวอย่างเกม เข้าใจเร็วเมื่อค่อย ๆ ไล่ทีละขั้น"
-                          className="mt-1 w-full resize-none rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-indigo-400"
+                          className="mt-1 w-full resize-none rounded-xl border border-slate-300 bg-white px-3 py-2 text-base font-normal outline-none focus:border-indigo-400 sm:text-sm"
                         />
                       </label>
                     </div>
@@ -5719,7 +5719,7 @@ export default function ChatPage() {
                           onChange={(e) => setCareerDraft(e.target.value)}
                           maxLength={120}
                           placeholder="เช่น แพทย์, นักพัฒนาเกม, สถาปนิก, วิศวกร AI"
-                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-400"
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base outline-none focus:border-indigo-400 sm:text-sm"
                         />
                       </label>
                       <div className="mt-1.5 flex flex-wrap gap-1">
@@ -5728,7 +5728,7 @@ export default function ChatPage() {
                             key={c}
                             type="button"
                             onClick={() => setCareerDraft(c)}
-                            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition ${
+                            className={`rounded-full border px-2.5 py-1.5 text-[11px] font-bold transition ${
                               careerDraft.trim() === c
                                 ? "border-indigo-400 bg-indigo-100 text-indigo-900"
                                 : "border-slate-200 bg-white text-slate-600 hover:border-indigo-300 hover:bg-indigo-50"
@@ -5748,7 +5748,7 @@ export default function ChatPage() {
                           onChange={(e) => setStyleDraft(e.target.value)}
                           maxLength={160}
                           placeholder="เช่น อธิบายสั้นกระชับ ยกตัวอย่างเห็นภาพ"
-                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-400"
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base outline-none focus:border-indigo-400 sm:text-sm"
                         />
                       </label>
                       <div className="mt-1.5 flex flex-wrap gap-1">
@@ -5757,7 +5757,7 @@ export default function ChatPage() {
                             key={s}
                             type="button"
                             onClick={() => setStyleDraft(s)}
-                            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition ${
+                            className={`rounded-full border px-2.5 py-1.5 text-[11px] font-bold transition ${
                               styleDraft.trim() === s
                                 ? "border-teal-400 bg-teal-100 text-teal-900"
                                 : "border-slate-200 bg-white text-slate-600 hover:border-teal-300 hover:bg-teal-50"
@@ -5851,7 +5851,7 @@ export default function ChatPage() {
 
       {isMasteryCelebrationOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4" role="presentation">
-          <section role="dialog" aria-modal="true" aria-labelledby="mastery-title" className="relative w-full max-w-md overflow-hidden rounded-t-3xl bg-white p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center shadow-2xl sm:rounded-3xl sm:p-7">
+          <section role="dialog" aria-modal="true" aria-labelledby="mastery-title" className="relative max-h-[92dvh] w-full max-w-md overflow-y-auto overflow-x-hidden rounded-t-3xl bg-white p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center shadow-2xl sm:rounded-3xl sm:p-7">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">{Array.from({ length: 18 }, (_, index) => <span key={index} className="absolute top-0 h-3 w-2 animate-bounce rounded-sm" style={{ left: `${(index * 17) % 100}%`, backgroundColor: ["#6366f1", "#ec4899", "#14b8a6", "#f59e0b"][index % 4], animationDelay: `${(index % 6) * 90}ms` }} />)}</div>
             <div className="relative">
               <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-100 text-4xl shadow-sm ring-4 ring-amber-300">
@@ -5946,7 +5946,7 @@ export default function ChatPage() {
                     src={`${activeDoc.viewUrl}${pdfFragment}`}
                     className="min-h-0 w-full flex-1 rounded-xl border border-slate-200 bg-slate-50"
                   />
-                  <p className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-[11px] text-slate-600 md:hidden">
+                  <p className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-[11px] text-slate-600 lg:hidden">
                     <span>หากมือถือไม่แสดงตัวอย่าง PDF</span>
                     <a
                       href={fullViewHref}
@@ -5984,7 +5984,7 @@ export default function ChatPage() {
 
       {isTeacherChatOpen && (
         <section
-          className="animate-modal-pop fixed inset-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden bg-white sm:inset-auto sm:bottom-20 sm:right-4 sm:z-40 sm:h-[min(36rem,calc(100dvh-6.5rem))] sm:w-[min(24.5rem,calc(100vw-2rem))] sm:rounded-3xl sm:border sm:border-slate-200 sm:shadow-2xl"
+          className="animate-modal-pop fixed inset-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden bg-white lg:inset-auto lg:bottom-20 lg:right-4 lg:z-40 lg:h-[min(36rem,calc(100dvh-6.5rem))] lg:w-[min(24.5rem,calc(100vw-2rem))] lg:rounded-3xl lg:border lg:border-slate-200 lg:shadow-2xl"
           aria-label={`แชตกับ ${teacherDisplay}`}
           onDragOver={(event) => { event.preventDefault(); setIsTeacherChatDragOver(true); }}
           onDragLeave={(event) => { if (event.currentTarget === event.target) setIsTeacherChatDragOver(false); }}
@@ -5996,7 +5996,7 @@ export default function ChatPage() {
               <p className="text-xs font-bold">วางรูปภาพหรือเอกสารเพื่อส่งให้ {teacherDisplay}</p>
             </div>
           )}
-          <header className="cosmo-header-glass flex shrink-0 items-center justify-between px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white sm:py-3">
+          <header className="cosmo-header-glass flex shrink-0 items-center justify-between px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white lg:py-3">
             <div className="flex min-w-0 items-center gap-2.5">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/15 ring-1 ring-white/40">
                 {config.teacherPhotoData ? (
@@ -6051,7 +6051,7 @@ export default function ChatPage() {
                       }}
                       aria-label="ตัวเลือกข้อความ"
                       title="ยกเลิกส่ง หรือ ลบข้อความ"
-                      className="mb-5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 opacity-65 transition hover:bg-indigo-100 hover:text-violet-700 sm:h-6 sm:w-6 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100"
+                      className="mb-5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 opacity-65 transition hover:bg-indigo-100 hover:text-violet-700 lg:opacity-0 lg:group-hover:opacity-100 focus:opacity-100"
                     >
                       <MoreHorizontal className="h-3.5 w-3.5" />
                     </button>
@@ -6154,7 +6154,7 @@ export default function ChatPage() {
                       }}
                       aria-label="ตัวเลือกข้อความ"
                       title="ลบข้อความสำหรับฉัน"
-                      className="mb-5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 opacity-65 transition hover:bg-indigo-100 hover:text-violet-700 sm:h-6 sm:w-6 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100"
+                      className="mb-5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 opacity-65 transition hover:bg-indigo-100 hover:text-violet-700 lg:opacity-0 lg:group-hover:opacity-100 focus:opacity-100"
                     >
                       <MoreHorizontal className="h-3.5 w-3.5" />
                     </button>
@@ -6219,7 +6219,7 @@ export default function ChatPage() {
               onChange={handleSelectStudentChatDoc}
             />
 
-            <form onSubmit={(event) => void sendTeacherMessage(event)} className="flex items-center gap-1.5 px-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 sm:p-2.5">
+            <form onSubmit={(event) => void sendTeacherMessage(event)} className="flex items-center gap-1.5 px-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 lg:p-2.5">
               <div ref={studentAttachMenuRef} className="relative">
                 <button
                   type="button"

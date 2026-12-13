@@ -357,6 +357,7 @@ export default function TeacherPage() {
   const [replacingDocId, setReplacingDocId] = useState<number | null>(null);
   const [reindexingDocId, setReindexingDocId] = useState<number | null>(null);
   const [savingAvatar, setSavingAvatar] = useState(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [error, setErrorState] = useState("");
   const feedback = useFeedback();
   const setError = useCallback((msg: string) => {
@@ -374,6 +375,7 @@ export default function TeacherPage() {
   const chatGalleryInputRef = useRef<HTMLInputElement>(null);
   const chatDocInputRef = useRef<HTMLInputElement>(null);
   const attachMenuRef = useRef<HTMLDivElement>(null);
+  const mobileMoreRef = useRef<HTMLDivElement>(null);
   const knownInboxIdsRef = useRef<Set<number>>(new Set());
   const inboxSeededRoomRef = useRef<number | null>(null);
   const isInboxOpenRef = useRef(false);
@@ -382,6 +384,16 @@ export default function TeacherPage() {
 
   useEffect(() => { isInboxOpenRef.current = activeTab === "chat"; }, [activeTab]);
   useEffect(() => { activeChatStudentRef.current = activeChatStudent; }, [activeChatStudent]);
+  useEffect(() => {
+    if (!mobileMoreOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (mobileMoreRef.current && !mobileMoreRef.current.contains(event.target as Node)) {
+        setMobileMoreOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [mobileMoreOpen]);
 
   const teacherAvatarData = authUser?.avatarData || "";
   const teacherFormattedName = formatNameWithPrefix(authUser, authUser?.displayName || "ครูประจำวิชา");
@@ -1675,7 +1687,7 @@ export default function TeacherPage() {
   }
 
   return (
-    <main className="min-h-screen px-2.5 py-3 pb-24 sm:px-6 sm:py-8 lg:pb-12">
+    <main className="min-h-screen px-2.5 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-24 sm:px-6 sm:py-8 lg:pb-12">
       <div className="mx-auto max-w-7xl">
         <header className="cosmo-header-glass mb-4 flex flex-col gap-3 rounded-2xl px-3.5 py-3 text-white sm:mb-6 sm:rounded-3xl sm:px-7 sm:py-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center justify-between gap-2.5">
@@ -1713,9 +1725,9 @@ export default function TeacherPage() {
                   <button
                     type="button"
                     onClick={openProfileTab}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-semibold text-white transition hover:bg-white/25"
+                    className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-white/25"
                   >
-                    <UserRoundCog className="h-3 w-3" /> โปรไฟล์
+                    <UserRoundCog className="h-3.5 w-3.5" /> โปรไฟล์
                   </button>
                 </div>
               </div>
@@ -2255,7 +2267,7 @@ export default function TeacherPage() {
                       value={customRulesDraft}
                       onChange={(e) => setCustomRulesDraft(e.target.value)}
                       placeholder="กติกาเพิ่มเติมของครู เช่น ห้ามบอกสูตรลัดก่อนนักเรียนเขียนสมการตั้งต้น"
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-400"
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-base outline-none focus:border-indigo-400 sm:text-sm"
                     />
                     <div>
                       <label className="block text-xs font-bold text-slate-700">
@@ -2266,7 +2278,7 @@ export default function TeacherPage() {
                           rows={3}
                           maxLength={8000}
                           placeholder="ใส่โจทย์กลาง 1–3 ข้อ เช่น&#10;1. วัตถุมวล 10 กก. วางบนพื้นราบ μs = 0.4 จงหาแรงเสียดทานสถิตสูงสุด (g = 10 m/s²)&#10;2. ออกแรง 50 N ดึงวัตถุมวล 10 กก. บนพื้นฝืดที่มีแรงเสียดทาน 20 N จงหาความเร่ง"
-                          className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-normal leading-6 outline-none focus:border-blue-500"
+                          className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-base font-normal leading-6 outline-none focus:border-blue-500 sm:text-sm"
                         />
                       </label>
                     </div>
@@ -2283,7 +2295,7 @@ export default function TeacherPage() {
                   </div>
                 </section>
 
-                <div className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
+                <div className="grid gap-5 xl:grid-cols-[1.1fr_0.9fr]">
                   <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
                     <div className="mb-4 flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
@@ -2442,7 +2454,7 @@ export default function TeacherPage() {
                                       }}
                                       maxLength={255}
                                       placeholder="ชื่อเอกสาร (.pdf)"
-                                      className="min-w-0 flex-1 rounded-xl border border-indigo-300 px-3 py-1.5 text-sm text-slate-800 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
+                                      className="min-w-0 flex-1 rounded-xl border border-indigo-300 px-3 py-1.5 text-base text-slate-800 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100 sm:text-sm"
                                     />
                                   </div>
                                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2666,7 +2678,7 @@ export default function TeacherPage() {
                                     {masteredLabels.length > 0 && (
                                       <span
                                         title={`เหรียญบทเรียน 100%: ${masteredLabels.join(", ")}`}
-                                        className="inline-flex items-center gap-0.5 rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-900"
+                                        className="inline-flex items-center gap-0.5 rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-900"
                                       >
                                         <span aria-hidden="true">🏅</span>
                                         <span>{masteredLabels.length} เหรียญบท</span>
@@ -2756,7 +2768,7 @@ export default function TeacherPage() {
                                 type="button"
                                 disabled={!activeStudentHasPrev}
                                 onClick={() => { if (activeStudentHasPrev) openStudentDetail(filteredStudents[activeIndex - 1].id); }}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-indigo-200 text-indigo-700 hover:bg-indigo-50 disabled:opacity-35"
+                                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-indigo-200 text-indigo-700 hover:bg-indigo-50 disabled:opacity-35"
                                 aria-label="นักเรียนคนก่อนหน้า"
                               >
                                 <ChevronLeft className="h-4 w-4" />
@@ -2765,7 +2777,7 @@ export default function TeacherPage() {
                                 type="button"
                                 disabled={!activeStudentHasNext}
                                 onClick={() => { if (activeStudentHasNext) openStudentDetail(filteredStudents[activeIndex + 1].id); }}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-indigo-200 text-indigo-700 hover:bg-indigo-50 disabled:opacity-35"
+                                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-indigo-200 text-indigo-700 hover:bg-indigo-50 disabled:opacity-35"
                                 aria-label="นักเรียนคนถัดไป"
                               >
                                 <ChevronRight className="h-4 w-4" />
@@ -3112,7 +3124,7 @@ export default function TeacherPage() {
             {/* แชตกับนักเรียนสไตล์ Messenger (หน้ารายชื่อ -> กดเข้าไปคุยรายคน) ในพื้นที่หลัก */}
             {activeTab === "chat" && (
               <section
-                className="animate-card-rise flex h-[calc(100dvh-13.5rem)] min-h-[16rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:h-[min(42rem,calc(100vh-11rem))] lg:min-h-[30rem]"
+                className="animate-card-rise flex h-[calc(100dvh-14.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:h-[calc(100dvh-13.5rem)] lg:h-[min(42rem,calc(100vh-11rem))] lg:min-h-[30rem]"
                 aria-label="แชตกับนักเรียน"
               >
                 {(isAdminRole || inboxPdpaBlocked) ? (
@@ -3133,7 +3145,7 @@ export default function TeacherPage() {
                   </>
                 ) : !selectedChatEntry ? (
                   <>
-                    <header className="flex items-center justify-between border-b border-indigo-100 bg-indigo-50/50 px-5 py-4">
+                    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-100 bg-indigo-50/50 px-5 py-4">
                       <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-100 text-violet-700">
                           <MessageCircle className="h-5 w-5" />
@@ -3347,7 +3359,7 @@ export default function TeacherPage() {
                                   }}
                                   aria-label="ตัวเลือกข้อความ"
                                   title="ยกเลิกส่ง หรือ ลบข้อความ"
-                                  className="mb-5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 opacity-65 transition hover:bg-indigo-100 hover:text-violet-700 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100"
+                                  className="mb-5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 opacity-65 transition hover:bg-indigo-100 hover:text-violet-700 focus:opacity-100 lg:opacity-0 lg:group-hover:opacity-100"
                                 >
                                   <MoreHorizontal className="h-4 w-4" />
                                 </button>
@@ -3453,7 +3465,7 @@ export default function TeacherPage() {
                                   }}
                                   aria-label="ตัวเลือกข้อความ"
                                   title="ลบข้อความสำหรับฉัน"
-                                  className="mb-5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 opacity-65 transition hover:bg-indigo-100 hover:text-violet-700 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100"
+                                  className="mb-5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 opacity-65 transition hover:bg-indigo-100 hover:text-violet-700 focus:opacity-100 lg:opacity-0 lg:group-hover:opacity-100"
                                 >
                                   <MoreHorizontal className="h-4 w-4" />
                                 </button>
@@ -3746,7 +3758,7 @@ export default function TeacherPage() {
                           onChange={(event) => setProfilePrefix(event.target.value)}
                           maxLength={30}
                           placeholder="หรือพิมพ์คำนำหน้าเอง เช่น Mr., Ms., นาย, นางสาว, ดร."
-                          className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                          className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-base text-slate-900 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100 sm:text-sm"
                         />
                       </div>
 
@@ -3759,7 +3771,7 @@ export default function TeacherPage() {
                           maxLength={120}
                           required
                           placeholder="เช่น เทส, สมชาย ใจดี"
-                          className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                          className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-base text-slate-900 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100 sm:text-sm"
                         />
                       </div>
 
@@ -3812,7 +3824,7 @@ export default function TeacherPage() {
                           onChange={(event) => setProfileTeacherPersona(event.target.value)}
                           maxLength={500}
                           placeholder="เช่น ชอบยกตัวอย่างจากชีวิตจริงก่อนขึ้นสูตร ถามย่อยทีละขั้น และสรุปประเด็นสำคัญสั้น ๆ ท้ายคำอธิบาย"
-                          className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                          className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-base text-slate-900 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100 sm:text-sm"
                         />
                         <p className="mt-1 text-right text-[11px] text-slate-400">{profileTeacherPersona.length}/500</p>
                       </div>
@@ -4086,17 +4098,15 @@ export default function TeacherPage() {
 
       {/* แถบเมนูล่างสไตล์แอปมือถือสำหรับหลังบ้านครู (< lg) */}
       <nav
+        ref={mobileMoreRef}
         aria-label="เมนูหลักมือถือหลังบ้านครู"
-        className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-30 flex items-center overflow-x-auto px-1 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden"
+        className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 items-center px-1 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden"
       >
         {[
           { id: "chat" as const, label: "แชต", icon: MessageCircle, badge: totalUnreadCount > 0 ? totalUnreadCount : 0, badgeTone: "bg-rose-500 text-white" },
           { id: "overview" as const, label: "ภาพรวม", icon: BarChart3, badge: 0, badgeTone: "" },
           { id: "assignments" as const, label: "งาน", icon: ClipboardCheck, badge: 0, badgeTone: "" },
-          { id: "classroom" as const, label: "ห้องเรียน", icon: Users, badge: pendingJoinRequestCount, badgeTone: "bg-amber-400 text-amber-950" },
           { id: "students" as const, label: "นักเรียน", icon: ShieldAlert, badge: 0, badgeTone: "" },
-          { id: "ai" as const, label: "AI/ไฟล์", icon: Sparkles, badge: 0, badgeTone: "" },
-          { id: "marketplace" as const, label: "คลังสื่อ", icon: Store, badge: 0, badgeTone: "" },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -4105,6 +4115,7 @@ export default function TeacherPage() {
               key={tab.id}
               type="button"
               onClick={() => {
+                setMobileMoreOpen(false);
                 if (tab.id === "chat") {
                   openChatList();
                 } else {
@@ -4114,7 +4125,7 @@ export default function TeacherPage() {
                 setError("");
                 setNotice("");
               }}
-              className={`relative flex min-w-[3.25rem] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition ${
+              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition ${
                 active ? "text-teal-700" : "text-slate-500"
               }`}
             >
@@ -4123,7 +4134,7 @@ export default function TeacherPage() {
               }`}>
                 <Icon className="h-4 w-4" />
                 {tab.badge > 0 && (
-                  <span className={`absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-extrabold ${tab.badgeTone}`}>
+                  <span className={`absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-extrabold ${tab.badgeTone}`}>
                     {tab.badge}
                   </span>
                 )}
@@ -4132,6 +4143,84 @@ export default function TeacherPage() {
             </button>
           );
         })}
+
+        {(() => {
+          const moreActive = activeTab === "classroom" || activeTab === "ai" || activeTab === "marketplace" || activeTab === "profile";
+          return (
+            <div className="relative flex justify-center">
+              {mobileMoreOpen && (
+                <div
+                  role="menu"
+                  aria-label="เมนูเพิ่มเติม"
+                  className="animate-modal-pop absolute bottom-[calc(100%+0.5rem)] right-1 z-40 w-56 rounded-2xl border border-indigo-100 bg-white/95 p-1.5 shadow-2xl backdrop-blur-md"
+                >
+                  {[
+                    { id: "classroom" as const, label: "ห้องเรียน & นักเรียน", icon: Users, badge: pendingJoinRequestCount > 0 ? `+${pendingJoinRequestCount}` : "", badgeTone: "bg-amber-400 text-amber-950" },
+                    { id: "ai" as const, label: "AI & เอกสาร", icon: Sparkles, badge: "", badgeTone: "" },
+                    { id: "marketplace" as const, label: "คลังสื่อการสอน", icon: Store, badge: "", badgeTone: "" },
+                    { id: "profile" as const, label: "โปรไฟล์ของฉัน", icon: UserRoundCog, badge: "", badgeTone: "" },
+                  ].map((item) => {
+                    const ItemIcon = item.icon;
+                    const itemActive = activeTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMobileMoreOpen(false);
+                          if (item.id === "profile") {
+                            openProfileTab();
+                          } else {
+                            setActiveTab(item.id);
+                            setError("");
+                            setNotice("");
+                          }
+                        }}
+                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-bold transition ${
+                          itemActive
+                            ? "bg-teal-50 text-teal-800"
+                            : "text-slate-700 hover:bg-indigo-50/70"
+                        }`}
+                      >
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          <ItemIcon className="h-4 w-4 shrink-0" />
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        {item.badge && (
+                          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${item.badgeTone}`}>
+                            {item.badge}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={mobileMoreOpen}
+                onClick={() => setMobileMoreOpen((v) => !v)}
+                className={`relative flex w-full flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition ${
+                  moreActive || mobileMoreOpen ? "text-teal-700" : "text-slate-500"
+                }`}
+              >
+                <span className={`relative flex h-7 w-11 items-center justify-center rounded-full transition ${
+                  moreActive ? "bg-teal-100 text-teal-800" : mobileMoreOpen ? "bg-slate-100 text-slate-800" : ""
+                }`}>
+                  <MoreHorizontal className="h-4 w-4" />
+                  {pendingJoinRequestCount > 0 && (
+                    <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-extrabold text-amber-950">
+                      +{pendingJoinRequestCount}
+                    </span>
+                  )}
+                </span>
+                <span className="truncate">เพิ่มเติม</span>
+              </button>
+            </div>
+          );
+        })()}
       </nav>
       {showTeacherPersonaChat && (
         <TeacherPersonaChatModal

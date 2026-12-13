@@ -1,10 +1,12 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   BadgeCheck,
   BookOpen,
   CalendarClock,
+  ExternalLink,
   Eye,
   FileText,
   Loader2,
@@ -382,7 +384,7 @@ export function TeacherMarketplaceTab({
                       <select
                         value={effectiveDocId}
                         onChange={(e) => setSelectedDocId(e.target.value)}
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 sm:text-xs"
                       >
                         {documents.map((doc) => (
                           <option key={doc.id} value={String(doc.id)}>
@@ -399,7 +401,7 @@ export function TeacherMarketplaceTab({
                         onChange={(e) => setPubTitle(e.target.value)}
                         placeholder={effectiveDoc ? effectiveDoc.fileName.replace(/\.pdf$/i, "") : "ชื่อสื่อการสอน"}
                         maxLength={200}
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 sm:text-xs"
                       />
                     </div>
                     <div>
@@ -411,7 +413,7 @@ export function TeacherMarketplaceTab({
                         value={pubPrice}
                         onChange={(e) => setPubPrice(Number(e.target.value))}
                         required
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 sm:text-xs"
                       />
                     </div>
                   </div>
@@ -422,7 +424,7 @@ export function TeacherMarketplaceTab({
                       value={pubDesc}
                       onChange={(e) => setPubDesc(e.target.value)}
                       placeholder="สรุปจุดเด่น เนื้อหา และระดับชั้นที่เหมาะสม..."
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 sm:text-xs"
                     />
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -538,121 +540,148 @@ export function TeacherMarketplaceTab({
       )}
 
       {/* Rent 180-Day Breakdown Modal */}
-      {rentTarget && (
-        <div
-          className="animate-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-xs"
-          role="presentation"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget && !renting) setRentTarget(null);
-          }}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="rent-modal-title"
-            className="animate-modal-pop w-full max-w-md rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-6"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <h3 id="rent-modal-title" className="text-base font-extrabold text-slate-900">
-                ยืนยันการเช่าสื่อการสอน 180 วัน
-              </h3>
-              <button
-                type="button"
-                disabled={renting}
-                onClick={() => setRentTarget(null)}
-                className="rounded-xl p-1 text-slate-400 hover:bg-slate-100"
+      {rentTarget && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              className="animate-modal-backdrop fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-xs"
+              role="presentation"
+              onMouseDown={(e) => {
+                if (e.target === e.currentTarget && !renting) setRentTarget(null);
+              }}
+            >
+              <section
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="rent-modal-title"
+                className="animate-modal-pop max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-6"
               >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+                <div className="flex items-start justify-between gap-2">
+                  <h3 id="rent-modal-title" className="text-base font-extrabold text-slate-900">
+                    ยืนยันการเช่าสื่อการสอน 180 วัน
+                  </h3>
+                  <button
+                    type="button"
+                    disabled={renting}
+                    onClick={() => setRentTarget(null)}
+                    className="rounded-xl p-2 text-slate-400 hover:bg-slate-100"
+                    aria-label="ปิดหน้าต่าง"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
 
-            <div className="mt-3 space-y-2.5 text-xs text-slate-700">
-              <p className="font-bold text-slate-900">{rentTarget.title}</p>
-              <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-3 space-y-1.5">
-                <p>
-                  <strong>อัตราค่าเช่า:</strong> {rentTarget.pricePerStudentThb} บาท/คน (เรตคลังกลาง 9–15 บาท/คน)
-                </p>
-                <p>
-                  <strong>การจัดสรรรายได้:</strong> 75% ครูเจ้าของผลงาน / 25% แพลตฟอร์ม
-                </p>
-                <p>
-                  <strong>ระยะเวลาสิทธิ์:</strong> 180 วัน สำหรับห้องเรียน #{classroomId}
-                </p>
-              </div>
-              <p className="flex items-center gap-1.5 text-[11px] text-slate-500">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-teal-600" />
-                ไฟล์ที่เช่าจะแสดงผลแบบมีลายน้ำดิจิทัลเพื่อคุ้มครองลิขสิทธิ์ผู้สร้างสื่อ
-              </p>
-            </div>
+                <div className="mt-3 space-y-2.5 text-xs text-slate-700">
+                  <p className="font-bold text-slate-900">{rentTarget.title}</p>
+                  <div className="space-y-1.5 rounded-2xl border border-blue-200 bg-blue-50/70 p-3">
+                    <p>
+                      <strong>อัตราค่าเช่า:</strong> {rentTarget.pricePerStudentThb} บาท/คน (เรตคลังกลาง 9–15 บาท/คน)
+                    </p>
+                    <p>
+                      <strong>การจัดสรรรายได้:</strong> 75% ครูเจ้าของผลงาน / 25% แพลตฟอร์ม
+                    </p>
+                    <p>
+                      <strong>ระยะเวลาสิทธิ์:</strong> 180 วัน สำหรับห้องเรียน #{classroomId}
+                    </p>
+                  </div>
+                  <p className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                    <ShieldCheck className="h-4 w-4 shrink-0 text-teal-600" />
+                    ไฟล์ที่เช่าจะแสดงผลแบบมีลายน้ำดิจิทัลเพื่อคุ้มครองลิขสิทธิ์ผู้สร้างสื่อ
+                  </p>
+                </div>
 
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="button"
-                disabled={renting}
-                onClick={() => setRentTarget(null)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
-              >
-                ยกเลิก
-              </button>
-              <button
-                type="button"
-                disabled={renting}
-                onClick={() => void handleConfirmRent()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50"
-              >
-                {renting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                ยืนยันเช่าใช้ 180 วัน
-              </button>
-            </div>
-          </section>
-        </div>
-      )}
+                <div className="mt-5 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={renting}
+                    onClick={() => setRentTarget(null)}
+                    className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    ยกเลิก
+                  </button>
+                  <button
+                    type="button"
+                    disabled={renting}
+                    onClick={() => void handleConfirmRent()}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50"
+                  >
+                    {renting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    ยืนยันเช่าใช้ 180 วัน
+                  </button>
+                </div>
+              </section>
+            </div>,
+            document.body,
+          )
+        : null}
 
       {/* Read-only Watermarked PDF Preview Modal */}
-      {previewLicense && (
-        <div
-          className="animate-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-3 backdrop-blur-xs sm:p-6"
-          role="presentation"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) closePreviewModal();
-          }}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="watermark-preview-title"
-            className="animate-modal-pop flex h-[88dvh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl"
-          >
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-6">
-              <div>
-                <h3 id="watermark-preview-title" className="text-sm font-extrabold text-slate-900">
-                  {previewLicense.title}
-                </h3>
-                <p className="mt-0.5 flex items-center gap-1 text-[11px] font-bold text-amber-700">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  แสดงผลแบบลายน้ำดิจิทัล ไม่อนุญาตให้ดาวน์โหลดไฟล์ต้นฉบับ
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={closePreviewModal}
-                className="rounded-xl p-2 text-slate-500 hover:bg-slate-100"
-                aria-label="ปิดหน้าต่างแสดงตัวอย่าง"
+      {previewLicense && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              className="animate-modal-backdrop fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/65 p-3 backdrop-blur-xs sm:p-6"
+              role="presentation"
+              onMouseDown={(e) => {
+                if (e.target === e.currentTarget) closePreviewModal();
+              }}
+            >
+              <section
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="watermark-preview-title"
+                className="animate-modal-pop flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl"
               >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-6">
+                  <div className="min-w-0 flex-1">
+                    <h3 id="watermark-preview-title" className="truncate text-sm font-extrabold text-slate-900">
+                      {previewLicense.title}
+                    </h3>
+                    <p className="mt-0.5 flex items-center gap-1 text-[11px] font-bold text-amber-700">
+                      <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                      แสดงผลแบบลายน้ำดิจิทัล ไม่อนุญาตให้ดาวน์โหลดไฟล์ต้นฉบับ
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => window.open(previewLicense.blobUrl, "_blank", "noopener,noreferrer")}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5 shrink-0" /> เปิดแท็บใหม่
+                    </button>
+                    <button
+                      type="button"
+                      onClick={closePreviewModal}
+                      className="rounded-xl p-2 text-slate-500 hover:bg-slate-100"
+                      aria-label="ปิดหน้าต่างแสดงตัวอย่าง"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
 
-            <div className="min-h-0 flex-1 bg-slate-100">
-              <iframe
-                src={`${previewLicense.blobUrl}#toolbar=0`}
-                title={previewLicense.title}
-                className="h-full w-full border-0"
-              />
-            </div>
-          </section>
-        </div>
-      )}
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber-100 bg-amber-50/70 px-4 py-2 text-[11px] text-amber-900 sm:px-6">
+                  <span>หากบน iPhone/iPad แสดงผลไม่ครบทุกหน้า กด &ldquo;เปิดแท็บใหม่&rdquo; เพื่ออ่านเต็มจอได้</span>
+                  <button
+                    type="button"
+                    onClick={() => window.open(previewLicense.blobUrl, "_blank", "noopener,noreferrer")}
+                    className="inline-flex items-center gap-1 font-bold text-indigo-700 underline underline-offset-2"
+                  >
+                    <ExternalLink className="h-3 w-3 shrink-0" /> เปิดแท็บใหม่
+                  </button>
+                </div>
+
+                <div className="min-h-0 flex-1 overflow-y-auto bg-slate-100">
+                  <iframe
+                    src={`${previewLicense.blobUrl}#toolbar=0`}
+                    title={previewLicense.title}
+                    className="h-[min(60dvh,520px)] w-full border-0"
+                  />
+                </div>
+              </section>
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

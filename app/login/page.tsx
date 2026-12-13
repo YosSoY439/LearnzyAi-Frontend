@@ -298,7 +298,7 @@ export default function LoginPage() {
                         type="button"
                         disabled={busy}
                         onClick={() => { setPinStep("enter"); setPendingPin(""); setRegisterName(""); }}
-                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-600 hover:bg-white disabled:opacity-40"
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold text-slate-600 hover:bg-white disabled:opacity-40"
                       >
                         <ArrowLeft className="h-3 w-3" /> เปลี่ยน PIN
                       </button>
@@ -390,7 +390,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={openPrivacyPolicyModal}
-                className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 transition hover:text-teal-700"
+                className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-500 transition hover:text-teal-700"
               >
                 <ShieldCheck className="h-3.5 w-3.5 text-teal-600" />
                 นโยบายข้อมูลส่วนบุคคล (PDPA)
@@ -398,7 +398,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={openCookieSettingsModal}
-                className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 transition hover:text-amber-700"
+                className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-500 transition hover:text-amber-700"
               >
                 <Cookie className="h-3.5 w-3.5 text-amber-600" />
                 ตั้งค่าคุกกี้

@@ -811,14 +811,14 @@ export function TeacherClassroomManager({
             </button>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <input required value={roomSubject} onChange={(e) => setRoomSubject(e.target.value)} placeholder="ชื่อวิชา เช่น คณิตศาสตร์" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-500" />
-            <select value={roomGrade} onChange={(e) => setRoomGrade(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs">
+            <input required value={roomSubject} onChange={(e) => setRoomSubject(e.target.value)} placeholder="ชื่อวิชา เช่น คณิตศาสตร์" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-base outline-none focus:border-blue-500 sm:text-xs" />
+            <select value={roomGrade} onChange={(e) => setRoomGrade(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-base sm:text-xs">
               {GRADES.map((g) => <option key={g}>{g}</option>)}
             </select>
-            <input value={roomName} onChange={(e) => setRoomName(e.target.value)} placeholder="ห้องเรียน เช่น ม.5/1" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-500" />
-            <input value={roomTeacher} onChange={(e) => setRoomTeacher(e.target.value)} placeholder="ครูประจำวิชา" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-500" />
-            <input value={roomLessonScope} onChange={(e) => setRoomLessonScope(e.target.value)} placeholder="ขอบเขตบทเรียนที่ให้พี่ LZ โฟกัส เช่น ตรีโกณมิติ, เลขยกกำลัง" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-500 sm:col-span-2" />
-            <input value={roomObjectives} onChange={(e) => setRoomObjectives(e.target.value)} placeholder="จุดประสงค์การเรียนรู้" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-500 sm:col-span-2" />
+            <input value={roomName} onChange={(e) => setRoomName(e.target.value)} placeholder="ห้องเรียน เช่น ม.5/1" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-base outline-none focus:border-blue-500 sm:text-xs" />
+            <input value={roomTeacher} onChange={(e) => setRoomTeacher(e.target.value)} placeholder="ครูประจำวิชา" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-base outline-none focus:border-blue-500 sm:text-xs" />
+            <input value={roomLessonScope} onChange={(e) => setRoomLessonScope(e.target.value)} placeholder="ขอบเขตบทเรียนที่ให้พี่ LZ โฟกัส เช่น ตรีโกณมิติ, เลขยกกำลัง" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-base outline-none focus:border-blue-500 sm:col-span-2 sm:text-xs" />
+            <input value={roomObjectives} onChange={(e) => setRoomObjectives(e.target.value)} placeholder="จุดประสงค์การเรียนรู้" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-base outline-none focus:border-blue-500 sm:col-span-2 sm:text-xs" />
             {mode === "create" && (
               <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 sm:col-span-2 lg:col-span-4">
                 <input
@@ -905,7 +905,7 @@ export function TeacherClassroomManager({
 
       {/* ส่วนจัดการนักเรียนในห้องเรียนนี้ (เลือกจากบัญชีนักเรียนที่ Admin เพิ่มไว้ในระบบ) */}
       {classroomId && (
-        <div className="grid gap-4 border-t border-slate-200 pt-4 lg:grid-cols-2">
+        <div className="grid gap-4 border-t border-slate-200 pt-4 xl:grid-cols-2">
           {/* ซ้าย: เลือกนักเรียนที่มีในระบบโรงเรียนเพิ่มเข้าห้องนี้ */}
           <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -1080,7 +1080,7 @@ export function TeacherClassroomManager({
                               }
                             }}
                             title={`เปลี่ยน PIN ของ ${student.displayName}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-white px-2 py-1 text-[10px] font-bold text-blue-700 transition hover:bg-blue-50 disabled:opacity-40"
+                            className="inline-flex min-h-8 min-w-8 items-center gap-1 rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-[10px] font-bold text-blue-700 transition hover:bg-blue-50 disabled:opacity-40"
                           >
                             <KeyRound className="h-3 w-3" /> เปลี่ยน PIN
                           </button>
@@ -1089,7 +1089,7 @@ export function TeacherClassroomManager({
                             disabled={studentBusy}
                             onClick={() => void handleRemoveFromRoom(student)}
                             title={`นำ ${student.displayName} ออกจากห้องนี้`}
-                            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                            className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
                           >
                             <UserMinus className="h-3.5 w-3.5" />
                           </button>
@@ -1119,7 +1119,7 @@ export function TeacherClassroomManager({
                             }}
                             placeholder="12345"
                             autoFocus
-                            className="w-24 rounded-lg border border-blue-300 bg-white px-2.5 py-1 font-mono text-xs font-bold tracking-widest text-slate-900 outline-none focus:border-blue-500"
+                            className="w-24 rounded-lg border border-blue-300 bg-white px-2.5 py-1 font-mono text-base font-bold tracking-widest text-slate-900 outline-none focus:border-blue-500 sm:text-xs"
                           />
                           <button
                             type="button"
@@ -1157,7 +1157,7 @@ export function TeacherClassroomManager({
         ? createPortal(
             qrProjectorFullscreen ? (
               <div
-                className="fixed inset-0 z-[70] flex flex-col justify-between bg-slate-950 p-5 text-white sm:p-8"
+                className="fixed inset-0 z-[70] flex flex-col justify-between overflow-y-auto bg-slate-950 p-5 text-white sm:p-8"
                 role="dialog"
                 aria-modal="true"
                 aria-label={qrModal.title}
@@ -1252,7 +1252,7 @@ export function TeacherClassroomManager({
                 <section
                   role="dialog"
                   aria-modal="true"
-                  className={`w-full rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center shadow-2xl transition-all sm:rounded-3xl sm:p-6 ${
+                  className={`max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center shadow-2xl transition-all sm:rounded-3xl sm:p-6 ${
                     qrLargeSize ? "max-w-lg" : "max-w-sm"
                   }`}
                 >
@@ -1265,7 +1265,7 @@ export function TeacherClassroomManager({
                       <button
                         type="button"
                         onClick={() => setQrLargeSize((v) => !v)}
-                        className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-700 hover:bg-slate-100"
+                        className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[10px] font-bold text-slate-700 hover:bg-slate-100"
                       >
                         {qrLargeSize ? "ขนาดปกติ" : "ขนาดใหญ่ขึ้น"}
                       </button>
@@ -1275,7 +1275,7 @@ export function TeacherClassroomManager({
                           setQrProjectorFullscreen(false);
                           setQrModal(null);
                         }}
-                        className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100"
+                        className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-full p-1.5 text-slate-400 hover:bg-slate-100"
                         aria-label="ปิด"
                       >
                         <X className="h-4 w-4" />

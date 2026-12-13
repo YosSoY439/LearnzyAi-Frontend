@@ -933,7 +933,7 @@ export function TeacherAssignmentsTab({
                 value={searchAssignment}
                 onChange={(e) => setSearchAssignment(e.target.value)}
                 placeholder="ค้นหาชื่องาน..."
-                className="w-full rounded-xl border border-slate-200 bg-white py-2 pr-3 pl-8 text-xs text-slate-900 outline-none focus:border-teal-500"
+                className="w-full rounded-xl border border-slate-200 bg-white py-2 pr-3 pl-8 text-base text-slate-900 outline-none focus:border-teal-500 sm:text-xs"
               />
             </div>
           </div>
@@ -1047,7 +1047,7 @@ export function TeacherAssignmentsTab({
                             onClick={() => openEditForm(item)}
                             title="แก้ไขงาน"
                             aria-label="แก้ไขงาน"
-                            className="rounded-xl border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50"
+                            className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-xl border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50"
                           >
                             <Edit3 className="h-3.5 w-3.5" />
                           </button>
@@ -1056,7 +1056,7 @@ export function TeacherAssignmentsTab({
                             onClick={() => void handleToggleStatus(item)}
                             title={isClosed ? "เปิดรับงาน" : "ปิดรับงาน"}
                             aria-label={isClosed ? "เปิดรับงาน" : "ปิดรับงาน"}
-                            className="rounded-xl border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50"
+                            className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-xl border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50"
                           >
                             {isClosed ? <LockOpen className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
                           </button>
@@ -1065,7 +1065,7 @@ export function TeacherAssignmentsTab({
                             onClick={() => void handleDeleteAssignment(item)}
                             title="ลบงาน"
                             aria-label="ลบงาน"
-                            className="rounded-xl border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
+                            className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -1144,10 +1144,10 @@ export function TeacherAssignmentsTab({
                               false,
                             )
                           }
-                          className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100"
+                          className="inline-flex max-w-full items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100"
                         >
-                          <FileText className="h-3 w-3" />
-                          เปิดดูไฟล์ใบงาน ({selectedAssignment?.attachmentFileName})
+                          <FileText className="h-3 w-3 shrink-0" />
+                          <span className="truncate">เปิดดูไฟล์ใบงาน ({selectedAssignment?.attachmentFileName})</span>
                         </button>
                         <button
                           type="button"
@@ -1232,9 +1232,9 @@ export function TeacherAssignmentsTab({
               </div>
 
               {/* Split 2-Column Workspace */}
-              <div className="grid gap-4 lg:grid-cols-12">
+              <div className="grid gap-4 xl:grid-cols-12">
                 {/* Left Column: Filter Tabs + Search + Student List */}
-                <aside className="flex flex-col rounded-2xl border border-slate-200 bg-slate-50/70 p-3 lg:col-span-4">
+                <aside className="flex flex-col rounded-2xl border border-slate-200 bg-slate-50/70 p-3 xl:col-span-4">
                   <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-200/70 p-1 text-[11px]">
                     <button
                       type="button"
@@ -1281,7 +1281,7 @@ export function TeacherAssignmentsTab({
                       value={studentQuery}
                       onChange={(e) => setStudentQuery(e.target.value)}
                       placeholder="ค้นหาชื่อนักเรียน..."
-                      className="w-full rounded-xl border border-slate-200 bg-white py-1.5 pr-3 pl-8 text-xs text-slate-900 outline-none focus:border-teal-500"
+                      className="w-full rounded-xl border border-slate-200 bg-white py-1.5 pr-3 pl-8 text-base text-slate-900 outline-none focus:border-teal-500 sm:text-xs"
                     />
                   </div>
 
@@ -1363,7 +1363,7 @@ export function TeacherAssignmentsTab({
                 </aside>
 
                 {/* Right Column: Active Submission + Inline Preview + Grading Area */}
-                <div className="lg:col-span-8">
+                <div className="xl:col-span-8">
                   {gradingFilter === "MISSING" ? (
                     <div className="rounded-2xl border border-rose-200 bg-rose-50/50 p-5">
                       <h3 className="flex items-center gap-2 text-sm font-extrabold text-rose-900">
@@ -1452,11 +1452,23 @@ export function TeacherAssignmentsTab({
                             )}
 
                             {subPreview?.kind === "pdf" && (
-                              <iframe
-                                src={`${subPreview.url}#toolbar=0&navpanes=0&view=FitH`}
-                                title={sub.fileName || "ไฟล์งานนักเรียน"}
-                                className="h-72 w-full rounded-xl border border-slate-200 bg-slate-100"
-                              />
+                              <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2 text-[11px] text-slate-600">
+                                  <span className="truncate font-semibold">ตัวอย่างเอกสาร PDF</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => window.open(subPreview.url, "_blank", "noopener,noreferrer")}
+                                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100"
+                                  >
+                                    <ExternalLink className="h-3 w-3 shrink-0" /> เปิดเต็มจอ / แท็บใหม่
+                                  </button>
+                                </div>
+                                <iframe
+                                  src={`${subPreview.url}#toolbar=0&navpanes=0&view=FitH`}
+                                  title={sub.fileName || "ไฟล์งานนักเรียน"}
+                                  className="h-[min(55dvh,420px)] w-full border-0 bg-slate-100"
+                                />
+                              </div>
                             )}
 
                             {subPreview?.kind === "image" && (
@@ -1487,10 +1499,10 @@ export function TeacherAssignmentsTab({
                                         false,
                                       )
                                     }
-                                    className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100"
+                                    className="inline-flex max-w-full items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100"
                                   >
-                                    <FileText className="h-3.5 w-3.5" />
-                                    เปิดแท็บใหม่ ({sub.fileName || "ไฟล์แนบ"})
+                                    <FileText className="h-3.5 w-3.5 shrink-0" />
+                                    <span className="truncate">เปิดแท็บใหม่ ({sub.fileName || "ไฟล์แนบ"})</span>
                                   </button>
                                   <button
                                     type="button"
@@ -1569,7 +1581,7 @@ export function TeacherAssignmentsTab({
                                         },
                                       }))
                                     }
-                                    className="w-24 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-extrabold text-slate-900 outline-none focus:border-teal-500"
+                                    className="w-24 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-base font-extrabold text-slate-900 outline-none focus:border-teal-500 sm:text-sm"
                                   />
                                   {quickScores.map((preset) => (
                                     <button
@@ -1624,7 +1636,7 @@ export function TeacherAssignmentsTab({
                                   }))
                                 }
                                 placeholder="เขียนคำแนะนำ จุดที่ทำได้ดี และจุดที่ควรปรับปรุง..."
-                                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-teal-500"
+                                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-teal-500 sm:text-xs"
                               />
                               <p className="mt-1 text-[10px] text-slate-500">{AI_ETHICS_NOTICE}</p>
                             </div>
@@ -1855,7 +1867,7 @@ export function TeacherAssignmentsTab({
                         maxLength={200}
                         required
                         placeholder="เช่น ใบงานที่ 1 เรื่องอัลกอริทึมและผังงาน"
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-teal-500"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-base text-slate-900 outline-none focus:border-teal-500 sm:text-sm"
                       />
                     </div>
 
@@ -1869,7 +1881,7 @@ export function TeacherAssignmentsTab({
                         value={description}
                         onChange={(e) => setDescription(e.target.value)}
                         placeholder="อธิบายสิ่งที่นักเรียนต้องทำและส่ง (AI จะช่วยสรุปให้อัตโนมัติเมื่อกดวิเคราะห์ไฟล์ใบงาน)"
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs leading-5 text-slate-900 outline-none focus:border-teal-500"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-base leading-5 text-slate-900 outline-none focus:border-teal-500 sm:text-xs"
                       />
                     </div>
 
@@ -1884,7 +1896,7 @@ export function TeacherAssignmentsTab({
                           value={maxScore}
                           onChange={(e) => setMaxScore(e.target.value)}
                           required
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-teal-500"
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base font-bold text-slate-900 outline-none focus:border-teal-500 sm:text-xs"
                         />
                         <div className="mt-1.5 flex flex-wrap gap-1">
                           {SCORE_PRESETS.map((preset) => (
@@ -1892,7 +1904,7 @@ export function TeacherAssignmentsTab({
                               key={preset}
                               type="button"
                               onClick={() => setMaxScore(String(preset))}
-                              className={`rounded-lg border px-2 py-0.5 text-[10px] font-bold transition ${
+                              className={`rounded-lg border px-2.5 py-1.5 text-[10px] font-bold transition ${
                                 maxScore === String(preset)
                                   ? "border-teal-400 bg-teal-50 text-teal-800"
                                   : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
@@ -1910,7 +1922,7 @@ export function TeacherAssignmentsTab({
                           type="datetime-local"
                           value={dueAt}
                           onChange={(e) => setDueAt(e.target.value)}
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-teal-500"
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-teal-500 sm:text-xs"
                         />
                         <div className="mt-1.5 flex flex-wrap gap-1">
                           {[
@@ -1922,7 +1934,7 @@ export function TeacherAssignmentsTab({
                               key={opt.label}
                               type="button"
                               onClick={() => setDueAt(toLocalPresetInput(opt.days))}
-                              className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold text-slate-600 hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800"
+                              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[10px] font-bold text-slate-600 hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800"
                             >
                               {opt.label}
                             </button>
@@ -1931,7 +1943,7 @@ export function TeacherAssignmentsTab({
                             <button
                               type="button"
                               onClick={() => setDueAt("")}
-                              className="rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold text-slate-500 hover:bg-slate-100"
+                              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[10px] font-bold text-slate-500 hover:bg-slate-100"
                             >
                               ไม่กำหนด
                             </button>
@@ -1948,7 +1960,7 @@ export function TeacherAssignmentsTab({
                         value={rubric}
                         onChange={(e) => setRubric(e.target.value)}
                         placeholder="เช่น ความถูกต้อง 60%, แสดงวิธีคิดครบถ้วน 40%"
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-900 outline-none focus:border-teal-500"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-base text-slate-900 outline-none focus:border-teal-500 sm:text-xs"
                       />
                     </div>
 
@@ -1995,7 +2007,7 @@ export function TeacherAssignmentsTab({
                               value={attachmentLinkUrl}
                               onChange={(e) => setAttachmentLinkUrl(e.target.value)}
                               placeholder="https://..."
-                              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900"
+                              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 sm:text-xs"
                             />
                           </div>
                         </div>

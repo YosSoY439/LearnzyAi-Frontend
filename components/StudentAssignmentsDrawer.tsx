@@ -482,7 +482,7 @@ export function StudentAssignmentsDrawer({
         {/* Header */}
         <div className="shrink-0 border-b border-slate-200 bg-white px-4 py-3.5 sm:px-6">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
               {activeItem && (
                 <button
                   type="button"
@@ -499,13 +499,13 @@ export function StudentAssignmentsDrawer({
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-teal-100 text-teal-700">
                 <ClipboardList className="h-5 w-5" />
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <h2 id="student-assignments-title" className="truncate text-base font-extrabold text-slate-900">
+                  <h2 id="student-assignments-title" className="min-w-0 max-w-full truncate text-base font-extrabold text-slate-900">
                     {activeItem ? activeItem.title : "งานที่ได้รับมอบหมาย"}
                   </h2>
                   {!activeItem && todoList.length > 0 && (
-                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                    <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
                       รอส่ง {todoList.length}
                     </span>
                   )}
@@ -516,7 +516,7 @@ export function StudentAssignmentsDrawer({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl p-2 text-slate-500 transition hover:bg-slate-100"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100"
               aria-label="ปิดรายการงาน"
             >
               <X className="h-4 w-4" />
@@ -673,9 +673,9 @@ export function StudentAssignmentsDrawer({
                               <iframe
                                 src={`${attPreview.url}#toolbar=0&navpanes=0&view=FitH`}
                                 title={activeItem.attachmentFileName || "ใบงาน PDF"}
-                                className="h-[420px] w-full bg-slate-100 sm:h-[500px]"
+                                className="h-[min(55dvh,480px)] w-full bg-slate-100 lg:h-[500px]"
                               />
-                              <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-500 md:hidden">
+                              <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-500 lg:hidden">
                                 <span>หากหน้าจอมือถือไม่แสดง PDF</span>
                                 <a
                                   href={attPreview.url}
@@ -864,9 +864,10 @@ export function StudentAssignmentsDrawer({
                                     );
                                   }
                                 }}
-                                className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] font-bold text-blue-700 hover:bg-blue-100"
+                                className="inline-flex max-w-full items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] font-bold text-blue-700 hover:bg-blue-100"
                               >
-                                <FileText className="h-3.5 w-3.5" /> {subPreview ? `เปิดดู: ${sub.fileName}` : sub.fileName}
+                                <FileText className="h-3.5 w-3.5 shrink-0" />{" "}
+                                <span className="truncate">{subPreview ? `เปิดดู: ${sub.fileName}` : sub.fileName}</span>
                               </button>
                             )}
                             {isSafeHttpUrl(sub.linkUrl) && (
@@ -874,9 +875,10 @@ export function StudentAssignmentsDrawer({
                                 href={sub.linkUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5 text-[11px] font-bold text-teal-700 hover:bg-teal-100"
+                                className="inline-flex max-w-full items-center gap-1 rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5 text-[11px] font-bold text-teal-700 hover:bg-teal-100"
                               >
-                                <Paperclip className="h-3.5 w-3.5" /> {sub.linkUrl}
+                                <Paperclip className="h-3.5 w-3.5 shrink-0" />{" "}
+                                <span className="min-w-0 break-all">{sub.linkUrl}</span>
                               </a>
                             )}
                           </div>
@@ -910,7 +912,7 @@ export function StudentAssignmentsDrawer({
                               value={textById[activeItem.id] ?? ""}
                               onChange={(e) => setTextById((prev) => ({ ...prev, [activeItem.id]: e.target.value }))}
                               placeholder="พิมพ์คำตอบหรือสรุปวิธีคิดของคุณ..."
-                              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs text-slate-900 outline-none focus:border-teal-500 focus:bg-white"
+                              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-base text-slate-900 outline-none focus:border-teal-500 focus:bg-white sm:text-xs"
                             />
                           </div>
 
@@ -948,7 +950,7 @@ export function StudentAssignmentsDrawer({
                                 <button
                                   type="button"
                                   onClick={() => setFileById((prev) => ({ ...prev, [activeItem.id]: null }))}
-                                  className="rounded-lg p-0.5 text-teal-700 hover:bg-teal-100"
+                                  className="flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-lg p-1.5 text-teal-700 hover:bg-teal-100"
                                   aria-label="ลบไฟล์ที่เลือก"
                                 >
                                   <X className="h-3.5 w-3.5" />
@@ -964,7 +966,7 @@ export function StudentAssignmentsDrawer({
                               value={linkById[activeItem.id] ?? ""}
                               onChange={(e) => setLinkById((prev) => ({ ...prev, [activeItem.id]: e.target.value }))}
                               placeholder="https://..."
-                              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs text-slate-900 outline-none focus:border-teal-500 focus:bg-white"
+                              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-base text-slate-900 outline-none focus:border-teal-500 focus:bg-white sm:text-xs"
                             />
                           </div>
 
@@ -1006,7 +1008,7 @@ export function StudentAssignmentsDrawer({
           ) : (
             /* ==================== VIEW 1: MODERN CARD ASSIGNMENT LIST ==================== */
             <div className="space-y-3.5">
-              <div className="grid grid-cols-4 gap-1 rounded-2xl border border-slate-200 bg-white p-1 text-[11px] shadow-2xs">
+              <div className="grid grid-cols-2 gap-1 rounded-2xl border border-slate-200 bg-white p-1 text-[11px] shadow-2xs sm:grid-cols-4">
                 {([
                   { key: "TODO", label: `ต้องทำ (${todoList.length})` },
                   { key: "SUBMITTED", label: `ส่งแล้ว (${submittedList.length})` },
@@ -1054,7 +1056,7 @@ export function StudentAssignmentsDrawer({
                         className="group relative cursor-pointer overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 pl-5 shadow-2xs transition hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-sm"
                       >
                         <span className={`absolute top-0 bottom-0 left-0 w-1.5 ${statusBadge.accentClass}`} />
-                        <div className="flex items-start justify-between gap-3">
+                        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
                           <div className="min-w-0 flex-1">
                             <h3 className="text-sm font-extrabold text-slate-900 group-hover:text-teal-700">
                               {item.title}
@@ -1081,7 +1083,7 @@ export function StudentAssignmentsDrawer({
                             </div>
                           </div>
 
-                          <div className="flex shrink-0 flex-col items-end gap-2">
+                          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 sm:flex-col sm:items-end">
                             <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${statusBadge.toneClass}`}>
                               {statusBadge.label}
                             </span>

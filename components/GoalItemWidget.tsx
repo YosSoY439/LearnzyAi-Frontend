@@ -163,10 +163,10 @@ export function LessonMedalShelf({
               <div className="min-w-0">
                 <span className="block truncate text-xs font-extrabold text-slate-900">{medal.label}</span>
                 {showSubjects && medal.subjectName && (
-                  <span className="block truncate text-[9px] font-semibold text-slate-500">{medal.subjectName}</span>
+                  <span className="block truncate text-[10px] font-semibold text-slate-500">{medal.subjectName}</span>
                 )}
               </div>
-              <span className="shrink-0 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-extrabold text-emerald-800">
+              <span className="shrink-0 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-800">
                 100%
               </span>
             </div>
