@@ -207,7 +207,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
       {/* Floating Cosmo Toast Stack (Top-Right) */}
       {toasts.length > 0 && (
         <div
-          className="pointer-events-none fixed inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-[90] flex flex-col gap-2 sm:inset-x-auto sm:right-4 sm:top-4 sm:w-[23rem] sm:gap-2.5"
+          className="pointer-events-none fixed inset-x-3 top-[max(4.25rem,calc(env(safe-area-inset-top)+3.5rem))] z-[90] flex flex-col gap-2 sm:inset-x-auto sm:right-4 sm:top-4 sm:w-[23rem] sm:gap-2.5"
           aria-live="polite"
           aria-label="การแจ้งเตือนของระบบ"
         >
@@ -235,7 +235,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
                   <button
                     type="button"
                     onClick={() => dismissToast(toast.id)}
-                    className="rounded-full p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                    className="-mr-1 -mt-1 inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-full p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
                     aria-label="ปิดการแจ้งเตือน"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -268,7 +268,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
               role="alertdialog"
               aria-modal="true"
               aria-labelledby="cosmo-confirm-title"
-              className="animate-modal-pop w-full max-w-md overflow-hidden rounded-t-3xl border border-indigo-100 bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl sm:p-6"
+              className="animate-modal-pop max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-indigo-100 bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl sm:p-6"
             >
               <div className="flex items-start gap-3.5">
                 <div

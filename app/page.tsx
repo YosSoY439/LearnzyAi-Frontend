@@ -944,7 +944,7 @@ function AssistantContent({ content, onExplainStep }: { content: string; onExpla
               <thead className="bg-slate-50 text-slate-700">
                 <tr>
                   {headerCells.map((cell, cIdx) => (
-                    <th key={cIdx} className="border-b border-slate-200 px-3 py-2 font-semibold">
+                    <th key={cIdx} className="whitespace-nowrap border-b border-slate-200 px-3 py-2 font-semibold [overflow-wrap:normal] break-normal">
                       {renderInlineContent(cell, highlightSequence)}
                     </th>
                   ))}
@@ -954,7 +954,7 @@ function AssistantContent({ content, onExplainStep }: { content: string; onExpla
                 {bodyRows.map((row, rIdx) => (
                   <tr key={rIdx} className="hover:bg-slate-50/70">
                     {headerCells.map((_, cIdx) => (
-                      <td key={cIdx} className="px-3 py-2 align-top">
+                      <td key={cIdx} className="px-3 py-2 align-top [overflow-wrap:normal] break-normal">
                         {renderInlineContent(row[cIdx] ?? "", highlightSequence)}
                       </td>
                     ))}
@@ -4362,13 +4362,13 @@ export default function ChatPage() {
           authChecked && !authUser ? (
             <GuestChatbotView />
           ) : (
-          <div className="flex flex-1 items-start justify-center overflow-y-auto p-3.5 sm:items-center sm:p-8">
+          <div className="flex flex-1 items-start justify-center overflow-y-auto p-3.5 sm:p-8">
             {(!authChecked && !authUser) || (authUser && !classroomsLoaded) ? (
               <LearnZyLoadingCard
                 title={!authChecked ? "กำลังเชื่อมต่อระบบ Learnzy…" : "กำลังเตรียมห้องเรียนของคุณ…"}
               />
             ) : classrooms.length === 0 ? (
-              <div className="cosmo-card animate-card-rise w-full max-w-lg rounded-3xl p-5 text-center sm:p-8">
+              <div className="cosmo-card animate-card-rise w-full max-w-lg rounded-3xl p-5 text-center sm:my-auto sm:p-8">
                 <div className="flex justify-center">
                   <LearnZyMascotFull size={84} className="animate-mascot-float drop-shadow-md" />
                 </div>
@@ -4425,7 +4425,7 @@ export default function ChatPage() {
                 </div>
               </div>
             ) : (
-              <div className="cosmo-card animate-card-rise w-full max-w-2xl rounded-3xl p-4 sm:p-7">
+              <div className="cosmo-card animate-card-rise w-full max-w-2xl rounded-3xl p-4 sm:my-auto sm:p-7">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 pb-3.5 sm:pb-4">
                   <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                     <LearnZyMascotAvatar size={42} className="shrink-0 sm:h-12 sm:w-12" />
@@ -4499,6 +4499,23 @@ export default function ChatPage() {
           )
         ) : (
         <>
+        {/* แถบบอกสถานะโหมดภารกิจเรื่องเล่าแบบกะทัดรัด (เห็นชัดบนมือถือหลังปิดแถบเมนู) */}
+        {!activeArchive && !bossBattle.active && learningMode === "STORY" && (
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1 text-[11px] sm:px-6">
+            <span className="inline-flex min-w-0 items-center gap-1.5 font-bold text-amber-900">
+              <Compass className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+              <span className="truncate">โหมดภารกิจเรื่องเล่าเปิดอยู่</span>
+            </span>
+            <button
+              type="button"
+              onClick={toggleStoryMode}
+              className="shrink-0 rounded-full border border-amber-300 bg-white px-2 py-0.5 text-[10px] font-bold text-amber-800 transition hover:bg-amber-100"
+            >
+              ปิดโหมด
+            </button>
+          </div>
+        )}
+
         {/* แถบพลังชีวิตบอสประจำบท (แสดงเมื่อกำลังดวลบอส 3 ข้อ) */}
         {bossBattle.active && (
           <div
@@ -4506,9 +4523,10 @@ export default function ChatPage() {
               bossBattle.hitShake ? "animate-quiz-shake" : ""
             }`}
           >
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
-                <Swords className="h-3 w-3" /> บอสประจำบท: {config.subjectName}
+            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+              <span className="inline-flex max-w-full items-center gap-1 truncate rounded-full bg-rose-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
+                <Swords className="h-3 w-3 shrink-0" />
+                <span className="truncate">บอสประจำบท: {config.subjectName}</span>
               </span>
               <span className="flex items-center gap-1" aria-label={`พลังบอสเหลือ ${bossBattle.hp} จาก ${bossBattle.maxHp}`}>
                 {Array.from({ length: bossBattle.maxHp }, (_, idx) => (
@@ -5007,7 +5025,7 @@ export default function ChatPage() {
                                     }
                                     void sendMessage(`ตอบ: ${opt}`, { suppressSound: true, includePendingImage: false, quickQuizAnswer: true });
                                   }}
-                                  className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition disabled:cursor-default disabled:hover:translate-y-0 ${btnStyle}`}
+                                  className={`flex flex-col items-start gap-1 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition disabled:cursor-default disabled:hover:translate-y-0 sm:flex-row sm:items-center sm:justify-between sm:gap-2 ${btnStyle}`}
                                 >
                                   <span className="flex min-w-0 items-center gap-2">
                                     {!hasChoicePrefix && (
@@ -5018,7 +5036,7 @@ export default function ChatPage() {
                                     <span className="min-w-0">{cleanOpt}</span>
                                   </span>
                                   {isPicked && (
-                                    <span className="shrink-0 text-[11px] font-extrabold">
+                                    <span className="text-[11px] font-extrabold">
                                       {answered.isCorrect === true
                                         ? "✓ ถูกต้อง! เก่งมาก"
                                         : answered.isCorrect === false
@@ -5153,7 +5171,7 @@ export default function ChatPage() {
                             <span className="text-[11px] font-bold text-slate-400 sm:mr-0.5">
                               {modeLabel}
                             </span>
-                            <div className="no-scrollbar flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0">
+                            <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
                             {actions.map((actionId) => {
                               const item = QUICK_ACTION_CONFIG[actionId];
                               const btnClass = item.tone === "primary"
@@ -5188,13 +5206,13 @@ export default function ChatPage() {
                             <span className="text-[11px] font-bold text-slate-400 sm:mr-0.5">
                               ลองกดถามต่อ:
                             </span>
-                            <div className="no-scrollbar flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0">
+                            <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
                               {followUpQuestions.map((question, qIdx) => (
                                 <button
                                   key={`${message.id}-q-${qIdx}`}
                                   type="button"
                                   onClick={() => void sendMessage(question, { includePendingImage: false })}
-                                  className="cosmo-action-chip inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-left text-xs font-semibold"
+                                  className="cosmo-action-chip inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1.5 text-left text-xs font-semibold"
                                 >
                                   <HelpCircle className="h-3.5 w-3.5 shrink-0 text-blue-600" />
                                   <span>{question}</span>
@@ -5892,7 +5910,7 @@ export default function ChatPage() {
         };
         return (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeDocumentModal(); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="documents-title" className="flex h-[94dvh] w-full max-w-5xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:h-[88vh] sm:rounded-2xl">
+          <section role="dialog" aria-modal="true" aria-labelledby="documents-title" className="flex h-[94dvh] w-full max-w-5xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:h-[88dvh] sm:rounded-2xl">
             <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 sm:px-5 sm:py-3.5">
               <div className="min-w-0">
                 <h2 id="documents-title" className="truncate font-bold text-slate-900">เอกสารเสริมจากครู</h2>

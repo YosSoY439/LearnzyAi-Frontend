@@ -386,13 +386,20 @@ export default function TeacherPage() {
   useEffect(() => { activeChatStudentRef.current = activeChatStudent; }, [activeChatStudent]);
   useEffect(() => {
     if (!mobileMoreOpen) return;
-    const onPointerDown = (event: MouseEvent) => {
+    const onPointerDown = (event: PointerEvent) => {
       if (mobileMoreRef.current && !mobileMoreRef.current.contains(event.target as Node)) {
         setMobileMoreOpen(false);
       }
     };
-    document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileMoreOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, [mobileMoreOpen]);
 
   const teacherAvatarData = authUser?.avatarData || "";
@@ -2727,7 +2734,7 @@ export default function TeacherPage() {
                           </span>
                         </div>
                         <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-indigo-100 pb-4">
-                          <div className="flex items-start gap-3">
+                          <div className="flex min-w-0 flex-1 items-start gap-3">
                             <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-indigo-200 bg-indigo-100 text-sm font-extrabold text-indigo-700">
                               {activeStudent.avatarData ? (
                                 // eslint-disable-next-line @next/next/no-img-element
@@ -2736,7 +2743,7 @@ export default function TeacherPage() {
                                 activeStudent.studentName.trim().slice(0, 1) || "น"
                               )}
                             </div>
-                            <div>
+                            <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <h3 className="text-lg font-extrabold text-slate-900">{activeStudent.studentName}</h3>
                               {activeStudent.studentCode && (
@@ -3067,7 +3074,7 @@ export default function TeacherPage() {
                               <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
                                 {transcriptMessages.map((msg) => (
                                   <div key={msg.id} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-                                    <div className={`max-w-[88%] rounded-2xl px-3 py-2 text-xs leading-5 ${msg.role === "user"
+                                    <div className={`max-w-[88%] min-w-0 overflow-x-hidden rounded-2xl px-3 py-2 text-xs leading-5 ${msg.role === "user"
                                       ? "bg-indigo-600 text-white"
                                       : "border border-slate-200 bg-white text-slate-800"
                                       }`}>
@@ -3124,7 +3131,7 @@ export default function TeacherPage() {
             {/* แชตกับนักเรียนสไตล์ Messenger (หน้ารายชื่อ -> กดเข้าไปคุยรายคน) ในพื้นที่หลัก */}
             {activeTab === "chat" && (
               <section
-                className="animate-card-rise flex h-[calc(100dvh-14.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:h-[calc(100dvh-13.5rem)] lg:h-[min(42rem,calc(100vh-11rem))] lg:min-h-[30rem]"
+                className="animate-card-rise flex h-[calc(100dvh-14.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:h-[calc(100dvh-13.5rem)] lg:h-[min(42rem,calc(100dvh-11rem))] lg:min-h-[30rem]"
                 aria-label="แชตกับนักเรียน"
               >
                 {(isAdminRole || inboxPdpaBlocked) ? (
@@ -3955,7 +3962,7 @@ export default function TeacherPage() {
 
       {/* แจ้งเตือนเด้งเมื่อมีข้อความใหม่จากนักเรียน (ลอยเหนือ Bottom Nav บนมือถือ) */}
       {incomingToast && (
-        <div className="animate-toast-in fixed bottom-20 right-3 z-50 w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl border border-violet-200 bg-white/95 p-3.5 shadow-2xl backdrop-blur-md lg:bottom-5 lg:right-5">
+        <div className="animate-toast-in fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3 z-50 w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl border border-violet-200 bg-white/95 p-3.5 shadow-2xl backdrop-blur-md lg:bottom-5 lg:right-5">
           <div className="flex items-start gap-3">
             <div className="cosmo-user-bubble flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white shadow-sm">
               <Bell className="h-4 w-4" />

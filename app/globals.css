@@ -47,7 +47,7 @@
  body {
    position: relative;
    isolation: isolate;
-   min-height: 100vh;
+   min-height: 100dvh;
    overflow-x: clip;
    overscroll-behavior: none;
    background-color: var(--background);
@@ -740,8 +740,8 @@
    background-color: rgba(225, 29, 72, 0.24);
  }
 
- /* Prevent iOS Safari auto-zoom on form controls < 16px on mobile */
- @media (max-width: 639px) {
+ /* Prevent iOS Safari auto-zoom on form controls < 16px on mobile & compact touch landscape */
+ @media (max-width: 639px), (max-width: 900px) and (pointer: coarse) {
    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
    select,
    textarea {

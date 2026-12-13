@@ -708,17 +708,17 @@ export default function SchoolPage() {
                           value={newSubject}
                           onChange={(e) => setNewSubject(e.target.value)}
                           placeholder="ชื่อรายวิชา เช่น คณิตศาสตร์เพิ่มเติม"
-                          className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-base outline-none focus:border-violet-500 sm:text-xs"
+                          className="w-full min-w-0 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-base outline-none focus:border-violet-500 sm:text-xs"
                         />
                         <div className="grid grid-cols-2 gap-2">
-                          <select value={newGrade} onChange={(e) => setNewGrade(e.target.value)} className="rounded-xl border border-indigo-200 bg-white px-2.5 py-2 text-base sm:text-xs">
+                          <select value={newGrade} onChange={(e) => setNewGrade(e.target.value)} className="w-full min-w-0 rounded-xl border border-indigo-200 bg-white px-2.5 py-2 text-base sm:text-xs">
                             {GRADES.map((g) => <option key={g}>{g}</option>)}
                           </select>
                           <input
                             value={newRoom}
                             onChange={(e) => setNewRoom(e.target.value)}
                             placeholder="ห้อง เช่น ม.5/1"
-                            className="rounded-xl border border-indigo-200 bg-white px-3 py-2 text-base outline-none focus:border-violet-500 sm:text-xs"
+                            className="w-full min-w-0 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-base outline-none focus:border-violet-500 sm:text-xs"
                           />
                         </div>
                         <div className="space-y-1">
@@ -734,7 +734,7 @@ export default function SchoolPage() {
                               required
                               value={newTeacherId}
                               onChange={(e) => setNewTeacherId(e.target.value)}
-                              className="w-full rounded-xl border border-indigo-200 bg-white px-2.5 py-2 text-base outline-none focus:border-violet-500 sm:text-xs"
+                              className="w-full min-w-0 rounded-xl border border-indigo-200 bg-white px-2.5 py-2 text-base outline-none focus:border-violet-500 sm:text-xs"
                             >
                               <option value="" disabled>-- เลือกครูประจำวิชาในโรงเรียน --</option>
                               {schoolTeachers.map((t) => (
@@ -793,7 +793,7 @@ export default function SchoolPage() {
                                 onClick={() => void handleDeleteSubject(room)}
                                 title={`ลบวิชา ${room.subjectName}`}
                                 aria-label={`ลบวิชา ${room.subjectName}`}
-                                className="rounded-lg p-1.5 text-slate-400 opacity-70 transition hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100"
+                                className="inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg p-2 text-slate-400 opacity-70 transition hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100"
                               >
                                 <Trash2 className="h-4 w-4" />
                               </button>
@@ -832,11 +832,11 @@ export default function SchoolPage() {
                   ) : (
                     <>
                       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-indigo-100 pb-4">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-violet-100 text-violet-700">
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-violet-100 text-violet-700">
                             <BookOpen className="h-5 w-5" />
                           </div>
-                          <div>
+                          <div className="min-w-0 flex-1">
                             <h2 className="text-base font-bold text-slate-900">
                               จัดการรายวิชา: {course.subjectName || "รายวิชา"}
                             </h2>
@@ -876,49 +876,49 @@ export default function SchoolPage() {
                       )}
 
                       <form onSubmit={(e) => void handleSaveSubject(e)} className="grid gap-4 sm:grid-cols-2">
-                        <label className="text-xs font-semibold text-slate-700">
+                        <label className="min-w-0 text-xs font-semibold text-slate-700">
                           ชื่อรายวิชา
                           <input
                             required
                             value={course.subjectName}
                             onChange={(e) => setCourse((c) => ({ ...c, subjectName: e.target.value }))}
                             maxLength={120}
-                            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-normal outline-none focus:border-violet-400 sm:text-sm"
+                            className="mt-1.5 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-normal outline-none focus:border-violet-400 sm:text-sm"
                           />
                         </label>
-                        <label className="text-xs font-semibold text-slate-700">
+                        <label className="min-w-0 text-xs font-semibold text-slate-700">
                           ชื่อโรงเรียน
                           <input
                             value={course.schoolName}
                             onChange={(e) => setCourse((c) => ({ ...c, schoolName: e.target.value }))}
                             maxLength={160}
                             placeholder="เช่น โรงเรียนสาธิต LearnZy"
-                            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-normal outline-none focus:border-violet-400 sm:text-sm"
+                            className="mt-1.5 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-normal outline-none focus:border-violet-400 sm:text-sm"
                           />
                         </label>
                         <div className="grid grid-cols-2 gap-2.5">
-                          <label className="text-xs font-semibold text-slate-700">
+                          <label className="min-w-0 text-xs font-semibold text-slate-700">
                             ระดับชั้น
                             <select
                               value={course.gradeLevel || "ม.5"}
                               onChange={(e) => setCourse((c) => ({ ...c, gradeLevel: e.target.value }))}
-                              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-normal sm:text-sm"
+                              className="mt-1.5 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-normal sm:text-sm"
                             >
                               {GRADES.map((g) => <option key={g}>{g}</option>)}
                             </select>
                           </label>
-                          <label className="text-xs font-semibold text-slate-700">
+                          <label className="min-w-0 text-xs font-semibold text-slate-700">
                             ห้องเรียน
                             <input
                               value={course.roomName}
                               onChange={(e) => setCourse((c) => ({ ...c, roomName: e.target.value }))}
                               maxLength={80}
                               placeholder="เช่น ม.5/1"
-                              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-normal outline-none focus:border-violet-400 sm:text-sm"
+                              className="mt-1.5 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-normal outline-none focus:border-violet-400 sm:text-sm"
                             />
                           </label>
                         </div>
-                        <label className="text-xs font-semibold text-slate-700">
+                        <label className="min-w-0 text-xs font-semibold text-slate-700">
                           ครูประจำวิชา (ครูที่มีอยู่ในโรงเรียน)
                           <select
                             required
@@ -933,7 +933,7 @@ export default function SchoolPage() {
                                 setCourse((c) => ({ ...c, ownerTeacherId: chosen.id, teacherName: chosen.displayName }));
                               }
                             }}
-                            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-normal outline-none focus:border-violet-400 sm:text-sm"
+                            className="mt-1.5 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-normal outline-none focus:border-violet-400 sm:text-sm"
                           >
                             <option value="" disabled>-- เลือกครูประจำวิชาในโรงเรียน --</option>
                             {schoolTeachers.map((t) => (
@@ -944,7 +944,7 @@ export default function SchoolPage() {
                           </select>
                         </label>
 
-                        <label className="text-xs font-semibold text-slate-700 sm:col-span-2">
+                        <label className="min-w-0 text-xs font-semibold text-slate-700 sm:col-span-2">
                           บทเรียนและหัวข้อที่สอนในรายวิชานี้ (AI จะคุมขอบเขตให้อยู่ในบทเรียนเหล่านี้)
                           <textarea
                             value={course.lessonScope}
@@ -952,11 +952,11 @@ export default function SchoolPage() {
                             maxLength={4000}
                             rows={3}
                             placeholder="เช่น เลขยกกำลัง, ฟังก์ชันตรีโกณมิติ, ลำดับและอนุกรม"
-                            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-normal leading-6 outline-none focus:border-violet-400 sm:text-sm"
+                            className="mt-1.5 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-normal leading-6 outline-none focus:border-violet-400 sm:text-sm"
                           />
                         </label>
 
-                        <label className="text-xs font-semibold text-slate-700 sm:col-span-2">
+                        <label className="min-w-0 text-xs font-semibold text-slate-700 sm:col-span-2">
                           จุดประสงค์การเรียนรู้ของรายวิชา
                           <textarea
                             value={course.learningObjectives}
@@ -964,11 +964,11 @@ export default function SchoolPage() {
                             maxLength={4000}
                             rows={2}
                             placeholder="ระบุทักษะหรือสิ่งที่อยากให้นักเรียนเข้าใจจากวิชานี้"
-                            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-normal leading-6 outline-none focus:border-violet-400 sm:text-sm"
+                            className="mt-1.5 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-normal leading-6 outline-none focus:border-violet-400 sm:text-sm"
                           />
                         </label>
 
-                        <label className="text-xs font-semibold text-slate-700 sm:col-span-2">
+                        <label className="min-w-0 text-xs font-semibold text-slate-700 sm:col-span-2">
                           หลักสูตรแกนกลางฯ / ตัวชี้วัดอ้างอิงของรายวิชา
                           <textarea
                             value={course.curriculumReference}
@@ -976,11 +976,11 @@ export default function SchoolPage() {
                             maxLength={100000}
                             rows={3}
                             placeholder="วางมาตรฐานหรือตัวชี้วัด หรือกดปุ่มตัวช่วยกรอกเร็วด้านบน"
-                            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-normal leading-6 outline-none focus:border-violet-400 sm:text-sm"
+                            className="mt-1.5 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-normal leading-6 outline-none focus:border-violet-400 sm:text-sm"
                           />
                         </label>
 
-                        <label className="text-xs font-semibold text-slate-700 sm:col-span-2">
+                        <label className="min-w-0 text-xs font-semibold text-slate-700 sm:col-span-2">
                           โจทย์กลางประจำบทของครู (AI จะแปลงบริบทตามความสนใจของนักเรียนแต่ละคน + ตอบก่อนดูเฉลย)
                           <textarea
                             value={course.coreProblemSet || ""}
@@ -988,30 +988,30 @@ export default function SchoolPage() {
                             maxLength={8000}
                             rows={3}
                             placeholder="เช่น 1. วัตถุมวล 10 kg วางบนพื้นราบ μs = 0.4 จงหาแรงเสียดทานสถิตสูงสุด (AI จะปรับเรื่องราวให้ตรงความสนใจของเด็กแต่ละคน)"
-                            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-normal leading-6 outline-none focus:border-blue-500 sm:text-sm"
+                            className="mt-1.5 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-normal leading-6 outline-none focus:border-blue-500 sm:text-sm"
                           />
                         </label>
 
-                        <label className="text-xs font-semibold text-slate-700">
+                        <label className="min-w-0 text-xs font-semibold text-slate-700">
                           ระดับการให้คำใบ้ของ AI ในวิชานี้
                           <select
                             value={course.scaffoldingLevel || 2}
                             onChange={(e) => setCourse((c) => ({ ...c, scaffoldingLevel: Number(e.target.value) }))}
-                            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-normal sm:text-sm"
+                            className="mt-1.5 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-normal sm:text-sm"
                           >
                             <option value={1}>ระดับ 1 · ถามนำอย่างเดียว (เข้มงวด)</option>
                             <option value={2}>ระดับ 2 · ถามนำ + ยกตัวอย่างเทียบ (สมดุล)</option>
                             <option value={3}>ระดับ 3 · ชี้จุดผิด + ใบ้เจาะจง (ดูแลใกล้ชิด)</option>
                           </select>
                         </label>
-                        <label className="text-xs font-semibold text-slate-700">
+                        <label className="min-w-0 text-xs font-semibold text-slate-700">
                           กติกาเพิ่มเติมสำหรับ AI ในวิชานี้
                           <input
                             value={course.customRules}
                             onChange={(e) => setCourse((c) => ({ ...c, customRules: e.target.value }))}
                             maxLength={2000}
                             placeholder="เช่น ห้ามบอกสูตรลัดก่อนนักเรียนลองตั้งสมการเอง"
-                            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-normal outline-none focus:border-violet-400 sm:text-sm"
+                            className="mt-1.5 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-normal outline-none focus:border-violet-400 sm:text-sm"
                           />
                         </label>
 
@@ -1102,7 +1102,7 @@ export default function SchoolPage() {
                                   onClick={() => void handleDeleteDocument(doc)}
                                   title="ลบเอกสารนี้"
                                   aria-label={`ลบเอกสาร ${doc.fileName}`}
-                                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
+                                  className="inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
                                 >
                                   <Trash2 className="h-4 w-4" />
                                 </button>

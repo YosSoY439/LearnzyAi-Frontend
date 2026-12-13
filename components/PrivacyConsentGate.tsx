@@ -144,15 +144,22 @@ export function PrivacyConsentGate({ children }: { children?: ReactNode }) {
     return () => window.removeEventListener(OPEN_POLICY_EVENT, handleOpen);
   }, []);
 
-  // ล็อกการเลื่อนหน้าหลังระหว่างที่หน้าต่างข้อกำหนดเปิดอยู่
+  // ล็อกการเลื่อนหน้าหลังระหว่างที่หน้าต่างข้อกำหนดเปิดอยู่ และรองรับกด Esc เพื่อปิดในโหมดอ่านย้อนหลัง
   useEffect(() => {
     if (!isVisible) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!requiresConsentNow && event.key === "Escape") {
+        setReviewMode(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
     return () => {
       document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isVisible]);
+  }, [isVisible, requiresConsentNow]);
 
   const checkScrollCompletion = useCallback(() => {
     const el = scrollBoxRef.current;
@@ -268,6 +275,11 @@ export function PrivacyConsentGate({ children }: { children?: ReactNode }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="pdpa-consent-title"
+        onMouseDown={(event) => {
+          if (!requiresConsentNow && event.target === event.currentTarget) {
+            setReviewMode(false);
+          }
+        }}
         className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-900/70 p-0 backdrop-blur-xs sm:items-center sm:p-5"
       >
         <div

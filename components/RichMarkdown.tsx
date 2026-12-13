@@ -56,7 +56,7 @@ export function RichMarkdown({ content }: { content: string }) {
   const flushCodeBlock = () => {
     if (codeLines.length === 0) return;
     blocks.push(
-      <pre key={key++} className="my-2 overflow-x-auto rounded-xl border border-slate-200 bg-slate-900 px-3.5 py-2.5 text-xs leading-relaxed text-slate-100">
+      <pre key={key++} className="my-2 max-w-full overflow-x-auto rounded-xl border border-slate-200 bg-slate-900 px-3.5 py-2.5 text-xs leading-relaxed text-slate-100 [overflow-wrap:normal]">
         <code className="font-mono">{codeLines.join("\n")}</code>
       </pre>,
     );
@@ -136,7 +136,7 @@ export function RichMarkdown({ content }: { content: string }) {
         blocks.push(
           <div key={key++} className="mt-5 mb-2 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
             <span className="h-2 w-2 shrink-0 rounded-full bg-blue-600" />
-            <h4 className="text-sm font-bold text-slate-900">{renderInline(headingText)}</h4>
+            <h4 className="min-w-0 flex-1 text-sm font-bold text-slate-900">{renderInline(headingText)}</h4>
           </div>,
         );
       } else if (level <= 2) {
@@ -204,5 +204,5 @@ export function RichMarkdown({ content }: { content: string }) {
   flushList();
   flushCodeBlock();
 
-  return <div className="space-y-0.5 text-sm">{blocks}</div>;
+  return <div className="min-w-0 max-w-full space-y-0.5 break-words text-sm [overflow-wrap:anywhere] [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&_td]:[overflow-wrap:normal] [&_th]:[overflow-wrap:normal]">{blocks}</div>;
 }

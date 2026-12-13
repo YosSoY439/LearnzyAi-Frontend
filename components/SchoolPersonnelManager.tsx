@@ -290,9 +290,9 @@ export function SchoolPersonnelManager({
 
   if (mode === "teachers") {
     return (
-      <div className="grid gap-5 lg:grid-cols-[340px_1fr]">
+      <div className="grid gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
         {/* ซ้าย: ฟอร์มเพิ่มครูใหม่ */}
-        <section className="rounded-2xl border p-5">
+        <section className="min-w-0 rounded-2xl border p-5">
           <div className="mb-4 flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-100 text-violet-700">
               <UserPlus className="h-4 w-4" />
@@ -312,7 +312,7 @@ export function SchoolPersonnelManager({
                 onChange={(e) => setTeacherName(e.target.value)}
                 maxLength={120}
                 placeholder="เช่น ครูสมศรี ใจดี"
-                className="mt-1 w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-violet-500"
+                className="mt-1 w-full min-w-0 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-base font-normal outline-none focus:border-violet-500 sm:text-sm"
               />
             </label>
             <label className="block text-xs font-semibold text-slate-700">
@@ -323,7 +323,7 @@ export function SchoolPersonnelManager({
                 onChange={(e) => setTeacherUsername(e.target.value)}
                 maxLength={60}
                 placeholder="เช่น teacher_somsri (อังกฤษ/ตัวเลข)"
-                className="mt-1 w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-violet-500"
+                className="mt-1 w-full min-w-0 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-base font-normal outline-none focus:border-violet-500 sm:text-sm"
               />
             </label>
             <label className="block text-xs font-semibold text-slate-700">
@@ -336,7 +336,7 @@ export function SchoolPersonnelManager({
                 minLength={4}
                 maxLength={100}
                 placeholder="อย่างน้อย 4 ตัวอักษร"
-                className="mt-1 w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-violet-500"
+                className="mt-1 w-full min-w-0 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-base font-normal outline-none focus:border-violet-500 sm:text-sm"
               />
             </label>
             <button
@@ -350,7 +350,7 @@ export function SchoolPersonnelManager({
         </section>
 
         {/* ขวา: รายชื่อครูทั้งหมดในโรงเรียน */}
-        <section className="rounded-2xl border p-5">
+        <section className="min-w-0 rounded-2xl border p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
@@ -367,7 +367,7 @@ export function SchoolPersonnelManager({
                 value={searchQuery ?? ""}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="ค้นหาชื่อครู หรือ username…"
-                className="w-full rounded-xl border border-indigo-100 bg-indigo-50/40 py-2 pl-8 pr-3 text-xs outline-none focus:border-violet-400 focus:bg-white"
+                className="w-full min-w-0 rounded-xl border border-indigo-100 bg-indigo-50/40 py-2 pl-8 pr-3 text-base outline-none focus:border-violet-400 focus:bg-white sm:text-xs"
               />
             </div>
           </div>
@@ -392,16 +392,16 @@ export function SchoolPersonnelManager({
                             value={editTeacherName ?? ""}
                             onChange={(e) => setEditTeacherName(e.target.value)}
                             placeholder="ชื่อ-นามสกุลครู"
-                            className="rounded-xl border border-indigo-200 px-3 py-2 text-xs outline-none focus:border-violet-500"
+                            className="w-full min-w-0 rounded-xl border border-indigo-200 px-3 py-2 text-base outline-none focus:border-violet-500 sm:text-xs"
                           />
-                          <div className="relative">
+                          <div className="relative min-w-0">
                             <KeyRound className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
                             <input
                               type="password"
                               value={editTeacherPassword ?? ""}
                               onChange={(e) => setEditTeacherPassword(e.target.value)}
                               placeholder="รหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)"
-                              className="w-full rounded-xl border border-indigo-200 py-2 pl-8 pr-3 text-xs outline-none focus:border-violet-500"
+                              className="w-full min-w-0 rounded-xl border border-indigo-200 py-2 pl-8 pr-3 text-base outline-none focus:border-violet-500 sm:text-xs"
                             />
                           </div>
                         </div>
@@ -409,7 +409,7 @@ export function SchoolPersonnelManager({
                           <button
                             type="button"
                             onClick={() => { setEditingTeacherId(null); setEditTeacherPassword(""); }}
-                            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs text-slate-600"
+                            className="inline-flex min-h-8 items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs text-slate-600"
                           >
                             <X className="h-3.5 w-3.5" /> ยกเลิก
                           </button>
@@ -417,7 +417,7 @@ export function SchoolPersonnelManager({
                             type="button"
                             disabled={busy || !editTeacherName.trim()}
                             onClick={() => void handleSaveTeacher(teacher.id)}
-                            className="cosmo-user-bubble inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
+                            className="cosmo-user-bubble inline-flex min-h-8 items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
                           >
                             <Save className="h-3.5 w-3.5" /> บันทึก
                           </button>
@@ -425,10 +425,10 @@ export function SchoolPersonnelManager({
                       </div>
                     ) : (
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <p className="truncate text-sm font-bold text-slate-900">{teacher.displayName}</p>
-                            <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo-700">
+                            <p className="max-w-full truncate text-sm font-bold text-slate-900">{teacher.displayName}</p>
+                            <span className="max-w-full truncate rounded-full bg-indigo-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo-700">
                               @{teacher.username}
                             </span>
                             {isSelf && (
@@ -449,7 +449,7 @@ export function SchoolPersonnelManager({
                               setEditTeacherName(teacher.displayName);
                               setEditTeacherPassword("");
                             }}
-                            className="cosmo-action-chip inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold"
+                            className="cosmo-action-chip inline-flex min-h-8 items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold"
                           >
                             <Edit3 className="h-3.5 w-3.5" /> แก้ไข
                           </button>
@@ -458,7 +458,7 @@ export function SchoolPersonnelManager({
                             disabled={busy || isSelf}
                             onClick={() => void handleDeleteTeacher(teacher)}
                             title={isSelf ? "ไม่สามารถลบบัญชีตัวเองได้" : `ลบครู ${teacher.displayName}`}
-                            className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-35"
+                            className="inline-flex min-h-8 items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-35"
                           >
                             <Trash2 className="h-3.5 w-3.5" /> ลบ
                           </button>
@@ -477,9 +477,9 @@ export function SchoolPersonnelManager({
 
   // โหมดจัดการนักเรียน
   return (
-    <div className="grid gap-5 lg:grid-cols-[340px_1fr]">
+    <div className="grid gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
       {/* ซ้าย: ฟอร์มเพิ่มนักเรียนใหม่ในโรงเรียน */}
-      <section className="rounded-2xl border p-5">
+      <section className="min-w-0 rounded-2xl border p-5">
         <div className="mb-4 flex items-center gap-2.5">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-100 text-sky-700">
             <GraduationCap className="h-4 w-4" />
@@ -499,21 +499,21 @@ export function SchoolPersonnelManager({
               onChange={(e) => setStudentName(e.target.value)}
               maxLength={120}
               placeholder="เช่น ด.ช.ธนกฤต ใจดี"
-              className="mt-1 w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-violet-500"
+              className="mt-1 w-full min-w-0 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-base font-normal outline-none focus:border-violet-500 sm:text-sm"
             />
           </label>
           <div className="grid grid-cols-2 gap-2">
-            <label className="block text-xs font-semibold text-slate-700">
+            <label className="block min-w-0 text-xs font-semibold text-slate-700">
               ระดับชั้น
               <select
                 value={studentGrade ?? "ม.5"}
                 onChange={(e) => setStudentGrade(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-indigo-200 bg-white px-2.5 py-2 text-sm font-normal"
+                className="mt-1 w-full min-w-0 rounded-xl border border-indigo-200 bg-white px-2.5 py-2 text-base font-normal sm:text-sm"
               >
                 {GRADES.map((g) => <option key={g}>{g}</option>)}
               </select>
             </label>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label className="block min-w-0 text-xs font-semibold text-slate-700">
               PIN 5 หลัก <span className="font-normal text-slate-400">(ไม่บังคับ)</span>
               <input
                 inputMode="numeric"
@@ -521,7 +521,7 @@ export function SchoolPersonnelManager({
                 onChange={(e) => setStudentCode(e.target.value.replace(/\D/g, "").slice(0, 5))}
                 maxLength={5}
                 placeholder="เช่น 12345"
-                className="mt-1 w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 font-mono text-sm font-normal outline-none focus:border-violet-500"
+                className="mt-1 w-full min-w-0 rounded-xl border border-indigo-200 bg-white px-3 py-2 font-mono text-base font-normal outline-none focus:border-violet-500 sm:text-sm"
               />
             </label>
           </div>
@@ -539,7 +539,7 @@ export function SchoolPersonnelManager({
       </section>
 
       {/* ขวา: รายชื่อนักเรียนทั้งหมดในโรงเรียน */}
-      <section className="rounded-2xl border p-5">
+      <section className="min-w-0 rounded-2xl border p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
@@ -556,7 +556,7 @@ export function SchoolPersonnelManager({
               value={searchQuery ?? ""}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="ค้นหาชื่อ รหัส หรือระดับชั้น…"
-              className="w-full rounded-xl border border-indigo-100 bg-indigo-50/40 py-2 pl-8 pr-3 text-xs outline-none focus:border-violet-400 focus:bg-white"
+              className="w-full min-w-0 rounded-xl border border-indigo-100 bg-indigo-50/40 py-2 pl-8 pr-3 text-base outline-none focus:border-violet-400 focus:bg-white sm:text-xs"
             />
           </div>
         </div>
@@ -580,7 +580,7 @@ export function SchoolPersonnelManager({
                           value={editStudentName ?? ""}
                           onChange={(e) => setEditStudentName(e.target.value)}
                           placeholder="ชื่อ-นามสกุลนักเรียน"
-                          className="rounded-xl border border-indigo-200 px-3 py-2 text-xs outline-none focus:border-violet-500"
+                          className="w-full min-w-0 rounded-xl border border-indigo-200 px-3 py-2 text-base outline-none focus:border-violet-500 sm:text-xs"
                         />
                         <input
                           inputMode="numeric"
@@ -588,12 +588,12 @@ export function SchoolPersonnelManager({
                           onChange={(e) => setEditStudentCode(e.target.value.replace(/\D/g, "").slice(0, 5))}
                           maxLength={5}
                           placeholder="PIN ตัวเลข 5 หลัก (เว้นว่างได้)"
-                          className="rounded-xl border border-indigo-200 px-3 py-2 font-mono text-xs outline-none focus:border-violet-500"
+                          className="w-full min-w-0 rounded-xl border border-indigo-200 px-3 py-2 font-mono text-base outline-none focus:border-violet-500 sm:text-xs"
                         />
                         <select
                           value={editStudentGrade ?? "ม.5"}
                           onChange={(e) => setEditStudentGrade(e.target.value)}
-                          className="rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs"
+                          className="w-full min-w-0 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-base sm:text-xs"
                         >
                           {GRADES.map((g) => <option key={g}>{g}</option>)}
                         </select>
@@ -602,7 +602,7 @@ export function SchoolPersonnelManager({
                         <button
                           type="button"
                           onClick={() => setEditingStudentId(null)}
-                          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs text-slate-600"
+                          className="inline-flex min-h-8 items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs text-slate-600"
                         >
                           <X className="h-3.5 w-3.5" /> ยกเลิก
                         </button>
@@ -610,7 +610,7 @@ export function SchoolPersonnelManager({
                           type="button"
                           disabled={busy || !editStudentName.trim() || (editStudentCode.trim().length > 0 && !/^\d{5}$/.test(editStudentCode.trim()))}
                           onClick={() => void handleSaveStudent(student.id)}
-                          className="cosmo-user-bubble inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
+                          className="cosmo-user-bubble inline-flex min-h-8 items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
                         >
                           <Save className="h-3.5 w-3.5" /> บันทึก
                         </button>
@@ -618,9 +618,9 @@ export function SchoolPersonnelManager({
                     </div>
                   ) : (
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className="truncate text-sm font-bold text-slate-900">{student.displayName}</p>
+                          <p className="max-w-full truncate text-sm font-bold text-slate-900">{student.displayName}</p>
                           {student.studentCode && (
                             <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-700">
                               PIN #{student.studentCode}
@@ -643,7 +643,7 @@ export function SchoolPersonnelManager({
                             setEditStudentCode(student.studentCode || "");
                             setEditStudentGrade(student.gradeLevel || "ม.5");
                           }}
-                          className="cosmo-action-chip inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold"
+                          className="cosmo-action-chip inline-flex min-h-8 items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold"
                         >
                           <Edit3 className="h-3.5 w-3.5" /> แก้ไข
                         </button>
@@ -651,7 +651,7 @@ export function SchoolPersonnelManager({
                           type="button"
                           disabled={busy}
                           onClick={() => void handleDeleteStudent(student)}
-                          className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-40"
+                          className="inline-flex min-h-8 items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-40"
                         >
                           <Trash2 className="h-3.5 w-3.5" /> ลบ
                         </button>
