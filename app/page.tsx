@@ -792,9 +792,32 @@ function isThoughtProvokingQuestion(text: string): boolean {
   return /(ลองคิด|ลองเดา|ลองตอบ|ลองเล่า|ลองทาย|ลองคำนวณ|ลองปรับคำตอบ|คิดว่า.*(?:ไหม|มั้ย|ยังไง|อย่างไร|เท่าไหร่|เท่าไร|อะไร|ทำไม)|เกิดอะไรขึ้น|จะเป็นยังไง|จะเป็นอย่างไร|ไหมครับ|มั้ยครับ|หรือเปล่า)/.test(trimmed);
 }
 
+function stripRawHtmlOutsideCode(raw: string): string {
+  if (!raw || !raw.includes("<")) return raw;
+  const codeSplitter = /(```[\s\S]*?```|`[^`\n]+`)/g;
+  const cleaned = raw
+    .split(codeSplitter)
+    .map((part, index) => {
+      // Odd indices are captured code fences/spans — preserve verbatim
+      if (index % 2 === 1) return part;
+      return part
+        .replace(/<br\s*\/?>/gi, "\n")
+        .replace(/<(?:strong|b)(?:\s[^>]*)?>([\s\S]*?)<\/(?:strong|b)>/gi, "**$1**")
+        .replace(/<(?:em|i)(?:\s[^>]*)?>([\s\S]*?)<\/(?:em|i)>/gi, "$1")
+        .replace(/<code(?:\s[^>]*)?>([\s\S]*?)<\/code>/gi, "`$1`")
+        .replace(/<li(?:\s[^>]*)?>/gi, "\n- ")
+        .replace(/<\/li>/gi, "")
+        .replace(/<\/?(?:div|p|section|article|blockquote|aside|header|footer|ul|ol|h[1-6]|hr)(?:\s[^>]*)?\/?>/gi, "\n")
+        .replace(/<\/?(?:span|u|mark|small|font|sub|sup|center|a|strong|b|em|i)(?:\s[^>]*)?>/gi, "")
+        .replace(/<(?:div|p|span|strong|em|br|li|ul|ol|blockquote|code|section|article|aside)\b[^>]*$/i, "");
+    })
+    .join("");
+  return cleaned.replace(/\n{3,}/g, "\n\n").trim();
+}
+
 function AssistantContent({ content, onExplainStep }: { content: string; onExplainStep?: (stepNumber: string, text: string) => void }) {
   const blocks: ReactNode[] = [];
-  const displayContent = decodeHtmlEntities(content);
+  const displayContent = stripRawHtmlOutsideCode(decodeHtmlEntities(content));
   const highlightSequence = { value: 0 };
   let paragraph: string[] = [];
   let pendingStepNumber: string | null = null;
