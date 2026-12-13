@@ -23,10 +23,10 @@ import {
 import type { LightboxImage } from "@/components/ChatImageLightbox";
 import {
   buildAchievements,
-  getMasteryLevelMedal,
   GoalItemArtwork,
   GoalItemData,
-  MasteryLevelCard,
+  LessonMedalItem,
+  LessonMedalShelf,
   ProgressHubTab,
   TopicProgressEntry,
 } from "@/components/GoalItemWidget";
@@ -1086,7 +1086,7 @@ export default function ChatPage() {
   const [styleDraft, setStyleDraft] = useState("");
   const [activity, setActivity] = useState<StudentActivity>(defaultActivity);
   const [topicProgress, setTopicProgress] = useState<TopicProgressMap>({});
-  const [otherRoomsMasteredCount, setOtherRoomsMasteredCount] = useState(0);
+  const [otherRoomsMedals, setOtherRoomsMedals] = useState<LessonMedalItem[]>([]);
   const [isMasteryCelebrationOpen, setIsMasteryCelebrationOpen] = useState(false);
   const [newlyMasteredTopicLabel, setNewlyMasteredTopicLabel] = useState("");
   const [studentDocuments, setStudentDocuments] = useState<StudentDocument[]>([]);
@@ -1372,7 +1372,7 @@ export default function ChatPage() {
       if (cancelled) return;
       setMessages([welcomeMessage]);
       setTopicProgress({});
-      setOtherRoomsMasteredCount(0);
+      setOtherRoomsMedals([]);
       setServerActiveTopic(null);
       setActivity(defaultActivity);
     });
@@ -1383,7 +1383,7 @@ export default function ChatPage() {
           messages?: ChatMessage[];
           progressByTopic?: TopicProgressMap;
           activity?: Partial<StudentActivity>;
-          otherRoomsMasteredCount?: number;
+          otherRoomsMasteredMedals?: LessonMedalItem[];
         }>(res);
         if (cancelled) return;
         // เมื่อกลับมาเข้าเว็บ/เปิดห้องเรียน ให้เริ่มแชตใหม่เสมอ และย้ายประวัติแชตเดิมไปเก็บฝั่งซ้าย (คงความคืบหน้าไว้ครบ)
@@ -1451,10 +1451,13 @@ export default function ChatPage() {
           }
         }
         setTopicProgress(nextProgress);
-        setOtherRoomsMasteredCount(
-          typeof data.otherRoomsMasteredCount === "number" && Number.isFinite(data.otherRoomsMasteredCount)
-            ? Math.max(0, Math.floor(data.otherRoomsMasteredCount))
-            : 0,
+        setOtherRoomsMedals(
+          Array.isArray(data.otherRoomsMasteredMedals)
+            ? data.otherRoomsMasteredMedals.filter(
+                (m): m is LessonMedalItem =>
+                  Boolean(m && typeof m.key === "string" && typeof m.label === "string" && m.label.trim()),
+              )
+            : [],
         );
         if (data.activity && typeof data.activity === "object" && Object.keys(data.activity).length > 0) {
           setActivity({
@@ -1510,7 +1513,7 @@ export default function ChatPage() {
     setGoalItem(null);
     setMessages([welcomeMessage]);
     setTopicProgress({});
-    setOtherRoomsMasteredCount(0);
+    setOtherRoomsMedals([]);
     setServerActiveTopic(null);
     setActivity(defaultActivity);
     setStudentProfile(defaultStudentProfile);
@@ -2123,7 +2126,7 @@ export default function ChatPage() {
     setProgressHubTab(null);
     setMessages([welcomeMessage]);
     setTopicProgress({});
-    setOtherRoomsMasteredCount(0);
+    setOtherRoomsMedals([]);
     setServerActiveTopic(null);
     setIsTeacherChatOpen(false);
     setTeacherMessages([]);
@@ -2930,15 +2933,13 @@ export default function ChatPage() {
               : masteredKey.startsWith("lesson-")
                 ? masteredKey.slice(7).replace(/-/g, " ")
                 : masteredKey);
-          const totalMasteredNow = otherRoomsMasteredCount + Object.values(nextMap).filter((v) => typeof v === "number" && v >= 100).length;
-          const nextMedal = getMasteryLevelMedal(totalMasteredNow);
           setNewlyMasteredTopicLabel(masteredLabel);
           setIsMasteryCelebrationOpen(true);
           playVictoryFanfare();
           triggerStudyCelebration("big");
           feedback.success(
-            `${nextMedal.icon} ปลดล็อก ${nextMedal.shortLabel} · ${nextMedal.title} (พิชิต "${masteredLabel}" ครบ 100%)`,
-            "รับเหรียญรางวัลประดับโปรไฟล์!",
+            `🏅 ได้รับเหรียญบทเรียน "${masteredLabel}" (100%) ประดับหน้าโปรไฟล์แล้ว!`,
+            "รับเหรียญรางวัลประจำบทเรียน!",
           );
         }
       }
@@ -3403,8 +3404,14 @@ export default function ChatPage() {
       value: Math.max(0, Math.min(100, Math.round(value))),
     }));
   const masteredTopicEntries = allTopicEntries.filter((entry) => entry.value >= 100);
-  const totalMasteredCount = otherRoomsMasteredCount + masteredTopicEntries.length;
-  const masteryMedal = getMasteryLevelMedal(totalMasteredCount);
+  const earnedLessonMedals: LessonMedalItem[] = [
+    ...masteredTopicEntries.map((entry) => ({
+      key: `room-${classroomId ?? 0}:${entry.key}`,
+      label: entry.label,
+      subjectName: activeEnrolledRoom?.subjectName || config.subjectName,
+    })),
+    ...otherRoomsMedals,
+  ];
   const achievements = buildAchievements({
     selfSolvedCount: activity.selfSolvedCount,
     honestTurns: goalItem?.honestTurns,
@@ -3619,63 +3626,104 @@ export default function ChatPage() {
         <div className="rounded-2xl border border-amber-200/80 bg-white p-3 shadow-xs">
           {canChat ? (
             <div className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/70 px-2.5 py-2">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProfileDraft(studentProfile);
-                      setIsProfileEditorOpen(true);
-                      setIsSidebarOpen(false);
-                    }}
-                    title={masteryMedal.level >= 1 ? `${masteryMedal.shortLabel} · ${masteryMedal.title} — คลิกเพื่อดูโปรไฟล์` : "คลิกเพื่อเปลี่ยนรูปโปรไฟล์"}
-                    aria-label="เปลี่ยนรูปโปรไฟล์นักเรียน"
-                    className="group relative h-10 w-10 shrink-0"
-                  >
-                    <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-xl border border-amber-300 bg-amber-100 text-amber-800 transition group-hover:ring-2 group-hover:ring-amber-400">
-                      {authUser?.avatarData ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={authUser.avatarData} alt={studentProfile.name} className="h-full w-full object-cover" />
-                      ) : (
-                        <UserRound className="h-5 w-5" />
-                      )}
-                    </span>
-                    {masteryMedal.level >= 1 && (
-                      <span
-                        className="absolute -left-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-amber-300 bg-white text-[11px] shadow-xs"
-                        aria-hidden="true"
-                      >
-                        {masteryMedal.icon}
+              <div className="space-y-2 rounded-xl border border-amber-200/80 bg-amber-50/70 px-2.5 py-2">
+                <div className="flex items-center justify-between gap-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileDraft(studentProfile);
+                        setIsProfileEditorOpen(true);
+                        setIsSidebarOpen(false);
+                      }}
+                      title={
+                        earnedLessonMedals.length > 0
+                          ? `เหรียญบทเรียน 100%: ${earnedLessonMedals.map((m) => m.label).join(", ")}`
+                          : "คลิกเพื่อเปลี่ยนรูปโปรไฟล์"
+                      }
+                      aria-label="เปลี่ยนรูปโปรไฟล์นักเรียน"
+                      className="group relative h-10 w-10 shrink-0"
+                    >
+                      <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-xl border border-amber-300 bg-amber-100 text-amber-800 transition group-hover:ring-2 group-hover:ring-amber-400">
+                        {authUser?.avatarData ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={authUser.avatarData} alt={studentProfile.name} className="h-full w-full object-cover" />
+                        ) : (
+                          <UserRound className="h-5 w-5" />
+                        )}
                       </span>
-                    )}
-                    <span className="absolute bottom-0 right-0 flex h-4 w-4 items-center justify-center rounded-tl-md rounded-br-xl bg-slate-900/75 text-white opacity-85 transition group-hover:opacity-100">
-                      <Camera className="h-2.5 w-2.5" />
-                    </span>
-                  </button>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1">
-                      <p className="text-[10px] font-bold leading-none text-amber-800/80">นักเรียน</p>
+                      {earnedLessonMedals.length > 0 && (
+                        <span
+                          className="absolute -left-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-amber-300 bg-white text-[11px] shadow-xs"
+                          aria-hidden="true"
+                        >
+                          🏅
+                        </span>
+                      )}
+                      <span className="absolute bottom-0 right-0 flex h-4 w-4 items-center justify-center rounded-tl-md rounded-br-xl bg-slate-900/75 text-white opacity-85 transition group-hover:opacity-100">
+                        <Camera className="h-2.5 w-2.5" />
+                      </span>
+                    </button>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <p className="text-[10px] font-bold leading-none text-amber-800/80">นักเรียน</p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProgressHubTab("achievements");
+                            setIsSidebarOpen(false);
+                          }}
+                          title="คลิกเพื่อดูเหรียญรางวัลบทเรียน 100% ทั้งหมด"
+                          className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[9px] font-extrabold leading-none transition hover:brightness-95 ${
+                            earnedLessonMedals.length > 0
+                              ? "border-amber-300 bg-white text-amber-900"
+                              : "border-slate-200 bg-white/80 text-slate-500"
+                          }`}
+                        >
+                          <span aria-hidden="true">🏅</span>
+                          <span>{earnedLessonMedals.length} เหรียญบทเรียน</span>
+                        </button>
+                      </div>
+                      <p className="mt-1 truncate text-base font-extrabold leading-tight text-slate-900">
+                        {studentProfile.name}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="shrink-0 rounded-full border border-sky-200 bg-white px-2.5 py-0.5 text-xs font-extrabold text-blue-700">
+                    {roomDisplay || studentProfile.gradeLevel}
+                  </span>
+                </div>
+                {earnedLessonMedals.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1 border-t border-amber-200/60 pt-1.5">
+                    {earnedLessonMedals.slice(0, 2).map((medal) => (
+                      <button
+                        key={medal.key}
+                        type="button"
+                        onClick={() => {
+                          setProgressHubTab("achievements");
+                          setIsSidebarOpen(false);
+                        }}
+                        title={`${medal.label}${medal.subjectName ? ` (${medal.subjectName})` : ""} · 100%`}
+                        className="inline-flex max-w-[9.5rem] items-center gap-1 rounded-full border border-amber-300 bg-white px-2 py-0.5 text-[10px] font-bold text-amber-950 transition hover:bg-amber-100"
+                      >
+                        <span aria-hidden="true">🏅</span>
+                        <span className="truncate">{medal.label}</span>
+                      </button>
+                    ))}
+                    {earnedLessonMedals.length > 2 && (
                       <button
                         type="button"
                         onClick={() => {
                           setProgressHubTab("achievements");
                           setIsSidebarOpen(false);
                         }}
-                        title="คลิกเพื่อดูเหรียญรางวัลและระดับเลเวลของคุณ"
-                        className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[9px] font-extrabold leading-none transition hover:brightness-95 ${masteryMedal.pillClass}`}
+                        className="rounded-full border border-amber-300 bg-amber-100 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-900 hover:bg-amber-200"
                       >
-                        <span aria-hidden="true">{masteryMedal.icon}</span>
-                        <span>{masteryMedal.shortLabel}</span>
+                        +{earnedLessonMedals.length - 2}
                       </button>
-                    </div>
-                    <p className="mt-1 truncate text-base font-extrabold leading-tight text-slate-900">
-                      {studentProfile.name}
-                    </p>
+                    )}
                   </div>
-                </div>
-                <span className="shrink-0 rounded-full border border-sky-200 bg-white px-2.5 py-0.5 text-xs font-extrabold text-blue-700">
-                  {roomDisplay || studentProfile.gradeLevel}
-                </span>
+                )}
               </div>
 
               <div className="flex items-center gap-1.5 rounded-xl bg-blue-50/70 px-2.5 py-1.5 text-xs font-bold text-blue-900">
@@ -5562,12 +5610,7 @@ export default function ChatPage() {
               )}
               {(canChat || classroomId) && (
                 <div className="mb-4">
-                  <MasteryLevelCard
-                    masteredCount={totalMasteredCount}
-                    otherRoomsMasteredCount={otherRoomsMasteredCount}
-                    masteredTopicLabels={masteredTopicEntries.map((entry) => entry.label)}
-                    compact
-                  />
+                  <LessonMedalShelf medals={earnedLessonMedals} compact />
                 </div>
               )}
               <label className="mb-3 block text-sm font-medium text-slate-700">ชื่อที่แสดง
@@ -5713,7 +5756,7 @@ export default function ChatPage() {
           topics={allTopicEntries}
           achievements={achievements}
           goalItem={goalItem}
-          otherRoomsMasteredCount={otherRoomsMasteredCount}
+          otherRoomsMedals={otherRoomsMedals}
           comboStreak={comboStreak}
           bestCombo={bestCombo}
           selfSolvedCount={activity.selfSolvedCount}
@@ -5783,19 +5826,19 @@ export default function ChatPage() {
           <section role="dialog" aria-modal="true" aria-labelledby="mastery-title" className="relative w-full max-w-md overflow-hidden rounded-t-3xl bg-white p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center shadow-2xl sm:rounded-3xl sm:p-7">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">{Array.from({ length: 18 }, (_, index) => <span key={index} className="absolute top-0 h-3 w-2 animate-bounce rounded-sm" style={{ left: `${(index * 17) % 100}%`, backgroundColor: ["#6366f1", "#ec4899", "#14b8a6", "#f59e0b"][index % 4], animationDelay: `${(index % 6) * 90}ms` }} />)}</div>
             <div className="relative">
-              <div className={`mx-auto flex h-16 w-16 items-center justify-center rounded-2xl text-4xl shadow-sm ring-4 ${masteryMedal.iconBgClass}`}>
-                <span aria-hidden="true">{masteryMedal.icon}</span>
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-100 text-4xl shadow-sm ring-4 ring-amber-300">
+                <span aria-hidden="true">🏅</span>
               </div>
-              <div className="mt-3 flex justify-center">
-                <span className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-extrabold ${masteryMedal.pillClass}`}>
-                  ปลดล็อก {masteryMedal.shortLabel} · {masteryMedal.title}
+              <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-extrabold text-amber-950">
+                  🏅 {newlyMasteredTopicLabel || "เหรียญบทเรียน 100%"} · 100%
                 </span>
               </div>
               <h2 id="mastery-title" className="mt-2.5 text-2xl font-bold text-slate-900">ยอดเยี่ยมมาก {studentProfile.name}!</h2>
               <p className="mt-1.5 text-sm leading-6 text-slate-600">
                 {newlyMasteredTopicLabel
-                  ? `พิชิตบท "${newlyMasteredTopicLabel}" ครบ 100% แล้ว และรับเหรียญรางวัลประดับหน้าโปรไฟล์เรียบร้อย!`
-                  : "ความเข้าใจของเราเต็ม 100% แล้ว และรับเหรียญรางวัลประดับหน้าโปรไฟล์เรียบร้อย!"}
+                  ? `พิชิตบท "${newlyMasteredTopicLabel}" ครบ 100% แล้ว และได้รับเหรียญบทเรียนนี้ประดับหน้าโปรไฟล์เรียบร้อย!`
+                  : "ความเข้าใจของเราเต็ม 100% แล้ว และได้รับเหรียญบทเรียนประดับหน้าโปรไฟล์เรียบร้อย!"}
               </p>
               <button type="button" onClick={() => { setIsMasteryCelebrationOpen(false); setProfileDraft(studentProfile); setIsProfileEditorOpen(true); }} className="mt-5 w-full rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-amber-950 shadow-xs transition hover:bg-amber-400">
                 ดูเหรียญรางวัลบนโปรไฟล์

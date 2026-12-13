@@ -16,7 +16,7 @@ import { formatChatTime, optimizeChatImageFile } from "@/lib/chatMedia";
 import { isAllowedChatDocFile, isAllowedChatImageFile, openBlobSafely } from "@/lib/constants";
 import { playTeacherNotificationBeep, playTeacherStyleChime } from "@/lib/studySounds";
 import type { LightboxImage } from "@/components/ChatImageLightbox";
-import { getMasteryLevelMedal, GoalItemArtwork, GoalItemData } from "@/components/GoalItemWidget";
+import { GoalItemArtwork, GoalItemData } from "@/components/GoalItemWidget";
 import { LearnZyLoadingCard } from "@/components/LearnZyLoadingCard";
 import { LearnZyMascotAvatar, LearnZyMascotFull } from "@/components/LearnZyMascot";
 import { RichMarkdown } from "@/components/RichMarkdown";
@@ -2623,8 +2623,9 @@ export default function TeacherPage() {
                             const avgProgress = topicValues.length > 0
                               ? Math.round(topicValues.reduce((sum, val) => sum + val, 0) / topicValues.length)
                               : 0;
-                            const masteredCount = topicValues.filter((val) => val >= 100).length;
-                            const medal = getMasteryLevelMedal(masteredCount);
+                            const masteredLabels = Object.entries(item.progressByTopic || {})
+                              .filter(([, val]) => val >= 100)
+                              .map(([key]) => topicLabel(key));
                             const goal = goalItems.find(
                               (g) => (item.studentId != null && (g as { studentId?: number }).studentId === item.studentId) || g.studentName === item.studentName,
                             );
@@ -2660,13 +2661,13 @@ export default function TeacherPage() {
                                     {item.studentCode && <span className="font-semibold text-indigo-600">#{item.studentCode}</span>}
                                     <span>{item.gradeLevel || school.gradeLevel || "นักเรียน"}</span>
                                     <span>· เข้าใจ {avgProgress}%</span>
-                                    {medal.level >= 1 && (
+                                    {masteredLabels.length > 0 && (
                                       <span
-                                        title={`${medal.shortLabel} · ${medal.title} (ครบ 100% ${masteredCount} บทในห้องนี้)`}
-                                        className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[9px] font-extrabold ${medal.pillClass}`}
+                                        title={`เหรียญบทเรียน 100%: ${masteredLabels.join(", ")}`}
+                                        className="inline-flex items-center gap-0.5 rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-900"
                                       >
-                                        <span aria-hidden="true">{medal.icon}</span>
-                                        <span>{medal.shortLabel}</span>
+                                        <span aria-hidden="true">🏅</span>
+                                        <span>{masteredLabels.length} เหรียญบท</span>
                                       </span>
                                     )}
                                     {goal && (
@@ -2772,9 +2773,10 @@ export default function TeacherPage() {
                         </div>
 
                         {(() => {
-                          const activeMasteredCount = Object.values(activeStudent.progressByTopic || {}).filter((v) => v >= 100).length;
-                          const activeMedal = getMasteryLevelMedal(activeMasteredCount);
-                          if (!activeStudentGoal && activeMasteredCount === 0) return null;
+                          const activeMasteredLabels = Object.entries(activeStudent.progressByTopic || {})
+                            .filter(([, v]) => v >= 100)
+                            .map(([k]) => topicLabel(k));
+                          if (!activeStudentGoal && activeMasteredLabels.length === 0) return null;
                           return (
                             <div className="mb-4 flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
                               {activeStudentGoal ? (
@@ -2782,20 +2784,24 @@ export default function TeacherPage() {
                                   <GoalItemArtwork theme={activeStudentGoal.itemTheme} stage={activeStudentGoal.stage} size={42} />
                                 </div>
                               ) : (
-                                <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-2xl ring-2 ${activeMedal.iconBgClass}`}>
-                                  <span aria-hidden="true">{activeMedal.icon}</span>
+                                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-2xl ring-2 ring-amber-300">
+                                  <span aria-hidden="true">🏅</span>
                                 </div>
                               )}
                               <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${activeMedal.pillClass}`}>
-                                    <span aria-hidden="true">{activeMedal.icon}</span>
-                                    <span>{activeMedal.shortLabel} · {activeMedal.title}</span>
-                                    {activeMasteredCount > 0 && <span>({activeMasteredCount} บท 100%)</span>}
-                                  </span>
                                   {activeStudentGoal && (
                                     <p className="text-xs font-bold text-indigo-900">ไอเทมเป้าหมาย: {activeStudentGoal.stageTitle} ({activeStudentGoal.xp} XP)</p>
                                   )}
+                                  {activeMasteredLabels.map((label) => (
+                                    <span
+                                      key={label}
+                                      className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-950"
+                                    >
+                                      <span aria-hidden="true">🏅</span>
+                                      <span>{label} 100%</span>
+                                    </span>
+                                  ))}
                                   {activeStudentGoal?.dreamCareer && (
                                     <span className="rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-800">
                                       อาชีพ: {activeStudentGoal.dreamCareer}
