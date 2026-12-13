@@ -5397,7 +5397,7 @@ export default function ChatPage() {
             setIsAssignmentsDrawerOpen(false);
             const detail = description?.trim() ? ` (${description.trim().slice(0, 180)})` : "";
             void sendMessage(
-              `ครูมอบหมายงาน "${title}"${detail} ช่วยแนะนำแนวคิดและแตกขั้นตอนการทำทีละขั้นแบบไม่เฉลยคำตอบให้หน่อยครับ`,
+              `ครูมอบหมายงาน "${title}"${detail} ช่วยชวนคิดและไกด์แนวทางเริ่มต้นทีละขั้นให้หน่อยครับ`,
               { modeOverride: "NORMAL", includePendingImage: false },
             );
           }}
