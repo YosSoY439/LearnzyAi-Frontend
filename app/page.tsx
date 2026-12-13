@@ -43,6 +43,10 @@ const ProgressHubModal = dynamic(
   () => import("@/components/GoalItemWidget").then((m) => m.ProgressHubModal),
   { ssr: false },
 );
+const CareerPersonaModal = dynamic(
+  () => import("@/components/GoalItemWidget").then((m) => m.CareerPersonaModal),
+  { ssr: false },
+);
 const QrScannerModal = dynamic(
   () => import("@/components/QrScannerModal").then((m) => m.QrScannerModal),
   { ssr: false },
@@ -955,7 +959,9 @@ export default function ChatPage() {
   const [expandedSources, setExpandedSources] = useState<Record<string, boolean>>({});
   const [isAskHelperOpen, setIsAskHelperOpen] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
-  const [learningMode, setLearningMode] = useState<"NORMAL" | "STORY">("NORMAL");
+  const [learningMode, setLearningMode] = useState<"NORMAL" | "STORY" | "BONUS">("NORMAL");
+  const [bonusDirection, setBonusDirection] = useState<"AUTO" | "APPLY" | "BRIDGE">("AUTO");
+  const [showPersonaModal, setShowPersonaModal] = useState(false);
   const [bossBattle, setBossBattle] = useState<{ active: boolean; hp: number; maxHp: number; round: number; hitShake: boolean }>({
     active: false,
     hp: 3,
@@ -1803,12 +1809,24 @@ export default function ChatPage() {
     reader.readAsDataURL(file);
   };
 
-  const saveGoalItem = async (targetMajor: string, itemTheme: string) => {
+  const saveGoalItem = async (
+    targetMajor: string,
+    itemTheme: string,
+    extras?: { dreamCareer?: string; learningStyle?: string; personaSummary?: string },
+  ) => {
     if (!authUser) return;
     const res = await authFetch(`${API_URL}/student/goal-item`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ studentName: studentProfile.name, classroomId, targetMajor, itemTheme }),
+      body: JSON.stringify({
+        studentName: studentProfile.name,
+        classroomId,
+        targetMajor,
+        itemTheme,
+        ...(extras?.dreamCareer !== undefined ? { dreamCareer: extras.dreamCareer } : {}),
+        ...(extras?.learningStyle !== undefined ? { learningStyle: extras.learningStyle } : {}),
+        ...(extras?.personaSummary !== undefined ? { personaSummary: extras.personaSummary } : {}),
+      }),
     });
     const updated = await readJsonSafe<GoalItemData & { message?: string; error?: string }>(res);
     if (!res.ok) {
@@ -1832,6 +1850,7 @@ export default function ChatPage() {
     setBossBattle({ active: false, hp: 3, maxHp: 3, round: 1, hitShake: false });
     setComboStreak(0);
     setGoalItem(null);
+    setShowPersonaModal(false);
     setClassroomId(nextId);
     if (authUser) {
       try {
@@ -2339,6 +2358,24 @@ export default function ChatPage() {
     }
   };
 
+  const toggleBonusMode = () => {
+    if (learningMode === "BONUS") {
+      setLearningMode("NORMAL");
+      feedback.info("สลับกลับเป็นโหมดติวปกติแล้ว");
+      return;
+    }
+    if (!goalItem?.dreamCareer?.trim()) {
+      setShowPersonaModal(true);
+      return;
+    }
+    setLearningMode("BONUS");
+    playCorrectChime();
+    feedback.success(
+      `เปิดโหมดโจทย์ Bonus สายอาชีพ (${goalItem.dreamCareer}) แล้ว!`,
+      "โจทย์ Bonus สายอาชีพ",
+    );
+  };
+
   const startBossBattle = () => {
     if (isLoading) return;
     setBossBattle({ active: true, hp: 3, maxHp: 3, round: 1, hitShake: false });
@@ -2353,7 +2390,7 @@ export default function ChatPage() {
   const sendMessage = async (
     text: string,
     options?: {
-      modeOverride?: "NORMAL" | "STORY" | "BOSS";
+      modeOverride?: "NORMAL" | "STORY" | "BOSS" | "BONUS";
       bossRoundOverride?: number;
       suppressSound?: boolean;
       includePendingImage?: boolean;
@@ -2435,7 +2472,7 @@ export default function ChatPage() {
     const controller = new AbortController();
     requestControllerRef.current = controller;
 
-    const effectiveLearningMode: "NORMAL" | "STORY" | "BOSS" = options?.modeOverride
+    const effectiveLearningMode: "NORMAL" | "STORY" | "BOSS" | "BONUS" = options?.modeOverride
       ?? (bossBattle.active ? "BOSS" : learningMode);
     const effectiveBossRound = options?.bossRoundOverride ?? (bossBattle.active ? bossBattle.round : 0);
 
@@ -2610,7 +2647,25 @@ export default function ChatPage() {
       }
 
       if (data.goalAward && typeof data.goalAward === "object") {
-        const award = data.goalAward as { notice?: string; evolved?: boolean };
+        const award = data.goalAward as {
+          xp?: number;
+          stage?: number;
+          evolved?: boolean;
+          notice?: string;
+          bonusSolvedCount?: number;
+        };
+        setGoalItem((prev) =>
+          prev
+            ? {
+                ...prev,
+                ...(typeof award.xp === "number" ? { xp: award.xp } : {}),
+                ...(typeof award.stage === "number" ? { stage: award.stage } : {}),
+                ...(typeof award.evolved === "boolean" ? { evolved: award.evolved } : {}),
+                ...(typeof award.notice === "string" ? { notice: award.notice } : {}),
+                ...(typeof award.bonusSolvedCount === "number" ? { bonusSolvedCount: award.bonusSolvedCount } : {}),
+              }
+            : prev,
+        );
         if (award.notice) setGoalBanner(award.notice);
         if (award.evolved) playVictoryFanfare();
         if (!reachedMastery) {
@@ -2641,6 +2696,7 @@ export default function ChatPage() {
       cumulativeEditCount: activityRef.current.editCount,
       imageBase64: attachedImage,
       learningMode: effectiveLearningMode,
+      bonusDirection: effectiveLearningMode === "BONUS" ? bonusDirection : undefined,
       bossRound: effectiveBossRound,
       comboStreak,
       quickQuizAnswer: Boolean(options?.quickQuizAnswer),
@@ -3437,6 +3493,48 @@ export default function ChatPage() {
               }`}>
                 {bossBattle.active ? `${bossBattle.round}/3` : "3 ข้อ"}
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                toggleBonusMode();
+                setIsSidebarOpen(false);
+              }}
+              className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-bold transition ${
+                learningMode === "BONUS"
+                  ? "bg-indigo-600 text-white shadow-xs hover:bg-indigo-700"
+                  : "border border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-800"
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4" />
+                โจทย์ Bonus สายอาชีพ
+              </span>
+              <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                learningMode === "BONUS" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
+              }`}>
+                {learningMode === "BONUS" ? "เปิด" : "ปิด"}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowPersonaModal(true);
+                setIsSidebarOpen(false);
+              }}
+              className="flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-800"
+            >
+              <span className="flex items-center gap-1.5 truncate">
+                <UserRoundCog className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">ตั้งค่า Persona & อาชีพ</span>
+              </span>
+              {goalItem?.dreamCareer && (
+                <span className="max-w-[5.5rem] truncate rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                  {goalItem.dreamCareer}
+                </span>
+              )}
             </button>
           </div>
         )}
@@ -4697,6 +4795,54 @@ export default function ChatPage() {
             onChange={handleSelectPhoto}
           />
 
+          {canChat && !activeArchive && learningMode === "BONUS" && (
+            <div className="mx-auto mb-2 max-w-3xl rounded-2xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0 flex-1 text-[11px]">
+                  <div className="flex flex-wrap items-center gap-1.5 font-bold text-indigo-950">
+                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                    <span>โหมด Bonus สายอาชีพ: {goalItem?.dreamCareer || "ยังไม่ระบุอาชีพ"}</span>
+                    {goalItem?.learningStyle && (
+                      <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-indigo-700">
+                        {goalItem.learningStyle}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-[10px] text-slate-500">
+                    XP สะท้อนความตั้งใจฝึกฝน ไม่นำไปตัดเกรด
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowPersonaModal(true)}
+                  className="shrink-0 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-[11px] font-bold text-indigo-700 transition hover:bg-indigo-100"
+                >
+                  แก้ไข Persona
+                </button>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                {([
+                  { key: "AUTO", label: "สลับอัตโนมัติ" },
+                  { key: "APPLY", label: "ประยุกต์ในอาชีพ" },
+                  { key: "BRIDGE", label: "เชื่อมพื้นฐานอาชีพ" },
+                ] as const).map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setBonusDirection(opt.key)}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                      bonusDirection === opt.key
+                        ? "bg-indigo-600 text-white shadow-xs"
+                        : "border border-indigo-200 bg-white text-indigo-700 hover:bg-indigo-50"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {canChat && !activeArchive && messages.length > 1 && !isLoading && (
             <div className="mx-auto mb-1.5 flex max-w-3xl flex-wrap items-center gap-1.5 px-0.5">
               <button
@@ -5090,10 +5236,37 @@ export default function ChatPage() {
           canChat={canChat}
           onClose={() => setProgressHubTab(null)}
           onSaveGoalItem={saveGoalItem}
+          onOpenPersonaChat={() => setShowPersonaModal(true)}
           onPracticeTopic={(topicLabel) => {
             void sendMessage(`ช่วยทบทวนและตั้งโจทย์ชวนคิดต่อเรื่อง ${topicLabel} ให้หน่อยครับ`, { includePendingImage: false });
           }}
           onStartBoss={startBossBattle}
+        />
+      )}
+
+      {showPersonaModal && (
+        <CareerPersonaModal
+          classroomId={classroomId}
+          subjectName={config.subjectName}
+          goalItem={goalItem}
+          apiUrl={API_URL}
+          authFetch={authFetch}
+          onClose={() => setShowPersonaModal(false)}
+          onSaved={(updated, startBonus) => {
+            setGoalItem(updated);
+            setShowPersonaModal(false);
+            setGoalBanner(updated.notice || "บันทึก Persona สายอาชีพเรียบร้อยแล้ว");
+            if (startBonus) {
+              setLearningMode("BONUS");
+              playCorrectChime();
+              if (canChat && !isLoading) {
+                void sendMessage(
+                  `ขอโจทย์ Bonus สายอาชีพ${updated.dreamCareer ? ` (${updated.dreamCareer})` : ""} ที่เชื่อมกับวิชา${config.subjectName} 1 ข้อเลยครับ`,
+                  { modeOverride: "BONUS", includePendingImage: false },
+                );
+              }
+            }
+          }}
         />
       )}
 

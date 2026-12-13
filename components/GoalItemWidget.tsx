@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   Award,
   BarChart3,
+  Briefcase,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Flame,
   Lock,
+  MessageSquare,
   Play,
+  Send,
   SlidersHorizontal,
   Sparkles,
   Swords,
@@ -36,6 +39,10 @@ export interface GoalItemData {
   allParts: string[];
   evolved: boolean;
   notice: string;
+  dreamCareer?: string;
+  learningStyle?: string;
+  personaSummary?: string;
+  bonusSolvedCount?: number;
 }
 
 export interface TopicProgressEntry {
@@ -337,6 +344,7 @@ export function ProgressHubModal({
   onSaveGoalItem,
   onPracticeTopic,
   onStartBoss,
+  onOpenPersonaChat,
 }: {
   initialTab?: ProgressHubTab;
   topics: TopicProgressEntry[];
@@ -348,14 +356,21 @@ export function ProgressHubModal({
   bossActive: boolean;
   canChat: boolean;
   onClose: () => void;
-  onSaveGoalItem?: (targetMajor: string, itemTheme: string) => Promise<void>;
+  onSaveGoalItem?: (
+    targetMajor: string,
+    itemTheme: string,
+    extras?: { dreamCareer?: string; learningStyle?: string; personaSummary?: string },
+  ) => Promise<void>;
   onPracticeTopic?: (topicLabel: string) => void;
   onStartBoss?: () => void;
+  onOpenPersonaChat?: () => void;
 }) {
   const safeInitialTab: ProgressHubTab = initialTab === "goal" && !goalItem ? "progress" : initialTab;
   const [activeTab, setActiveTab] = useState<ProgressHubTab>(safeInitialTab);
   const [major, setMajor] = useState(goalItem?.targetMajor || "");
   const [theme, setTheme] = useState(goalItem?.itemTheme || "rocket");
+  const [dreamCareer, setDreamCareer] = useState(goalItem?.dreamCareer || "");
+  const [learningStyle, setLearningStyle] = useState(goalItem?.learningStyle || "");
   const [showGoalEditor, setShowGoalEditor] = useState(false);
   const [saving, setSaving] = useState(false);
   const feedback = useFeedback();
@@ -379,7 +394,11 @@ export function ProgressHubModal({
     if (!goalItem || !onSaveGoalItem) return;
     setSaving(true);
     try {
-      await onSaveGoalItem(major.trim() || goalItem.targetMajor, theme);
+      await onSaveGoalItem(major.trim() || goalItem.targetMajor, theme, {
+        dreamCareer: dreamCareer.trim(),
+        learningStyle: learningStyle.trim(),
+        personaSummary: goalItem.personaSummary,
+      });
       setShowGoalEditor(false);
     } catch (cause) {
       feedback.error(cause instanceof Error ? cause.message : "บันทึกเป้าหมายไม่สำเร็จ");
@@ -702,8 +721,47 @@ export function ProgressHubModal({
                     <p className="mt-1.5 text-[11px] text-slate-500">
                       รอบที่คิดตอบเองสำเร็จ: {goalItem.honestTurns} ครั้ง (การวางข้อความจะไม่เพิ่ม XP)
                     </p>
+                    <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 sm:justify-start">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-[11px] font-bold text-teal-800">
+                        <Sparkles className="h-3 w-3" />
+                        โจทย์ Bonus สายอาชีพที่พิชิตแล้ว {goalItem.bonusSolvedCount ?? 0} ข้อ
+                      </span>
+                    </div>
                   </div>
                 </div>
+              </div>
+
+              <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3.5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1 space-y-1 text-xs">
+                    <p className="flex items-center gap-1.5 font-bold text-indigo-950">
+                      <Briefcase className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                      <span>อาชีพในฝัน: {goalItem.dreamCareer || "ยังไม่ได้ตั้งค่า"}</span>
+                    </p>
+                    <p className="text-slate-600">
+                      สไตล์การเรียนที่ชอบ: <span className="font-semibold text-slate-800">{goalItem.learningStyle || "ยังไม่ได้ระบุ"}</span>
+                    </p>
+                    {goalItem.personaSummary && (
+                      <p className="text-[11px] text-slate-500">{goalItem.personaSummary}</p>
+                    )}
+                  </div>
+                  {onOpenPersonaChat && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenPersonaChat();
+                      }}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-indigo-700"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5" />
+                      คุยกับพี่ LZ ตั้งค่าอาชีพ
+                    </button>
+                  )}
+                </div>
+                <p className="mt-2 text-[11px] font-medium text-slate-500">
+                  แต้ม XP ใช้สะท้อนความตั้งใจฝึกฝน ไม่นำไปตัดเกรด
+                </p>
               </div>
 
               {(() => {
@@ -746,6 +804,8 @@ export function ProgressHubModal({
                         if (!open) {
                           setMajor(goalItem.targetMajor || "");
                           setTheme(goalItem.itemTheme || "rocket");
+                          setDreamCareer(goalItem.dreamCareer || "");
+                          setLearningStyle(goalItem.learningStyle || "");
                         }
                         return !open;
                       });
@@ -784,6 +844,29 @@ export function ProgressHubModal({
                         ))}
                       </div>
 
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className="block text-xs font-bold text-slate-700">
+                          อาชีพในฝัน
+                          <input
+                            value={dreamCareer}
+                            onChange={(e) => setDreamCareer(e.target.value)}
+                            maxLength={120}
+                            placeholder="เช่น แพทย์, นักพัฒนาเกม, วิศวกร AI"
+                            className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-base outline-none focus:border-indigo-400 sm:text-sm"
+                          />
+                        </label>
+                        <label className="block text-xs font-bold text-slate-700">
+                          สไตล์การเรียนที่ชอบ
+                          <input
+                            value={learningStyle}
+                            onChange={(e) => setLearningStyle(e.target.value)}
+                            maxLength={160}
+                            placeholder="เช่น อธิบายสั้นกระชับ, ยกตัวอย่างเห็นภาพ"
+                            className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-base outline-none focus:border-indigo-400 sm:text-sm"
+                          />
+                        </label>
+                      </div>
+
                       <div>
                         <p className="mb-1.5 text-xs font-bold text-slate-700">รูปแบบไอเทมประจำตัว</p>
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -817,6 +900,352 @@ export function ProgressHubModal({
               )}
             </div>
           )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+const CAREER_CHIPS = ["แพทย์", "นักพัฒนาเกม", "สถาปนิก", "เจ้าของธุรกิจ", "วิศวกร AI"];
+const STYLE_CHIPS = ["อธิบายสั้นกระชับ", "ยกตัวอย่างเห็นภาพ", "ค่อยๆ ไล่ทีละขั้น"];
+
+interface PersonaChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export function CareerPersonaModal({
+  classroomId,
+  subjectName,
+  goalItem,
+  apiUrl,
+  authFetch,
+  onClose,
+  onSaved,
+}: {
+  classroomId: number | null;
+  subjectName: string;
+  goalItem: GoalItemData | null;
+  apiUrl: string;
+  authFetch: (input: string, init?: RequestInit) => Promise<Response>;
+  onClose: () => void;
+  onSaved: (updated: GoalItemData, startBonus?: boolean) => void;
+}) {
+  const [messages, setMessages] = useState<PersonaChatMessage[]>(() => [
+    {
+      role: "assistant",
+      content: `สวัสดีครับ! พี่ LZ อยากช่วยออกแบบโจทย์ Bonus วิชา${subjectName} ให้ตรงกับตัวเราที่สุด — โตขึ้นอยากทำอาชีพอะไร และชอบให้พี่ LZ อธิบายสไตล์ไหนครับ?`,
+    },
+  ]);
+  const [chatInput, setChatInput] = useState("");
+  const [sending, setSending] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [dreamCareer, setDreamCareer] = useState(goalItem?.dreamCareer || "");
+  const [learningStyle, setLearningStyle] = useState(goalItem?.learningStyle || "");
+  const [personaSummary, setPersonaSummary] = useState(goalItem?.personaSummary || "");
+  const [readyToSave, setReadyToSave] = useState(Boolean(goalItem?.dreamCareer));
+  const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, sending]);
+
+  const sendPersonaTurn = async (text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed || sending || !classroomId) return;
+    const nextMessages: PersonaChatMessage[] = [...messages, { role: "user", content: trimmed }];
+    setMessages(nextMessages);
+    setChatInput("");
+    setErrorMsg("");
+    setSending(true);
+    try {
+      const res = await authFetch(`${apiUrl}/student/goal-item/persona-chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ classroomId, messages: nextMessages }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        reply?: string;
+        dreamCareer?: string;
+        learningStyle?: string;
+        personaSummary?: string;
+        readyToSave?: boolean;
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(data.message || data.error || "ไม่สามารถคุยกับพี่ LZ ได้ในขณะนี้");
+      }
+      if (data.reply) {
+        setMessages((cur) => [...cur, { role: "assistant", content: data.reply! }]);
+      }
+      if (typeof data.dreamCareer === "string" && data.dreamCareer.trim()) {
+        setDreamCareer(data.dreamCareer.trim());
+      }
+      if (typeof data.learningStyle === "string" && data.learningStyle.trim()) {
+        setLearningStyle(data.learningStyle.trim());
+      }
+      if (typeof data.personaSummary === "string" && data.personaSummary.trim()) {
+        setPersonaSummary(data.personaSummary.trim());
+      }
+      if (data.readyToSave) setReadyToSave(true);
+    } catch (cause) {
+      setErrorMsg(cause instanceof Error ? cause.message : "เกิดข้อผิดพลาดในการสนทนา");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleSavePersona = async (startBonus: boolean) => {
+    if (!classroomId || saving || !dreamCareer.trim()) return;
+    setSaving(true);
+    setErrorMsg("");
+    try {
+      const res = await authFetch(`${apiUrl}/student/goal-item`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentName: goalItem?.studentName || "",
+          classroomId,
+          targetMajor: goalItem?.targetMajor || "",
+          itemTheme: goalItem?.itemTheme || "rocket",
+          dreamCareer: dreamCareer.trim(),
+          learningStyle: learningStyle.trim(),
+          personaSummary: personaSummary.trim(),
+        }),
+      });
+      const updated = (await res.json().catch(() => ({}))) as GoalItemData & { message?: string; error?: string };
+      if (!res.ok) {
+        throw new Error(updated.message || updated.error || "บันทึก Persona ไม่สำเร็จ");
+      }
+      onSaved(updated as GoalItemData, startBonus);
+    } catch (cause) {
+      setErrorMsg(cause instanceof Error ? cause.message : "บันทึก Persona ไม่สำเร็จ");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4"
+      role="presentation"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="career-persona-title"
+        className="flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[88dvh] sm:rounded-3xl"
+      >
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-4 py-3.5 sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+              <Briefcase className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 id="career-persona-title" className="text-base font-extrabold text-slate-900">
+                ตั้งค่า Persona & อาชีพในฝัน
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                คุยสั้นๆ กับพี่ LZ หรือเลือกปุ่มด่วนเพื่อปรับโจทย์ Bonus สายอาชีพ
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl p-2 text-slate-500 transition hover:bg-slate-100"
+            aria-label="ปิด"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3.5 sm:px-6">
+          {/* Quick-select career & style chips */}
+          <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+            <div>
+              <p className="mb-1.5 text-[11px] font-bold text-slate-600">เลือกอาชีพด่วน</p>
+              <div className="flex flex-wrap gap-1.5">
+                {CAREER_CHIPS.map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    disabled={sending}
+                    onClick={() => {
+                      setDreamCareer(chip);
+                      void sendPersonaTurn(`อยากเป็น${chip}ครับ`);
+                    }}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-50 ${
+                      dreamCareer === chip
+                        ? "border-teal-500 bg-teal-50 text-teal-800"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-teal-300 hover:bg-teal-50"
+                    }`}
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="mb-1.5 text-[11px] font-bold text-slate-600">สไตล์การสอนที่ชอบ</p>
+              <div className="flex flex-wrap gap-1.5">
+                {STYLE_CHIPS.map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    disabled={sending}
+                    onClick={() => {
+                      setLearningStyle(chip);
+                      void sendPersonaTurn(`ชอบสไตล์การสอนแบบ${chip}`);
+                    }}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-50 ${
+                      learningStyle === chip
+                        ? "border-indigo-500 bg-indigo-50 text-indigo-800"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50"
+                    }`}
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Short chat thread */}
+          <div className="max-h-48 space-y-2 overflow-y-auto rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
+            {messages.map((msg, idx) => (
+              <div key={idx} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+                <div
+                  className={`max-w-[85%] rounded-2xl px-3 py-2 text-xs leading-relaxed ${
+                    msg.role === "user"
+                      ? "bg-indigo-600 text-white"
+                      : "border border-slate-200 bg-white text-slate-800"
+                  }`}
+                >
+                  {msg.content}
+                </div>
+              </div>
+            ))}
+            {sending && (
+              <div className="flex justify-start">
+                <span className="rounded-2xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] text-slate-500">
+                  พี่ LZ กำลังสรุป Persona…
+                </span>
+              </div>
+            )}
+            <div ref={endRef} />
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void sendPersonaTurn(chatInput);
+            }}
+            className="flex items-center gap-2"
+          >
+            <input
+              value={chatInput}
+              onChange={(e) => setChatInput(e.target.value)}
+              maxLength={300}
+              placeholder="พิมพ์บอกอาชีพในฝัน หรือสไตล์ที่อยากให้พี่ LZ สอน..."
+              className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-base outline-none focus:border-indigo-400 sm:text-xs"
+            />
+            <button
+              type="submit"
+              disabled={sending || !chatInput.trim() || !classroomId}
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white transition hover:bg-indigo-700 disabled:opacity-45"
+              aria-label="ส่งข้อความ"
+            >
+              <Send className="h-4 w-4" />
+            </button>
+          </form>
+
+          {errorMsg && (
+            <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+              {errorMsg}
+            </p>
+          )}
+
+          {/* Live editable preview card */}
+          <div className={`space-y-2.5 rounded-2xl border p-3.5 ${readyToSave ? "border-teal-300 bg-teal-50/50" : "border-slate-200 bg-white"}`}>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-extrabold text-slate-800">ตัวอย่าง Persona (แก้ไขได้ทันที)</p>
+              {readyToSave && (
+                <span className="rounded-full bg-teal-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                  พร้อมบันทึก
+                </span>
+              )}
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="block text-[11px] font-bold text-slate-600">
+                อาชีพในฝัน *
+                <input
+                  value={dreamCareer}
+                  onChange={(e) => setDreamCareer(e.target.value)}
+                  maxLength={120}
+                  placeholder="เช่น แพทย์, นักพัฒนาเกม"
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-base font-normal text-slate-900 outline-none focus:border-teal-500 sm:text-xs"
+                />
+              </label>
+              <label className="block text-[11px] font-bold text-slate-600">
+                สไตล์การเรียน
+                <input
+                  value={learningStyle}
+                  onChange={(e) => setLearningStyle(e.target.value)}
+                  maxLength={160}
+                  placeholder="เช่น ยกตัวอย่างเห็นภาพ"
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-base font-normal text-slate-900 outline-none focus:border-teal-500 sm:text-xs"
+                />
+              </label>
+            </div>
+            <label className="block text-[11px] font-bold text-slate-600">
+              สรุป Persona สำหรับสร้างโจทย์ Bonus
+              <textarea
+                value={personaSummary}
+                onChange={(e) => setPersonaSummary(e.target.value)}
+                rows={2}
+                maxLength={300}
+                placeholder="พี่ LZ จะสรุปแนวทางการตั้งโจทย์ให้โดยอัตโนมัติ หรือพิมพ์ปรับเองได้"
+                className="mt-1 w-full resize-none rounded-xl border border-slate-300 px-2.5 py-1.5 text-base font-normal text-slate-900 outline-none focus:border-teal-500 sm:text-xs"
+              />
+            </label>
+            <p className="text-[11px] text-slate-500">
+              แต้ม XP ใช้สะท้อนความตั้งใจฝึกฝน ไม่นำไปตัดเกรด
+            </p>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-slate-100 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+          <button
+            type="button"
+            disabled={saving || !dreamCareer.trim() || !classroomId}
+            onClick={() => void handleSavePersona(false)}
+            className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-45"
+          >
+            บันทึกอย่างเดียว
+          </button>
+          <button
+            type="button"
+            disabled={saving || !dreamCareer.trim() || !classroomId}
+            onClick={() => void handleSavePersona(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-teal-700 disabled:opacity-45"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            {saving ? "กำลังบันทึก…" : "บันทึก Persona & เริ่มโจทย์ Bonus"}
+          </button>
         </div>
       </section>
     </div>

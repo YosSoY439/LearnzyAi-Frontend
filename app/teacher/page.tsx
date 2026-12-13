@@ -149,6 +149,8 @@ interface ClassroomSummaryData {
   selfSolveTargetPercent?: number;
   weeklyRetentionPercent: number;
   averageGoalStage: number;
+  totalBonusSolved?: number;
+  studentsWithCareerPersona?: number;
   topicOverview: Array<{ topicKey: string; averageProgress: number; studentCount: number }>;
   topMisconceptions?: Array<{ topicKey: string; label: string; averageProgress: number; studentCount: number }>;
   aiCostEstimate?: {
@@ -1829,7 +1831,7 @@ export default function TeacherPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                     <p className="text-[11px] text-slate-500">นักเรียนที่มีกิจกรรม</p>
                     <p className="mt-1 text-2xl font-bold text-slate-900">{classSummary.totalStudents} <span className="text-xs font-normal text-slate-500">คน</span></p>
@@ -1849,6 +1851,11 @@ export default function TeacherPage() {
                   <div className="rounded-xl border border-violet-100 bg-violet-50/70 p-3">
                     <p className="text-[11px] text-violet-700">ใช้งานต่อเนื่อง (7 วัน)</p>
                     <p className="mt-1 text-2xl font-bold text-violet-900">{classSummary.weeklyRetentionPercent}%</p>
+                  </div>
+                  <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-3">
+                    <p className="text-[11px] text-teal-800">โจทย์ Bonus สายอาชีพสะสม</p>
+                    <p className="mt-1 text-2xl font-bold text-teal-900">{classSummary.totalBonusSolved ?? 0} <span className="text-xs font-normal text-teal-700">ข้อ</span></p>
+                    <p className="mt-0.5 text-[10px] font-semibold text-teal-700">{classSummary.studentsWithCareerPersona ?? 0} คนตั้งอาชีพแล้ว</p>
                   </div>
                 </div>
 
@@ -2400,9 +2407,21 @@ export default function TeacherPage() {
                                     <span>{item.gradeLevel || school.gradeLevel || "นักเรียน"}</span>
                                     <span>· เข้าใจ {avgProgress}%</span>
                                     {goal && (
-                                      <span className="inline-flex items-center gap-0.5 text-amber-600">
-                                        · <Award className="h-2.5 w-2.5" />Lv.{goal.stage}
-                                      </span>
+                                      <>
+                                        <span className="inline-flex items-center gap-0.5 text-amber-600">
+                                          · <Award className="h-2.5 w-2.5" />Lv.{goal.stage}
+                                        </span>
+                                        {goal.dreamCareer && (
+                                          <span className="rounded-full border border-teal-200 bg-teal-50 px-1.5 py-0.5 text-[10px] font-semibold text-teal-800">
+                                            {goal.dreamCareer}
+                                          </span>
+                                        )}
+                                        {(goal.dreamCareer || (goal.bonusSolvedCount ?? 0) > 0) && (
+                                          <span className="rounded-full border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700">
+                                            โจทย์ Bonus {goal.bonusSolvedCount ?? 0} ข้อ
+                                          </span>
+                                        )}
+                                      </>
                                     )}
                                   </div>
                                 </div>
@@ -2495,8 +2514,21 @@ export default function TeacherPage() {
                               <GoalItemArtwork theme={activeStudentGoal.itemTheme} stage={activeStudentGoal.stage} size={42} />
                             </div>
                             <div className="min-w-0 flex-1">
-                              <p className="text-xs font-bold text-indigo-900">ไอเทมเป้าหมาย: {activeStudentGoal.stageTitle} ({activeStudentGoal.xp} XP)</p>
-                              <p className="truncate text-xs text-slate-600">เป้าหมายศึกษาต่อ: {activeStudentGoal.targetMajor} · คิดแก้โจทย์เองสำเร็จ {activeStudentGoal.honestTurns} ครั้ง</p>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <p className="text-xs font-bold text-indigo-900">ไอเทมเป้าหมาย: {activeStudentGoal.stageTitle} ({activeStudentGoal.xp} XP)</p>
+                                {activeStudentGoal.dreamCareer && (
+                                  <span className="rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-800">
+                                    อาชีพ: {activeStudentGoal.dreamCareer}
+                                  </span>
+                                )}
+                                <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                                  โจทย์ Bonus {activeStudentGoal.bonusSolvedCount ?? 0} ข้อ
+                                </span>
+                              </div>
+                              <p className="mt-0.5 truncate text-xs text-slate-600">
+                                เป้าหมายศึกษาต่อ: {activeStudentGoal.targetMajor} · คิดแก้โจทย์เองสำเร็จ {activeStudentGoal.honestTurns} ครั้ง
+                                {activeStudentGoal.learningStyle ? ` · สไตล์: ${activeStudentGoal.learningStyle}` : ""}
+                              </p>
                             </div>
                           </div>
                         )}
