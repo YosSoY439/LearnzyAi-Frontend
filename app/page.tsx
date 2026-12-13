@@ -917,6 +917,8 @@ export default function ChatPage() {
   const [classroomsLoaded, setClassroomsLoaded] = useState(false);
   const [isProfileEditorOpen, setIsProfileEditorOpen] = useState(false);
   const [profileDraft, setProfileDraft] = useState<StudentProfile>(defaultStudentProfile);
+  const [careerDraft, setCareerDraft] = useState("");
+  const [styleDraft, setStyleDraft] = useState("");
   const [activity, setActivity] = useState<StudentActivity>(defaultActivity);
   const [topicProgress, setTopicProgress] = useState<TopicProgressMap>({});
   const [isMasteryCelebrationOpen, setIsMasteryCelebrationOpen] = useState(false);
@@ -1170,6 +1172,14 @@ export default function ChatPage() {
     });
     return () => { cancelled = true; };
   }, [router]);
+
+  useEffect(() => {
+    if (!isProfileEditorOpen) return;
+    void Promise.resolve().then(() => {
+      setCareerDraft(goalItem?.dreamCareer || "");
+      setStyleDraft(goalItem?.learningStyle || "");
+    });
+  }, [isProfileEditorOpen, goalItem?.dreamCareer, goalItem?.learningStyle]);
 
   useEffect(() => {
     if (!authUser || !isChatRestored || !classroomId) return;
@@ -1753,6 +1763,14 @@ export default function ChatPage() {
       gradeLevel: profileDraft.gradeLevel.trim() || config.gradeLevel,
       interests: (profileDraft.interests || "").trim(),
     };
+    const nextCareer = careerDraft.trim();
+    const nextStyle = styleDraft.trim();
+    const personaChanged = Boolean(
+      classroomId && (
+        nextCareer !== (goalItem?.dreamCareer || "").trim() ||
+        nextStyle !== (goalItem?.learningStyle || "").trim()
+      ),
+    );
     setStudentProfile(next);
     setProfileDraft(next);
     setIsProfileEditorOpen(false);
@@ -1773,14 +1791,25 @@ export default function ChatPage() {
             const token = getAuthToken();
             if (token) saveAuthSession(token, updated as AuthUser);
           }
-          feedback.success(
-            next.interests
-              ? `บันทึกโปรไฟล์และความสนใจ "${next.interests}" แล้ว พี่ LZ จะปรับตัวอย่างโจทย์ให้เข้ากับคุณ!`
-              : "บันทึกโปรไฟล์เรียบร้อยแล้ว",
-            "อัปเดตโปรไฟล์",
-          );
+          if (!personaChanged) {
+            feedback.success(
+              next.interests
+                ? `บันทึกโปรไฟล์และความสนใจ "${next.interests}" แล้ว พี่ LZ จะปรับตัวอย่างโจทย์ให้เข้ากับคุณ!`
+                : "บันทึกโปรไฟล์เรียบร้อยแล้ว",
+              "อัปเดตโปรไฟล์",
+            );
+          }
         }
       }).catch(() => undefined);
+      if (personaChanged) {
+        void saveGoalItem(
+          goalItem?.targetMajor || "คณะวิทยาศาสตร์ / วิศวกรรมศาสตร์",
+          goalItem?.itemTheme || "rocket",
+          { dreamCareer: nextCareer, learningStyle: nextStyle },
+        ).catch((cause) => {
+          setError(apiErrorMessage(cause, "บันทึก Persona ไม่สำเร็จ", API_URL));
+        });
+      }
       syncActivityToServer(activityRef.current);
     }
   };
@@ -3604,25 +3633,6 @@ export default function ChatPage() {
                 {learningMode === "BONUS" ? "เปิด" : quotaStatus?.bonusLockedByReserve ? "ล็อก 15%" : "ปิด"}
               </span>
             </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setShowPersonaModal(true);
-                setIsSidebarOpen(false);
-              }}
-              className="flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-800"
-            >
-              <span className="flex items-center gap-1.5 truncate">
-                <UserRoundCog className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">ตั้งค่า Persona & อาชีพ</span>
-              </span>
-              {goalItem?.dreamCareer && (
-                <span className="max-w-[5.5rem] truncate rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
-                  {goalItem.dreamCareer}
-                </span>
-              )}
-            </button>
           </div>
         )}
 
@@ -5294,42 +5304,123 @@ export default function ChatPage() {
                   {GRADE_LEVELS.map((grade) => <option key={grade}>{grade}</option>)}
                 </select>
               </label>
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-slate-700">
-                  ความสนใจส่วนตัว <span className="text-xs font-normal text-slate-500">(พี่ LZ จะปรับเรื่องราวโจทย์ให้ตรงใจคุณ)</span>
-                  <input
-                    value={profileDraft.interests || ""}
-                    onChange={(event) => setProfileDraft((current) => ({ ...current, interests: event.target.value }))}
-                    maxLength={120}
-                    placeholder="เช่น ฟุตบอล, เกม, อวกาศ, ทำอาหาร, ดนตรี"
-                    className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                  />
-                </label>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {INTEREST_PRESETS.map((tag) => {
-                    const active = (profileDraft.interests || "").includes(tag);
-                    return (
-                      <button
-                        key={tag}
-                        type="button"
-                        onClick={() => setProfileDraft((current) => {
-                          const existing = (current.interests || "").split(",").map((s) => s.trim()).filter(Boolean);
-                          const nextList = existing.includes(tag)
-                            ? existing.filter((item) => item !== tag)
-                            : [...existing, tag].slice(0, 3);
-                          return { ...current, interests: nextList.join(", ") };
-                        })}
-                        className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
-                          active
-                            ? "border-amber-400 bg-amber-100 text-amber-950"
-                            : "border-slate-200 bg-slate-50 text-slate-600 hover:border-amber-300 hover:bg-amber-50"
-                        }`}
-                      >
-                        {active ? "✓ " : "+ "}{tag}
-                      </button>
-                    );
-                  })}
+              <div className="mb-4 space-y-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-3.5">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700">
+                    ความสนใจส่วนตัว <span className="text-xs font-normal text-slate-500">(พี่ LZ จะปรับเรื่องราวโจทย์ให้ตรงใจคุณ)</span>
+                    <input
+                      value={profileDraft.interests || ""}
+                      onChange={(event) => setProfileDraft((current) => ({ ...current, interests: event.target.value }))}
+                      maxLength={120}
+                      placeholder="เช่น ฟุตบอล, เกม, อวกาศ, ทำอาหาร, ดนตรี"
+                      className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    />
+                  </label>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {INTEREST_PRESETS.map((tag) => {
+                      const active = (profileDraft.interests || "").includes(tag);
+                      return (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => setProfileDraft((current) => {
+                            const existing = (current.interests || "").split(",").map((s) => s.trim()).filter(Boolean);
+                            const nextList = existing.includes(tag)
+                              ? existing.filter((item) => item !== tag)
+                              : [...existing, tag].slice(0, 3);
+                            return { ...current, interests: nextList.join(", ") };
+                          })}
+                          className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+                            active
+                              ? "border-amber-400 bg-amber-100 text-amber-950"
+                              : "border-slate-200 bg-white text-slate-600 hover:border-amber-300 hover:bg-amber-50"
+                          }`}
+                        >
+                          {active ? "✓ " : "+ "}{tag}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
+
+                {classroomId && (
+                  <div className="space-y-2.5 border-t border-slate-200/80 pt-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-indigo-900">
+                        Persona การเรียน &amp; อาชีพในฝัน (สำหรับโจทย์ Bonus)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsProfileEditorOpen(false);
+                          setShowPersonaModal(true);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 transition hover:bg-indigo-100"
+                      >
+                        <Sparkles className="h-3 w-3" />
+                        ให้พี่ LZ ช่วยคุยตั้งค่า
+                      </button>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700">
+                        อาชีพในฝัน
+                        <input
+                          value={careerDraft}
+                          onChange={(e) => setCareerDraft(e.target.value)}
+                          maxLength={120}
+                          placeholder="เช่น แพทย์, นักพัฒนาเกม, สถาปนิก, วิศวกร AI"
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-400"
+                        />
+                      </label>
+                      <div className="mt-1.5 flex flex-wrap gap-1">
+                        {["แพทย์", "นักพัฒนาเกม", "สถาปนิก", "เจ้าของธุรกิจ", "วิศวกร AI"].map((c) => (
+                          <button
+                            key={c}
+                            type="button"
+                            onClick={() => setCareerDraft(c)}
+                            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition ${
+                              careerDraft.trim() === c
+                                ? "border-indigo-400 bg-indigo-100 text-indigo-900"
+                                : "border-slate-200 bg-white text-slate-600 hover:border-indigo-300 hover:bg-indigo-50"
+                            }`}
+                          >
+                            {c}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700">
+                        สไตล์การอธิบายที่ถนัด
+                        <input
+                          value={styleDraft}
+                          onChange={(e) => setStyleDraft(e.target.value)}
+                          maxLength={160}
+                          placeholder="เช่น อธิบายสั้นกระชับ ยกตัวอย่างเห็นภาพ"
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-400"
+                        />
+                      </label>
+                      <div className="mt-1.5 flex flex-wrap gap-1">
+                        {["อธิบายสั้นกระชับ", "ยกตัวอย่างเห็นภาพ", "ค่อยๆ ไล่ทีละขั้น"].map((s) => (
+                          <button
+                            key={s}
+                            type="button"
+                            onClick={() => setStyleDraft(s)}
+                            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition ${
+                              styleDraft.trim() === s
+                                ? "border-teal-400 bg-teal-100 text-teal-900"
+                                : "border-slate-200 bg-white text-slate-600 hover:border-teal-300 hover:bg-teal-50"
+                            }`}
+                          >
+                            {s}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
               <button type="button" onClick={saveStudentProfile} className="w-full rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">บันทึกโปรไฟล์</button>
           </section>
