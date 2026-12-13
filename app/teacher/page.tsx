@@ -207,12 +207,10 @@ interface StudentQuotaRow {
   totalUsed: number;
   studentLimit: number;
   extraReserveApproved: number;
-  parentPremiumQuota: number;
   percent: number;
   warning80: boolean;
   bonusLockedByReserve: boolean;
   reviewModeOnly: boolean;
-  hasParentPremium: boolean;
 }
 
 interface TeacherQuotaState {
@@ -2143,11 +2141,6 @@ export default function TeacherPage() {
                               <td className="py-2.5 pr-3 font-semibold text-slate-800">
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <span>{row.studentName || `นักเรียน #${row.studentId}`}</span>
-                                  {row.hasParentPremium && (
-                                    <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
-                                      Parent Premium +{row.parentPremiumQuota}
-                                    </span>
-                                  )}
                                   {row.extraReserveApproved > 0 && (
                                     <span className="rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-800">
                                       ครูเสริม +{row.extraReserveApproved}

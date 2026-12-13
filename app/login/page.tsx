@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   Cookie,
   GraduationCap,
-  HeartHandshake,
   KeyRound,
   LogIn,
   ShieldCheck,
@@ -35,7 +34,7 @@ interface PinAuthResponse {
 
 export default function LoginPage() {
   const router = useRouter();
-  const [mode, setMode] = useState<"student" | "login" | "parent">("student");
+  const [mode, setMode] = useState<"student" | "login">("student");
 
   // ขั้นตอนเข้าสู่ระบบ / สมัครใช้งานด้วย PIN สำหรับนักเรียน (รองรับรหัสห้องจาก QR)
   const [pinStep, setPinStep] = useState<"enter" | "register">("enter");
@@ -48,14 +47,6 @@ export default function LoginPage() {
   // ฟอร์มครู / ผู้ดูแลโรงเรียน
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-
-  // ฟอร์มผู้ปกครอง (เข้าสู่ระบบ / ลงทะเบียนด้วยรหัสเชิญ + ยินยอม PDPA)
-  const [parentSubMode, setParentSubMode] = useState<"signin" | "register">("signin");
-  const [parentInviteCode, setParentInviteCode] = useState("");
-  const [parentDisplayName, setParentDisplayName] = useState("");
-  const [parentUsername, setParentUsername] = useState("");
-  const [parentPassword, setParentPassword] = useState("");
-  const [parentPdpaConsent, setParentPdpaConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const feedback = useFeedback();
   const setError = useCallback((msg: string) => {
@@ -82,7 +73,6 @@ export default function LoginPage() {
   const redirectByRole = (user: AuthUser) => {
     if (user.role === "ADMIN") router.replace("/school");
     else if (user.role === "TEACHER") router.replace("/teacher");
-    else if (user.role === "PARENT") router.replace("/parent");
     else router.replace("/");
   };
 
@@ -212,40 +202,6 @@ export default function LoginPage() {
     }
   };
 
-  const handleParentRegister = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (busy) return;
-    if (!parentPdpaConsent) {
-      setError("กรุณายอมรับเงื่อนไขคุ้มครองข้อมูลส่วนบุคคล (PDPA) ก่อนลงทะเบียนผู้ปกครอง");
-      return;
-    }
-    setBusy(true);
-    try {
-      const response = await fetch(`${API_URL}/auth/parent/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: parentUsername.trim(),
-          password: parentPassword,
-          displayName: parentDisplayName.trim(),
-          inviteCode: parentInviteCode.trim().toUpperCase(),
-          pdpaConsent: parentPdpaConsent,
-        }),
-      });
-      const data = await readJsonSafe<{ token?: string; user?: AuthUser; message?: string; error?: string }>(response);
-      if (!response.ok || !data.token || !data.user) {
-        throw new Error(data.message || data.error || "ลงทะเบียนผู้ปกครองไม่สำเร็จ");
-      }
-      saveAuthSession(data.token, data.user);
-      feedback.success(`ลงทะเบียนผู้ปกครอง "${data.user.displayName}" สำเร็จ`, "ยินดีต้อนรับ");
-      router.replace("/parent");
-    } catch (cause) {
-      setError(apiErrorMessage(cause, "ลงทะเบียนผู้ปกครองไม่สำเร็จ", API_URL));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
     <main className="flex min-h-[100dvh] items-center justify-center px-2.5 py-3 sm:px-4 sm:py-8">
       <div className="cosmo-shell w-full max-w-md overflow-hidden rounded-3xl sm:rounded-[2rem]">
@@ -265,30 +221,22 @@ export default function LoginPage() {
           </div>
 
           <div className="cosmo-card rounded-2xl p-3.5 sm:rounded-3xl sm:p-6">
-            <div className="mb-4 grid grid-cols-3 rounded-2xl bg-slate-100 p-1 text-xs sm:mb-5">
+            <div className="mb-4 grid grid-cols-2 rounded-2xl bg-slate-100 p-1 text-xs sm:mb-5">
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => { setMode("student"); setPinStep("enter"); setPendingPin(""); setRegisterName(""); }}
-                className={`inline-flex items-center justify-center gap-1 rounded-xl py-2.5 font-semibold transition disabled:opacity-50 sm:py-2 ${mode === "student" ? "bg-white text-blue-700 shadow-xs" : "text-slate-500 hover:text-slate-700"}`}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 font-semibold transition disabled:opacity-50 sm:py-2 ${mode === "student" ? "bg-white text-blue-700 shadow-xs" : "text-slate-500 hover:text-slate-700"}`}
               >
-                <GraduationCap className="h-3.5 w-3.5 shrink-0" /> นักเรียน
+                <GraduationCap className="h-3.5 w-3.5" /> นักเรียน
               </button>
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => { setMode("login"); setPinStep("enter"); setPendingPin(""); setRegisterName(""); }}
-                className={`inline-flex items-center justify-center gap-1 rounded-xl py-2.5 font-semibold transition disabled:opacity-50 sm:py-2 ${mode === "login" ? "bg-white text-blue-700 shadow-xs" : "text-slate-500 hover:text-slate-700"}`}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 font-semibold transition disabled:opacity-50 sm:py-2 ${mode === "login" ? "bg-white text-blue-700 shadow-xs" : "text-slate-500 hover:text-slate-700"}`}
               >
-                <LogIn className="h-3.5 w-3.5 shrink-0" /> ครู / รร.
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => { setMode("parent"); setPinStep("enter"); setPendingPin(""); setRegisterName(""); }}
-                className={`inline-flex items-center justify-center gap-1 rounded-xl py-2.5 font-semibold transition disabled:opacity-50 sm:py-2 ${mode === "parent" ? "bg-white text-teal-700 shadow-xs" : "text-slate-500 hover:text-slate-700"}`}
-              >
-                <HeartHandshake className="h-3.5 w-3.5 shrink-0" /> ผู้ปกครอง
+                <LogIn className="h-3.5 w-3.5" /> ครู / ผู้ดูแล รร.
               </button>
             </div>
 
@@ -392,134 +340,6 @@ export default function LoginPage() {
                       className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-40"
                     >
                       {busy ? "กำลังสร้างบัญชี…" : "สร้างบัญชีและเข้าสู่ระบบ"}
-                    </button>
-                  </form>
-                )}
-              </div>
-            ) : mode === "parent" ? (
-              <div className="space-y-3">
-                <div className="grid grid-cols-2 gap-1 rounded-xl bg-teal-50/80 p-1 text-[11px]">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => setParentSubMode("signin")}
-                    className={`rounded-lg py-1.5 font-bold transition ${parentSubMode === "signin" ? "bg-white text-teal-700 shadow-xs" : "text-slate-500 hover:text-teal-700"}`}
-                  >
-                    เข้าสู่ระบบผู้ปกครอง
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => setParentSubMode("register")}
-                    className={`rounded-lg py-1.5 font-bold transition ${parentSubMode === "register" ? "bg-white text-teal-700 shadow-xs" : "text-slate-500 hover:text-teal-700"}`}
-                  >
-                    ลงทะเบียนด้วยรหัสเชิญ
-                  </button>
-                </div>
-
-                {parentSubMode === "signin" ? (
-                  <form onSubmit={(e) => void handleStaffLogin(e)} className="space-y-3">
-                    <label className="block text-xs font-semibold text-slate-700">
-                      ชื่อผู้ใช้ (Username)
-                      <input
-                        required
-                        value={username}
-                        onChange={(e) => setUsername(e.target.value)}
-                        placeholder="เช่น parent_somsri"
-                        className="mt-1 w-full rounded-2xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-base outline-none focus:border-teal-500 focus:bg-white sm:text-sm"
-                      />
-                    </label>
-                    <label className="block text-xs font-semibold text-slate-700">
-                      รหัสผ่าน
-                      <input
-                        required
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="กรอกรหัสผ่านของคุณ"
-                        className="mt-1 w-full rounded-2xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-base outline-none focus:border-teal-500 focus:bg-white sm:text-sm"
-                      />
-                    </label>
-                    <p className="text-[11px] leading-5 text-slate-500">
-                      ยังไม่มีบัญชีผู้ปกครอง? กดแท็บ “ลงทะเบียนด้วยรหัสเชิญ” แล้วกรอกรหัส LZP-XXXXXX จากบุตรหลาน
-                    </p>
-                    <button
-                      type="submit"
-                      disabled={busy}
-                      className="w-full rounded-2xl bg-teal-600 px-4 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-teal-700 disabled:opacity-50"
-                    >
-                      {busy ? "กำลังตรวจสอบ…" : "เข้าสู่ระบบผู้ปกครอง"}
-                    </button>
-                  </form>
-                ) : (
-                  <form onSubmit={(e) => void handleParentRegister(e)} className="space-y-2.5">
-                    <label className="block text-xs font-semibold text-slate-700">
-                      รหัสเชิญจากนักเรียน (Invite Code)
-                      <input
-                        required
-                        value={parentInviteCode}
-                        onChange={(e) => setParentInviteCode(e.target.value.toUpperCase())}
-                        placeholder="LZP-XXXXXX"
-                        maxLength={16}
-                        className="mt-1 w-full rounded-2xl border border-teal-200 bg-teal-50/40 px-3.5 py-2 font-mono text-sm font-bold uppercase tracking-wider outline-none focus:border-teal-500 focus:bg-white"
-                      />
-                    </label>
-                    <label className="block text-xs font-semibold text-slate-700">
-                      ชื่อผู้ปกครองที่แสดง
-                      <input
-                        required
-                        value={parentDisplayName}
-                        onChange={(e) => setParentDisplayName(e.target.value)}
-                        placeholder="เช่น คุณแม่สมศรี"
-                        maxLength={120}
-                        className="mt-1 w-full rounded-2xl border border-slate-200 bg-slate-50/60 px-3.5 py-2 text-sm outline-none focus:border-teal-500 focus:bg-white"
-                      />
-                    </label>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <label className="block text-xs font-semibold text-slate-700">
-                        ชื่อผู้ใช้ (Username)
-                        <input
-                          required
-                          value={parentUsername}
-                          onChange={(e) => setParentUsername(e.target.value)}
-                          placeholder="parent_somsri"
-                          className="mt-1 w-full rounded-2xl border border-slate-200 bg-slate-50/60 px-3 py-2 text-sm outline-none focus:border-teal-500 focus:bg-white"
-                        />
-                      </label>
-                      <label className="block text-xs font-semibold text-slate-700">
-                        รหัสผ่าน
-                        <input
-                          required
-                          type="password"
-                          minLength={6}
-                          value={parentPassword}
-                          onChange={(e) => setParentPassword(e.target.value)}
-                          placeholder="อย่างน้อย 6 ตัวอักษร"
-                          className="mt-1 w-full rounded-2xl border border-slate-200 bg-slate-50/60 px-3 py-2 text-sm outline-none focus:border-teal-500 focus:bg-white"
-                        />
-                      </label>
-                    </div>
-                    <label className="flex items-start gap-2 rounded-xl border border-teal-200 bg-teal-50/60 p-2.5 text-[11px] leading-4 text-slate-700">
-                      <input
-                        type="checkbox"
-                        checked={parentPdpaConsent}
-                        onChange={(e) => setParentPdpaConsent(e.target.checked)}
-                        className="mt-0.5 h-4 w-4 shrink-0 accent-teal-600"
-                      />
-                      <span>
-                        ยินยอมตาม{" "}
-                        <button type="button" onClick={openPrivacyPolicyModal} className="font-bold text-teal-700 underline">
-                          นโยบาย PDPA
-                        </button>{" "}
-                        — ผู้ปกครองดูได้เฉพาะผลสรุปพัฒนาการและคะแนนงาน ไม่สามารถเปิดดูแชตส่วนตัวของนักเรียนได้
-                      </span>
-                    </label>
-                    <button
-                      type="submit"
-                      disabled={busy || !parentPdpaConsent || !parentInviteCode.trim() || !parentUsername.trim() || !parentDisplayName.trim() || parentPassword.length < 6}
-                      className="w-full rounded-2xl bg-teal-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-teal-700 disabled:opacity-45"
-                    >
-                      {busy ? "กำลังลงทะเบียน…" : "ลงทะเบียนและเชื่อมบัญชีผู้ปกครอง"}
                     </button>
                   </form>
                 )}

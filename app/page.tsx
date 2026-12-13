@@ -5,8 +5,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft, ArrowUp, Award, BookOpen, Camera, Check, CheckCheck, ClipboardList, Clock3, Compass, Cookie, Copy, Download, Flame, GraduationCap, Heart, HeartHandshake, HelpCircle, History, Image as ImageIcon, KeyRound, Lock, LockOpen, LogIn, LogOut,
-  Menu, MessageSquarePlus, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Paperclip, Plus, QrCode, RefreshCw, School, Send, ShieldAlert, ShieldCheck, Sparkles, Square, Swords, ThumbsDown, ThumbsUp, Trash2, Trophy, Undo2, UploadCloud, UserRound, FileText,
+  ArrowLeft, ArrowUp, Award, BookOpen, Camera, Check, CheckCheck, ClipboardList, Clock3, Compass, Cookie, Copy, Download, Flame, GraduationCap, Heart, HelpCircle, History, Image as ImageIcon, KeyRound, Lock, LockOpen, LogIn, LogOut,
+  Menu, MessageSquarePlus, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Paperclip, Plus, QrCode, RefreshCw, School, Send, ShieldAlert, Sparkles, Square, Swords, ThumbsDown, ThumbsUp, Trash2, Trophy, Undo2, UploadCloud, UserRound, FileText,
   MessageCircle, Volume2, VolumeX, X, UserRoundCog,
 } from "lucide-react";
 import { apiErrorMessage, readJsonSafe } from "@/lib/apiError";
@@ -970,15 +970,6 @@ export default function ChatPage() {
   const [isAssignmentsDrawerOpen, setIsAssignmentsDrawerOpen] = useState(false);
   const [pendingAssignmentCount, setPendingAssignmentCount] = useState(0);
   const [quotaStatus, setQuotaStatus] = useState<QuotaStatusData | null>(null);
-  const [isParentLinkModalOpen, setIsParentLinkModalOpen] = useState(false);
-  const [parentLinkData, setParentLinkData] = useState<{
-    inviteCode: string;
-    linkedParents: Array<{ linkId: number; parentName: string; linkedAt?: string; parentPremiumActive?: boolean }>;
-    pdpaNotice?: string;
-  } | null>(null);
-  const [parentLinkBusy, setParentLinkBusy] = useState(false);
-  const [revokingLinkId, setRevokingLinkId] = useState<number | null>(null);
-  const [copiedInviteCode, setCopiedInviteCode] = useState(false);
   const [bossBattle, setBossBattle] = useState<{ active: boolean; hp: number; maxHp: number; round: number; hitShake: boolean }>({
     active: false,
     hp: 3,
@@ -1171,9 +1162,6 @@ export default function ChatPage() {
         };
         setStudentProfile(synced);
         setProfileDraft(synced);
-        if (me.role === "PARENT") {
-          router.replace("/parent");
-        }
       } catch {
         // ignore
       } finally {
@@ -1584,70 +1572,6 @@ export default function ChatPage() {
       }
     }
   }, [authUserId, authUserRole]);
-
-  const openParentLinkModal = async () => {
-    setIsParentLinkModalOpen(true);
-    setParentLinkBusy(true);
-    try {
-      const res = await authFetch(`${API_URL}/student/parent-link`);
-      if (res.ok) {
-        const data = await readJsonSafe<{
-          inviteCode?: string;
-          linkedParents?: Array<{ linkId: number; parentName: string; linkedAt?: string; parentPremiumActive?: boolean }>;
-          pdpaNotice?: string;
-        }>(res);
-        setParentLinkData({
-          inviteCode: data.inviteCode || "",
-          linkedParents: Array.isArray(data.linkedParents) ? data.linkedParents : [],
-          pdpaNotice: data.pdpaNotice,
-        });
-      }
-    } catch (cause) {
-      setError(apiErrorMessage(cause, "โหลดข้อมูลเชื่อมผู้ปกครองไม่สำเร็จ", API_URL));
-    } finally {
-      setParentLinkBusy(false);
-    }
-  };
-
-  const generateParentInviteCode = async () => {
-    if (parentLinkBusy) return;
-    setParentLinkBusy(true);
-    try {
-      const res = await authFetch(`${API_URL}/student/parent-link/generate`, { method: "POST" });
-      const data = await readJsonSafe<{ inviteCode?: string; pdpaNotice?: string; message?: string }>(res);
-      if (!res.ok) throw new Error(data.message || "สร้างรหัสเชิญไม่สำเร็จ");
-      setParentLinkData((prev) => ({
-        inviteCode: data.inviteCode || "",
-        linkedParents: prev?.linkedParents ?? [],
-        pdpaNotice: data.pdpaNotice || prev?.pdpaNotice,
-      }));
-    } catch (cause) {
-      setError(apiErrorMessage(cause, "สร้างรหัสเชิญไม่สำเร็จ", API_URL));
-    } finally {
-      setParentLinkBusy(false);
-    }
-  };
-
-  const revokeParentLinkById = async (linkId: number) => {
-    if (revokingLinkId === linkId) return;
-    setRevokingLinkId(linkId);
-    try {
-      const res = await authFetch(`${API_URL}/student/parent-link/${linkId}`, { method: "DELETE" });
-      if (!res.ok) {
-        const err = await readJsonSafe<{ message?: string }>(res);
-        throw new Error(err.message || "ยกเลิกสิทธิ์ผู้ปกครองไม่สำเร็จ");
-      }
-      setParentLinkData((prev) => (prev ? {
-        ...prev,
-        linkedParents: prev.linkedParents.filter((item) => item.linkId !== linkId),
-      } : prev));
-      feedback.success("ยกเลิกการเชื่อมบัญชีผู้ปกครองเรียบร้อยแล้ว");
-    } catch (cause) {
-      setError(apiErrorMessage(cause, "ยกเลิกสิทธิ์ผู้ปกครองไม่สำเร็จ", API_URL));
-    } finally {
-      setRevokingLinkId(null);
-    }
-  };
 
   useEffect(() => {
     if (!authUserId || !classroomId) return;
@@ -3793,19 +3717,6 @@ export default function ChatPage() {
               ) : null}
             </button>
           )}
-          {authUser?.role === "STUDENT" && (
-            <button
-              type="button"
-              onClick={() => {
-                void openParentLinkModal();
-                setIsSidebarOpen(false);
-              }}
-              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-white hover:text-teal-700"
-            >
-              <HeartHandshake className="h-4 w-4 text-teal-600" />
-              เชื่อมบัญชีผู้ปกครอง (PDPA)
-            </button>
-          )}
           {authUser && (
             <button
               type="button"
@@ -4991,7 +4902,7 @@ export default function ChatPage() {
             onChange={handleSelectPhoto}
           />
 
-          {canChat && !activeArchive && quotaStatus && (quotaStatus.warning80 || quotaStatus.bonusLockedByReserve || quotaStatus.reviewModeOnly || quotaStatus.hasParentPremium) && (
+          {canChat && !activeArchive && quotaStatus && (quotaStatus.warning80 || quotaStatus.bonusLockedByReserve || quotaStatus.reviewModeOnly) && (
             <div className="mx-auto mb-2 max-w-3xl">
               <QuotaStatusBanner quota={quotaStatus} compact />
             </div>
@@ -5491,130 +5402,6 @@ export default function ChatPage() {
             );
           }}
         />
-      )}
-
-      {isParentLinkModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="parent-link-modal-title"
-          className="animate-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
-          onMouseDown={(e) => { if (e.target === e.currentTarget) setIsParentLinkModalOpen(false); }}
-        >
-          <div className="animate-modal-pop max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-slate-200 bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl sm:pb-0">
-            <div className="flex items-center justify-between border-b border-slate-100 bg-teal-50/70 px-5 py-4">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-teal-600 text-white">
-                  <HeartHandshake className="h-4 w-4" />
-                </span>
-                <div>
-                  <h2 id="parent-link-modal-title" className="text-sm font-extrabold text-slate-900">
-                    เชื่อมบัญชีผู้ปกครอง (PDPA)
-                  </h2>
-                  <p className="text-[11px] text-slate-500">
-                    แชร์รหัสเชิญให้ผู้ปกครองติดตามพัฒนาการและคะแนนงาน
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsParentLinkModalOpen(false)}
-                className="rounded-xl p-1.5 text-slate-400 hover:bg-white hover:text-slate-700"
-                aria-label="ปิด"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="space-y-4 p-5 text-xs">
-              <div className="rounded-2xl border border-teal-200 bg-teal-50/60 p-3 text-[11px] leading-5 text-teal-900">
-                <p className="flex items-center gap-1.5 font-bold">
-                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-teal-600" />
-                  การคุ้มครองความเป็นส่วนตัวตาม พ.ร.บ. PDPA
-                </p>
-                <p className="mt-1">
-                  {parentLinkData?.pdpaNotice || "ผู้ปกครองจะเห็นเฉพาะความคืบหน้า คะแนนงาน และโควตาเรียน ไม่สามารถเปิดดูประวัติแชตส่วนตัวกับพี่ LZ หรือครูได้"}
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
-                <p className="font-bold text-slate-700">รหัสเชิญผู้ปกครอง (Invite Code)</p>
-                {parentLinkData?.inviteCode ? (
-                  <div className="mt-2 flex items-center gap-2">
-                    <span className="flex-1 rounded-xl border border-teal-200 bg-white px-3 py-2 text-center font-mono text-base font-extrabold tracking-widest text-teal-800">
-                      {parentLinkData.inviteCode}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void navigator.clipboard?.writeText(parentLinkData.inviteCode).then(() => {
-                          setCopiedInviteCode(true);
-                          window.setTimeout(() => setCopiedInviteCode(false), 2000);
-                        }).catch(() => undefined);
-                      }}
-                      className="inline-flex items-center gap-1 rounded-xl bg-teal-600 px-3 py-2 text-xs font-bold text-white hover:bg-teal-700"
-                    >
-                      {copiedInviteCode ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                      {copiedInviteCode ? "คัดลอกแล้ว" : "คัดลอก"}
-                    </button>
-                  </div>
-                ) : (
-                  <p className="mt-1 text-slate-500">ยังไม่มีรหัสเชิญที่รอใช้งาน กดสร้างรหัสเชิญใหม่ได้ทันที</p>
-                )}
-                <button
-                  type="button"
-                  disabled={parentLinkBusy}
-                  onClick={() => void generateParentInviteCode()}
-                  className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-teal-300 bg-white px-3 py-2 text-xs font-bold text-teal-800 hover:bg-teal-50 disabled:opacity-50"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${parentLinkBusy ? "animate-spin" : ""}`} />
-                  {parentLinkData?.inviteCode ? "รีเฟรช / สร้างรหัสเชิญ" : "สร้างรหัสเชิญ LZP-XXXXXX"}
-                </button>
-              </div>
-
-              <div>
-                <p className="mb-2 font-bold text-slate-700">
-                  ผู้ปกครองที่เชื่อมต่ออยู่ ({parentLinkData?.linkedParents.length ?? 0})
-                </p>
-                {!parentLinkData || parentLinkData.linkedParents.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-slate-200 px-3 py-4 text-center text-slate-400">
-                    ยังไม่มีบัญชีผู้ปกครองเชื่อมต่อ
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {parentLinkData.linkedParents.map((item) => (
-                      <div key={item.linkId} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="truncate font-bold text-slate-800">{item.parentName}</span>
-                            {item.parentPremiumActive && (
-                              <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800">
-                                Premium +30
-                              </span>
-                            )}
-                          </div>
-                          {item.linkedAt && (
-                            <p className="text-[10px] text-slate-400">
-                              เชื่อมเมื่อ {new Date(item.linkedAt).toLocaleDateString("th-TH")}
-                            </p>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          disabled={revokingLinkId === item.linkId}
-                          onClick={() => void revokeParentLinkById(item.linkId)}
-                          className="shrink-0 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-45"
-                        >
-                          {revokingLinkId === item.linkId ? "กำลังยกเลิก…" : "ยกเลิกสิทธิ์"}
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
       )}
 
       {isMasteryCelebrationOpen && (

@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, BookOpen, Crown, Lock, ShieldCheck } from "lucide-react";
+import { AlertTriangle, BookOpen, Lock, ShieldCheck } from "lucide-react";
 
 export interface QuotaStatusData {
   usageDate: string;
@@ -8,7 +8,6 @@ export interface QuotaStatusData {
   studentUsed: number;
   studentLimit: number;
   studentExtraApproved: number;
-  parentPremiumQuota: number;
   studentPercent: number;
   classroomUsed: number;
   classroomLimit: number;
@@ -16,7 +15,6 @@ export interface QuotaStatusData {
   warning80: boolean;
   bonusLockedByReserve: boolean;
   reviewModeOnly: boolean;
-  hasParentPremium: boolean;
   notice: string;
 }
 
@@ -68,13 +66,6 @@ export function QuotaStatusBanner({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {quota.hasParentPremium && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800">
-              <Crown className="h-3 w-3 shrink-0 text-indigo-600" />
-              Parent Premium
-              {quota.parentPremiumQuota > 0 ? ` +${quota.parentPremiumQuota}` : ""}
-            </span>
-          )}
           {quota.bonusLockedByReserve && !quota.reviewModeOnly && (
             <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
               <Lock className="h-3 w-3 shrink-0" />
