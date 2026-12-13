@@ -1,6 +1,7 @@
 "use client";
 
 import { ChangeEvent, DragEvent, FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -174,6 +175,15 @@ function getDueBadge(dueAt?: string | null, isClosed = false): { label: string; 
 function studentInitials(name: string): string {
   const clean = name.trim();
   return clean ? clean.slice(0, 2) : "นร";
+}
+
+function escapeCsvCell(value: string | number | null | undefined): string {
+  const raw = value === null || value === undefined ? "" : String(value);
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  if (/[",\r\n]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  return safe;
 }
 
 export function TeacherAssignmentsTab({
@@ -726,6 +736,56 @@ export function TeacherAssignmentsTab({
     }
   };
 
+  const handleExportScoresCsv = () => {
+    if (!selectedAssignment) return;
+    const headers = ["ชื่อนักเรียน", "สถานะ", "คะแนน", "คะแนนเต็ม", "ส่งเมื่อ", "ความเห็นครู"];
+    const maxScoreVal = selectedAssignment.maxScore;
+    const rows: string[][] = [];
+
+    for (const sub of submissions) {
+      const statusLabel =
+        sub.status === "GRADED" ? "ตรวจแล้ว" : sub.status === "LATE" ? "ส่งช้า" : "รอตรวจ";
+      rows.push([
+        sub.studentName || "",
+        statusLabel,
+        sub.score !== null && sub.score !== undefined ? String(sub.score) : "",
+        String(maxScoreVal),
+        sub.submittedAt ? formatDateTimeTh(sub.submittedAt) : "",
+        sub.teacherFeedback || "",
+      ]);
+    }
+
+    for (const missing of missingStudents) {
+      rows.push([
+        missing.studentName || "",
+        "ยังไม่ส่ง",
+        "",
+        String(maxScoreVal),
+        "",
+        "",
+      ]);
+    }
+
+    const csvLines = [
+      headers.map(escapeCsvCell).join(","),
+      ...rows.map((row) => row.map(escapeCsvCell).join(",")),
+    ];
+    const bom = "\uFEFF";
+    const blob = new Blob([bom + csvLines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const safeTitle = (selectedAssignment.title || `assignment-${selectedAssignment.id}`)
+      .replace(/[\\/:*?"<>|]+/g, "_")
+      .trim();
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `${safeTitle || `assignment-${selectedAssignment.id}`}-scores.csv`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    feedback.success("ส่งออกไฟล์คะแนน CSV เรียบร้อยแล้ว");
+  };
+
   // Grading workspace derived slices (also needed by preview effect below)
   const pendingSubs = submissions.filter((s) => s.status !== "GRADED");
   const gradedSubs = submissions.filter((s) => s.status === "GRADED");
@@ -1121,7 +1181,14 @@ export function TeacherAssignmentsTab({
                 </div>
 
                 {selectedAssignment && (
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={handleExportScoresCsv}
+                      className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                    >
+                      <Download className="h-3.5 w-3.5" /> Export คะแนน CSV
+                    </button>
                     <button
                       type="button"
                       onClick={() => openEditForm(selectedAssignment)}
@@ -1600,363 +1667,368 @@ export function TeacherAssignmentsTab({
       )}
 
       {/* ==================== CREATE / EDIT ASSIGNMENT STUDIO MODAL (UPLOAD-FIRST + AI ANALYZER) ==================== */}
-      {showForm && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="assignment-form-title"
-          className="animate-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-0 backdrop-blur-xs sm:items-center sm:p-4"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) {
-              setShowForm(false);
-              resetForm();
-            }
-          }}
-        >
-          <form
-            onSubmit={handleSubmitForm}
-            className="animate-modal-pop flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl sm:rounded-3xl"
-          >
-            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 py-4">
-              <div>
-                <h3 id="assignment-form-title" className="text-base font-extrabold text-slate-900">
-                  {editingId ? "แก้ไขใบงานที่มอบหมาย" : "สร้างใบงานใหม่"}
-                </h3>
-                <p className="text-[11px] text-slate-500">
-                  อัปโหลดไฟล์ใบงานให้ AI ช่วยสรุปคำชี้แจงและโจทย์ หรือพิมพ์กำหนดเองได้ทันที
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowForm(false);
-                  resetForm();
+      {showForm && typeof document !== "undefined"
+        ? createPortal(
+            (
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="assignment-form-title"
+                className="animate-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+                onMouseDown={(e) => {
+                  if (e.target === e.currentTarget) {
+                    setShowForm(false);
+                    resetForm();
+                  }
                 }}
-                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                aria-label="ปิด"
               >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
-              {/* SPOTLIGHT 1: WORKSHEET FILE UPLOAD + AI ANALYZER */}
-              <div className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/70 via-white to-violet-50/70 p-4">
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="flex items-center gap-1.5 text-xs font-extrabold text-indigo-950">
-                      <Wand2 className="h-4 w-4 text-indigo-600" />
-                      ไฟล์ใบงานจากครู &amp; ผู้ช่วย AI วิเคราะห์โจทย์
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      รองรับ PDF, รูปภาพใบงาน (JPG/PNG/WebP), Word (.docx), PowerPoint (.pptx) ≤ 15 MB
-                    </p>
-                  </div>
-                </div>
-
-                {existingAttachmentName && !removeExistingAttachment && !attachmentFile && (
-                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs text-blue-950">
-                    <span className="flex min-w-0 items-center gap-1.5 font-semibold">
-                      <FileText className="h-4 w-4 shrink-0 text-blue-600" />
-                      <span className="truncate">ไฟล์ปัจจุบัน: {existingAttachmentName}</span>
-                    </span>
+                <form
+                  onSubmit={handleSubmitForm}
+                  className="animate-modal-pop flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl sm:rounded-3xl"
+                >
+                  <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 py-4">
+                    <div>
+                      <h3 id="assignment-form-title" className="text-base font-extrabold text-slate-900">
+                        {editingId ? "แก้ไขใบงานที่มอบหมาย" : "สร้างใบงานใหม่"}
+                      </h3>
+                      <p className="text-[11px] text-slate-500">
+                        อัปโหลดไฟล์ใบงานให้ AI ช่วยสรุปคำชี้แจงและโจทย์ หรือพิมพ์กำหนดเองได้ทันที
+                      </p>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => setRemoveExistingAttachment(true)}
-                      className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50"
+                      onClick={() => {
+                        setShowForm(false);
+                        resetForm();
+                      }}
+                      className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                      aria-label="ปิด"
                     >
-                      ลบไฟล์เดิม
+                      <X className="h-4 w-4" />
                     </button>
                   </div>
-                )}
 
-                {!attachmentFile ? (
-                  <label
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setIsDragOver(true);
-                    }}
-                    onDragLeave={() => setIsDragOver(false)}
-                    onDrop={handleDropFile}
-                    className={`flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-4 text-center transition ${
-                      isDragOver
-                        ? "border-indigo-500 bg-indigo-100/60"
-                        : "border-indigo-200 bg-white/90 hover:border-indigo-400"
-                    }`}
-                  >
-                    <UploadCloud className="h-6 w-6 text-indigo-600" />
-                    <span className="mt-1 text-xs font-bold text-slate-800">
-                      {existingAttachmentName && !removeExistingAttachment
-                        ? "ลากไฟล์ใหม่มาวางเพื่อเปลี่ยนไฟล์ใบงาน หรือคลิกเลือกไฟล์"
-                        : "ลากไฟล์ใบงานมาวางที่นี่ หรือคลิกเลือกไฟล์"}
-                    </span>
-                    <span className="mt-0.5 text-[10px] text-slate-500">
-                      นักเรียนจะเปิดดูพรีวิวใบงานได้ทันทีไม่ต้องดาวน์โหลด
-                    </span>
-                    <input type="file" onChange={handleFileChange} className="hidden" />
-                  </label>
-                ) : (
-                  <div className="space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-white p-2.5">
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        {attachmentPreviewUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={attachmentPreviewUrl}
-                            alt={attachmentFile.name}
-                            className="h-12 w-12 shrink-0 rounded-lg border border-slate-200 object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-                            {attachmentFile.type.startsWith("image/") ? (
-                              <FileImage className="h-5 w-5" />
-                            ) : (
-                              <FileText className="h-5 w-5" />
-                            )}
-                          </div>
-                        )}
-                        <div className="min-w-0">
-                          <p className="truncate text-xs font-bold text-slate-900">{attachmentFile.name}</p>
-                          <p className="text-[10px] text-slate-500">
-                            {(attachmentFile.size / (1024 * 1024)).toFixed(2)} MB
+                  <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+                    {/* SPOTLIGHT 1: WORKSHEET FILE UPLOAD + AI ANALYZER */}
+                    <div className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/70 via-white to-violet-50/70 p-4">
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="flex items-center gap-1.5 text-xs font-extrabold text-indigo-950">
+                            <Wand2 className="h-4 w-4 text-indigo-600" />
+                            ไฟล์ใบงานจากครู &amp; ผู้ช่วย AI วิเคราะห์โจทย์
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            รองรับ PDF, รูปภาพใบงาน (JPG/PNG/WebP), Word (.docx), PowerPoint (.pptx) ≤ 15 MB
                           </p>
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <button
-                          type="button"
-                          disabled={analyzingFile}
-                          onClick={() => void handleAnalyzeWorksheet()}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-50"
-                        >
-                          {analyzingFile ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <Sparkles className="h-3.5 w-3.5" />
-                          )}
-                          {analyzingFile ? "กำลังวิเคราะห์ใบงาน…" : "ให้ AI วิเคราะห์ไฟล์ใบงาน"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAttachmentFile(null);
-                            setAnalysisSummary(null);
+                      {existingAttachmentName && !removeExistingAttachment && !attachmentFile && (
+                        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs text-blue-950">
+                          <span className="flex min-w-0 items-center gap-1.5 font-semibold">
+                            <FileText className="h-4 w-4 shrink-0 text-blue-600" />
+                            <span className="truncate">ไฟล์ปัจจุบัน: {existingAttachmentName}</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setRemoveExistingAttachment(true)}
+                            className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50"
+                          >
+                            ลบไฟล์เดิม
+                          </button>
+                        </div>
+                      )}
+
+                      {!attachmentFile ? (
+                        <label
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            setIsDragOver(true);
                           }}
-                          className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 hover:bg-slate-100"
-                          aria-label="ลบไฟล์ที่เลือก"
+                          onDragLeave={() => setIsDragOver(false)}
+                          onDrop={handleDropFile}
+                          className={`flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-4 text-center transition ${
+                            isDragOver
+                              ? "border-indigo-500 bg-indigo-100/60"
+                              : "border-indigo-200 bg-white/90 hover:border-indigo-400"
+                          }`}
                         >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
+                          <UploadCloud className="h-6 w-6 text-indigo-600" />
+                          <span className="mt-1 text-xs font-bold text-slate-800">
+                            {existingAttachmentName && !removeExistingAttachment
+                              ? "ลากไฟล์ใหม่มาวางเพื่อเปลี่ยนไฟล์ใบงาน หรือคลิกเลือกไฟล์"
+                              : "ลากไฟล์ใบงานมาวางที่นี่ หรือคลิกเลือกไฟล์"}
+                          </span>
+                          <span className="mt-0.5 text-[10px] text-slate-500">
+                            นักเรียนจะเปิดดูพรีวิวใบงานได้ทันทีไม่ต้องดาวน์โหลด
+                          </span>
+                          <input type="file" onChange={handleFileChange} className="hidden" />
+                        </label>
+                      ) : (
+                        <div className="space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-white p-2.5">
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              {attachmentPreviewUrl ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={attachmentPreviewUrl}
+                                  alt={attachmentFile.name}
+                                  className="h-12 w-12 shrink-0 rounded-lg border border-slate-200 object-cover"
+                                />
+                              ) : (
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                                  {attachmentFile.type.startsWith("image/") ? (
+                                    <FileImage className="h-5 w-5" />
+                                  ) : (
+                                    <FileText className="h-5 w-5" />
+                                  )}
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-bold text-slate-900">{attachmentFile.name}</p>
+                                <p className="text-[10px] text-slate-500">
+                                  {(attachmentFile.size / (1024 * 1024)).toFixed(2)} MB
+                                </p>
+                              </div>
+                            </div>
 
-                    {analysisSummary && (
-                      <div className="rounded-xl border border-violet-200 bg-violet-50/70 p-3 text-[11px] text-violet-950">
-                        <p className="font-bold text-violet-900">
-                          {analysisSummary.analyzedByAi
-                            ? "✓ AI วิเคราะห์คำชี้แจงและโจทย์เติมลงฟอร์มให้แล้ว (ตรวจแก้เพิ่มเติมด้านล่างได้)"
-                            : "✓ สกัดข้อความจากไฟล์เติมลงฟอร์มแล้ว"}
-                        </p>
-                        {analysisSummary.keyQuestions.length > 0 && (
-                          <div className="mt-1.5 flex flex-wrap gap-1">
-                            {analysisSummary.keyQuestions.map((q, qIdx) => (
-                              <span
-                                key={qIdx}
-                                className="rounded-full border border-violet-200 bg-white px-2.5 py-0.5 text-[10px] font-semibold text-violet-800"
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={analyzingFile}
+                                onClick={() => void handleAnalyzeWorksheet()}
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-50"
                               >
-                                ข้อ {qIdx + 1}: {q}
-                              </span>
-                            ))}
+                                {analyzingFile ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <Sparkles className="h-3.5 w-3.5" />
+                                )}
+                                {analyzingFile ? "กำลังวิเคราะห์ใบงาน…" : "ให้ AI วิเคราะห์ไฟล์ใบงาน"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAttachmentFile(null);
+                                  setAnalysisSummary(null);
+                                }}
+                                className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 hover:bg-slate-100"
+                                aria-label="ลบไฟล์ที่เลือก"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
                           </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
 
-              {/* 2. Title */}
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">ชื่องาน *</label>
-                <input
-                  type="text"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  maxLength={200}
-                  required
-                  placeholder="เช่น ใบงานที่ 1 เรื่องอัลกอริทึมและผังงาน"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-teal-500"
-                />
-              </div>
-
-              {/* 3. Description */}
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">
-                  คำชี้แจง / รายละเอียดโจทย์
-                </label>
-                <textarea
-                  rows={4}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="อธิบายสิ่งที่นักเรียนต้องทำและส่ง (AI จะช่วยสรุปให้อัตโนมัติเมื่อกดวิเคราะห์ไฟล์ใบงาน)"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs leading-5 text-slate-900 outline-none focus:border-teal-500"
-                />
-              </div>
-
-              {/* 4. Max Score & Due Date */}
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700">คะแนนเต็ม *</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={1000}
-                    value={maxScore}
-                    onChange={(e) => setMaxScore(e.target.value)}
-                    required
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-teal-500"
-                  />
-                  <div className="mt-1.5 flex flex-wrap gap-1">
-                    {SCORE_PRESETS.map((preset) => (
-                      <button
-                        key={preset}
-                        type="button"
-                        onClick={() => setMaxScore(String(preset))}
-                        className={`rounded-lg border px-2 py-0.5 text-[10px] font-bold transition ${
-                          maxScore === String(preset)
-                            ? "border-teal-400 bg-teal-50 text-teal-800"
-                            : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
-                        }`}
-                      >
-                        {preset}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700">กำหนดส่ง (วัน-เวลา)</label>
-                  <input
-                    type="datetime-local"
-                    value={dueAt}
-                    onChange={(e) => setDueAt(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-teal-500"
-                  />
-                  <div className="mt-1.5 flex flex-wrap gap-1">
-                    {[
-                      { label: "พรุ่งนี้ 23:59", days: 1 },
-                      { label: "+3 วัน", days: 3 },
-                      { label: "+7 วัน", days: 7 },
-                    ].map((opt) => (
-                      <button
-                        key={opt.label}
-                        type="button"
-                        onClick={() => setDueAt(toLocalPresetInput(opt.days))}
-                        className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold text-slate-600 hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800"
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                    {dueAt && (
-                      <button
-                        type="button"
-                        onClick={() => setDueAt("")}
-                        className="rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold text-slate-500 hover:bg-slate-100"
-                      >
-                        ไม่กำหนด
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* 5. Rubric */}
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">เกณฑ์การให้คะแนน (Rubric)</label>
-                <textarea
-                  rows={2}
-                  value={rubric}
-                  onChange={(e) => setRubric(e.target.value)}
-                  placeholder="เช่น ความถูกต้อง 60%, แสดงวิธีคิดครบถ้วน 40%"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-900 outline-none focus:border-teal-500"
-                />
-              </div>
-
-              {/* Collapsible Advanced Options */}
-              <div className="rounded-2xl border border-slate-200 bg-slate-50/70">
-                <button
-                  type="button"
-                  onClick={() => setShowAdvanced((v) => !v)}
-                  className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-bold text-slate-700 hover:text-teal-700"
-                >
-                  <span>ตั้งค่าเพิ่มเติม (ประเภทไฟล์ที่รับส่งงาน &amp; ลิงก์ภายนอก)</span>
-                  {showAdvanced ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                </button>
-
-                {showAdvanced && (
-                  <div className="space-y-3 border-t border-slate-200/80 px-4 py-3">
-                    <div>
-                      <span className="mb-1.5 block text-xs font-bold text-slate-700">ประเภทไฟล์/ลิงก์ที่รับจากนักเรียน</span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {FILE_TYPE_OPTIONS.map((type) => {
-                          const active = allowedTypes.includes(type);
-                          return (
-                            <button
-                              key={type}
-                              type="button"
-                              onClick={() => toggleAllowedType(type)}
-                              className={`rounded-xl border px-3 py-1 text-[11px] font-bold transition ${
-                                active
-                                  ? "border-teal-300 bg-teal-50 text-teal-800"
-                                  : "border-slate-200 bg-white text-slate-500"
-                              }`}
-                            >
-                              {type}
-                            </button>
-                          );
-                        })}
-                      </div>
+                          {analysisSummary && (
+                            <div className="rounded-xl border border-violet-200 bg-violet-50/70 p-3 text-[11px] text-violet-950">
+                              <p className="font-bold text-violet-900">
+                                {analysisSummary.analyzedByAi
+                                  ? "✓ AI วิเคราะห์คำชี้แจงและโจทย์เติมลงฟอร์มให้แล้ว (ตรวจแก้เพิ่มเติมด้านล่างได้)"
+                                  : "✓ สกัดข้อความจากไฟล์เติมลงฟอร์มแล้ว"}
+                              </p>
+                              {analysisSummary.keyQuestions.length > 0 && (
+                                <div className="mt-1.5 flex flex-wrap gap-1">
+                                  {analysisSummary.keyQuestions.map((q, qIdx) => (
+                                    <span
+                                      key={qIdx}
+                                      className="rounded-full border border-violet-200 bg-white px-2.5 py-0.5 text-[10px] font-semibold text-violet-800"
+                                    >
+                                      ข้อ {qIdx + 1}: {q}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
 
+                    {/* 2. Title */}
                     <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-700">ลิงก์เอกสารเสริม (http/https)</label>
+                      <label className="mb-1 block text-xs font-bold text-slate-700">ชื่องาน *</label>
                       <input
-                        type="url"
-                        value={attachmentLinkUrl}
-                        onChange={(e) => setAttachmentLinkUrl(e.target.value)}
-                        placeholder="https://..."
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900"
+                        type="text"
+                        value={title}
+                        onChange={(e) => setTitle(e.target.value)}
+                        maxLength={200}
+                        required
+                        placeholder="เช่น ใบงานที่ 1 เรื่องอัลกอริทึมและผังงาน"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-teal-500"
                       />
                     </div>
-                  </div>
-                )}
-              </div>
-            </div>
 
-            <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-100 px-5 py-3.5 pb-[max(0.9rem,env(safe-area-inset-bottom))]">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowForm(false);
-                  resetForm();
-                }}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
-              >
-                ยกเลิก
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-50"
-              >
-                {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                {editingId ? "บันทึกการแก้ไข" : "ประกาศมอบหมายงาน"}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+                    {/* 3. Description */}
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-slate-700">
+                        คำชี้แจง / รายละเอียดโจทย์
+                      </label>
+                      <textarea
+                        rows={4}
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                        placeholder="อธิบายสิ่งที่นักเรียนต้องทำและส่ง (AI จะช่วยสรุปให้อัตโนมัติเมื่อกดวิเคราะห์ไฟล์ใบงาน)"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs leading-5 text-slate-900 outline-none focus:border-teal-500"
+                      />
+                    </div>
+
+                    {/* 4. Max Score & Due Date */}
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-xs font-bold text-slate-700">คะแนนเต็ม *</label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={1000}
+                          value={maxScore}
+                          onChange={(e) => setMaxScore(e.target.value)}
+                          required
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-teal-500"
+                        />
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          {SCORE_PRESETS.map((preset) => (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => setMaxScore(String(preset))}
+                              className={`rounded-lg border px-2 py-0.5 text-[10px] font-bold transition ${
+                                maxScore === String(preset)
+                                  ? "border-teal-400 bg-teal-50 text-teal-800"
+                                  : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                              }`}
+                            >
+                              {preset}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block text-xs font-bold text-slate-700">กำหนดส่ง (วัน-เวลา)</label>
+                        <input
+                          type="datetime-local"
+                          value={dueAt}
+                          onChange={(e) => setDueAt(e.target.value)}
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-teal-500"
+                        />
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          {[
+                            { label: "พรุ่งนี้ 23:59", days: 1 },
+                            { label: "+3 วัน", days: 3 },
+                            { label: "+7 วัน", days: 7 },
+                          ].map((opt) => (
+                            <button
+                              key={opt.label}
+                              type="button"
+                              onClick={() => setDueAt(toLocalPresetInput(opt.days))}
+                              className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold text-slate-600 hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800"
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                          {dueAt && (
+                            <button
+                              type="button"
+                              onClick={() => setDueAt("")}
+                              className="rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold text-slate-500 hover:bg-slate-100"
+                            >
+                              ไม่กำหนด
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 5. Rubric */}
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-slate-700">เกณฑ์การให้คะแนน (Rubric)</label>
+                      <textarea
+                        rows={2}
+                        value={rubric}
+                        onChange={(e) => setRubric(e.target.value)}
+                        placeholder="เช่น ความถูกต้อง 60%, แสดงวิธีคิดครบถ้วน 40%"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-900 outline-none focus:border-teal-500"
+                      />
+                    </div>
+
+                    {/* Collapsible Advanced Options */}
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70">
+                      <button
+                        type="button"
+                        onClick={() => setShowAdvanced((v) => !v)}
+                        className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-bold text-slate-700 hover:text-teal-700"
+                      >
+                        <span>ตั้งค่าเพิ่มเติม (ประเภทไฟล์ที่รับส่งงาน &amp; ลิงก์ภายนอก)</span>
+                        {showAdvanced ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                      </button>
+
+                      {showAdvanced && (
+                        <div className="space-y-3 border-t border-slate-200/80 px-4 py-3">
+                          <div>
+                            <span className="mb-1.5 block text-xs font-bold text-slate-700">ประเภทไฟล์/ลิงก์ที่รับจากนักเรียน</span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {FILE_TYPE_OPTIONS.map((type) => {
+                                const active = allowedTypes.includes(type);
+                                return (
+                                  <button
+                                    key={type}
+                                    type="button"
+                                    onClick={() => toggleAllowedType(type)}
+                                    className={`rounded-xl border px-3 py-1 text-[11px] font-bold transition ${
+                                      active
+                                        ? "border-teal-300 bg-teal-50 text-teal-800"
+                                        : "border-slate-200 bg-white text-slate-500"
+                                    }`}
+                                  >
+                                    {type}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="mb-1 block text-xs font-bold text-slate-700">ลิงก์เอกสารเสริม (http/https)</label>
+                            <input
+                              type="url"
+                              value={attachmentLinkUrl}
+                              onChange={(e) => setAttachmentLinkUrl(e.target.value)}
+                              placeholder="https://..."
+                              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-100 px-5 py-3.5 pb-[max(0.9rem,env(safe-area-inset-bottom))]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowForm(false);
+                        resetForm();
+                      }}
+                      className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                    >
+                      ยกเลิก
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-50"
+                    >
+                      {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      {editingId ? "บันทึกการแก้ไข" : "ประกาศมอบหมายงาน"}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            ),
+            document.body,
+          )
+        : null}
     </div>
   );
 }

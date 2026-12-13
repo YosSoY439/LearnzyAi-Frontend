@@ -1,6 +1,7 @@
 "use client";
 
 import { ChangeEvent, DragEvent, FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -462,14 +463,16 @@ export function StudentAssignmentsDrawer({
   const hasActiveAttachment = Boolean(activeItem && (activeItem.hasAttachment || activeItem.attachmentFileName));
   const drawerMaxWidth = activeItem && hasActiveAttachment ? "max-w-5xl" : "max-w-2xl";
 
-  return (
-    <div
-      className="animate-modal-backdrop fixed inset-0 z-50 flex justify-end bg-slate-950/55 backdrop-blur-xs"
-      role="presentation"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
+  return typeof document !== "undefined"
+    ? createPortal(
+        (
+          <div
+            className="animate-modal-backdrop fixed inset-0 z-50 flex justify-end bg-slate-950/55 backdrop-blur-xs"
+            role="presentation"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) onClose();
+            }}
+          >
       <section
         role="dialog"
         aria-modal="true"
@@ -1135,5 +1138,8 @@ export function StudentAssignmentsDrawer({
         </div>
       )}
     </div>
-  );
+        ),
+        document.body,
+      )
+    : null;
 }

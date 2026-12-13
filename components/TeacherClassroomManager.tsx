@@ -1,9 +1,10 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import QRCode from "qrcode";
 import {
-  BookOpen, Check, Clock3, Copy, Edit3, Lock, LockOpen, Plus, QrCode, Save, Search, Trash2, UserCheck, UserMinus, UserPlus, Users, X,
+  BookOpen, Check, Clock3, Copy, Edit3, KeyRound, Loader2, Lock, LockOpen, Maximize2, Minimize2, Plus, QrCode, Save, Search, Trash2, UserCheck, UserMinus, UserPlus, Users, X,
 } from "lucide-react";
 import { API_URL, authFetch } from "@/lib/auth";
 import { apiErrorMessage, readJsonSafe } from "@/lib/apiError";
@@ -106,6 +107,8 @@ export function TeacherClassroomManager({
 
   // Join Code & QR Modal (รองรับทั้ง QR เข้าสู่ระบบกลาง /login และ QR รหัสห้องเรียน)
   const [copiedLink, setCopiedLink] = useState(false);
+  const [qrLargeSize, setQrLargeSize] = useState(false);
+  const [qrProjectorFullscreen, setQrProjectorFullscreen] = useState(false);
   const [qrModal, setQrModal] = useState<{
     kind: "login" | "room";
     code: string;
@@ -114,6 +117,11 @@ export function TeacherClassroomManager({
     title: string;
     subtitle: string;
   } | null>(null);
+
+  // แก้ไข PIN 5 หลักของนักเรียนในห้องแบบ inline
+  const [editingPinStudentId, setEditingPinStudentId] = useState<number | null>(null);
+  const [editingPinValue, setEditingPinValue] = useState("");
+  const [pinSavingId, setPinSavingId] = useState<number | null>(null);
 
   // สร้าง / แก้ไขห้องเรียน
   const [mode, setMode] = useState<"none" | "create" | "edit">("none");
@@ -164,6 +172,10 @@ export function TeacherClassroomManager({
     void Promise.resolve().then(() => {
       setMode("none");
       setQrModal(null);
+      setQrLargeSize(false);
+      setQrProjectorFullscreen(false);
+      setEditingPinStudentId(null);
+      setEditingPinValue("");
       void loadRoster(classroomId);
     });
     if (!classroomId) return;
@@ -185,11 +197,16 @@ export function TeacherClassroomManager({
   useEffect(() => {
     if (!qrModal) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setQrModal(null);
+      if (event.key !== "Escape") return;
+      if (qrProjectorFullscreen) {
+        setQrProjectorFullscreen(false);
+      } else {
+        setQrModal(null);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [qrModal]);
+  }, [qrModal, qrProjectorFullscreen]);
 
   const buildLoginUrl = () => {
     if (typeof window === "undefined") return "/login";
@@ -222,10 +239,12 @@ export function TeacherClassroomManager({
     const url = buildLoginUrl();
     try {
       const dataUrl = await QRCode.toDataURL(url, {
-        width: 280,
+        width: 560,
         margin: 2,
         color: { dark: "#0f172a", light: "#ffffff" },
       });
+      setQrLargeSize(false);
+      setQrProjectorFullscreen(false);
       setQrModal({
         kind: "login",
         code: "",
@@ -244,10 +263,12 @@ export function TeacherClassroomManager({
     const url = buildJoinUrl(activeJoinCode);
     try {
       const dataUrl = await QRCode.toDataURL(url, {
-        width: 280,
+        width: 560,
         margin: 2,
         color: { dark: "#0f172a", light: "#ffffff" },
       });
+      setQrLargeSize(false);
+      setQrProjectorFullscreen(false);
       setQrModal({
         kind: "room",
         code: activeJoinCode,
@@ -538,6 +559,35 @@ export function TeacherClassroomManager({
       onError(apiErrorMessage(cause, "นำนักเรียนออกไม่ได้", API_URL));
     } finally {
       setStudentBusy(false);
+    }
+  };
+
+  const handleSaveStudentPin = async (student: RosterStudent) => {
+    if (!classroomId || pinSavingId !== null) return;
+    const nextPin = editingPinValue.trim();
+    if (!/^\d{5}$/.test(nextPin)) {
+      onError("PIN นักเรียนต้องเป็นตัวเลข 5 หลัก (เช่น 12345)");
+      return;
+    }
+    setPinSavingId(student.id);
+    onError("");
+    try {
+      const res = await authFetch(`${API_URL}/teacher/classrooms/${classroomId}/students/${student.id}/pin`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ studentCode: nextPin }),
+      });
+      const data = await readJsonSafe<Partial<RosterStudent> & { studentCode?: string; message?: string; error?: string }>(res);
+      if (!res.ok) throw new Error(data.message || data.error || "เปลี่ยน PIN นักเรียนไม่สำเร็จ");
+      const savedCode = data.studentCode || nextPin;
+      setEnrolled((prev) => prev.map((s) => (s.id === student.id ? { ...s, studentCode: savedCode } : s)));
+      setEditingPinStudentId(null);
+      setEditingPinValue("");
+      onNotify(`เปลี่ยน PIN ของ "${student.displayName}" เป็น #${savedCode} เรียบร้อยแล้ว`);
+    } catch (cause) {
+      onError(apiErrorMessage(cause, "เปลี่ยน PIN นักเรียนไม่ได้", API_URL));
+    } finally {
+      setPinSavingId(null);
     }
   };
 
@@ -987,42 +1037,115 @@ export function TeacherClassroomManager({
               </p>
             ) : (
               <div className="max-h-60 space-y-1.5 overflow-y-auto pr-1">
-                {enrolled.map((student) => (
-                  <div key={student.id} className="flex items-center justify-between gap-2 rounded-xl border border-teal-100 bg-teal-50/40 px-3 py-2">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-teal-100 text-xs font-bold text-teal-800">
-                        {student.avatarData ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={student.avatarData} alt={student.displayName} className="h-full w-full object-cover" />
-                        ) : (
-                          student.displayName.trim().slice(0, 1) || "น"
-                        )}
+                {enrolled.map((student) => {
+                  const isEditingPin = editingPinStudentId === student.id;
+                  const isSavingPin = pinSavingId === student.id;
+                  return (
+                    <div key={student.id} className="rounded-xl border border-teal-100 bg-teal-50/40 px-3 py-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-teal-100 text-xs font-bold text-teal-800">
+                            {student.avatarData ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={student.avatarData} alt={student.displayName} className="h-full w-full object-cover" />
+                            ) : (
+                              student.displayName.trim().slice(0, 1) || "น"
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-bold text-slate-800">
+                              {student.displayName}
+                              {student.studentCode && (
+                                <span className="ml-1.5 rounded bg-blue-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-blue-700">
+                                  #{student.studentCode}
+                                </span>
+                              )}
+                            </p>
+                            <p className="truncate text-[10px] text-slate-500">
+                              {student.gradeLevel}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={studentBusy || isSavingPin}
+                            onClick={() => {
+                              if (isEditingPin) {
+                                setEditingPinStudentId(null);
+                                setEditingPinValue("");
+                              } else {
+                                setEditingPinStudentId(student.id);
+                                setEditingPinValue(student.studentCode || "");
+                              }
+                            }}
+                            title={`เปลี่ยน PIN ของ ${student.displayName}`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-white px-2 py-1 text-[10px] font-bold text-blue-700 transition hover:bg-blue-50 disabled:opacity-40"
+                          >
+                            <KeyRound className="h-3 w-3" /> เปลี่ยน PIN
+                          </button>
+                          <button
+                            type="button"
+                            disabled={studentBusy}
+                            onClick={() => void handleRemoveFromRoom(student)}
+                            title={`นำ ${student.displayName} ออกจากห้องนี้`}
+                            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                          >
+                            <UserMinus className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-bold text-slate-800">
-                          {student.displayName}
-                          {student.studentCode && (
-                            <span className="ml-1.5 rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
-                              PIN #{student.studentCode}
-                            </span>
-                          )}
-                        </p>
-                        <p className="truncate text-[10px] text-slate-500">
-                          {student.gradeLevel}
-                        </p>
-                      </div>
+
+                      {isEditingPin && (
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-teal-200/70 pt-2">
+                          <label className="text-[10px] font-bold text-slate-600" htmlFor={`pin-edit-${student.id}`}>
+                            PIN ใหม่ (5 หลัก):
+                          </label>
+                          <input
+                            id={`pin-edit-${student.id}`}
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={5}
+                            value={editingPinValue}
+                            onChange={(e) => setEditingPinValue(e.target.value.replace(/\D/g, "").slice(0, 5))}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                void handleSaveStudentPin(student);
+                              } else if (e.key === "Escape") {
+                                setEditingPinStudentId(null);
+                                setEditingPinValue("");
+                              }
+                            }}
+                            placeholder="12345"
+                            autoFocus
+                            className="w-24 rounded-lg border border-blue-300 bg-white px-2.5 py-1 font-mono text-xs font-bold tracking-widest text-slate-900 outline-none focus:border-blue-500"
+                          />
+                          <button
+                            type="button"
+                            disabled={isSavingPin || !/^\d{5}$/.test(editingPinValue.trim())}
+                            onClick={() => void handleSaveStudentPin(student)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-blue-700 disabled:opacity-40"
+                          >
+                            {isSavingPin ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
+                            บันทึก
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isSavingPin}
+                            onClick={() => {
+                              setEditingPinStudentId(null);
+                              setEditingPinValue("");
+                            }}
+                            className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] font-semibold text-slate-600 hover:bg-slate-100"
+                          >
+                            ยกเลิก
+                          </button>
+                        </div>
+                      )}
                     </div>
-                    <button
-                      type="button"
-                      disabled={studentBusy}
-                      onClick={() => void handleRemoveFromRoom(student)}
-                      title={`นำ ${student.displayName} ออกจากห้องนี้`}
-                      className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
-                    >
-                      <UserMinus className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -1030,59 +1153,213 @@ export function TeacherClassroomManager({
       )}
 
       {/* Modal แสดง QR Code (QR เข้าสู่ระบบ หรือ QR รหัสห้องเรียน) */}
-      {qrModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
-          role="presentation"
-          onMouseDown={(e) => { if (e.target === e.currentTarget) setQrModal(null); }}
-        >
-          <section role="dialog" aria-modal="true" className="w-full max-w-sm rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center shadow-2xl sm:rounded-3xl sm:p-6">
-            <div className="mb-3 flex items-center justify-between">
-              <span className={`inline-flex items-center gap-1.5 text-xs font-bold ${qrModal.kind === "login" ? "text-teal-700" : "text-blue-700"}`}>
-                <QrCode className="h-4 w-4" />
-                {qrModal.kind === "login" ? "QR เข้าสู่ระบบสำหรับนักเรียน" : "QR รหัสห้องเรียน"}
-              </span>
-              <button type="button" onClick={() => setQrModal(null)} className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100" aria-label="ปิด">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <h3 className="text-base font-extrabold text-slate-900">{qrModal.title}</h3>
-            <p className="mt-1 text-xs leading-5 text-slate-500">{qrModal.subtitle}</p>
-            <div className="my-4 flex justify-center">
-              <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-md">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={qrModal.dataUrl} alt={qrModal.title} className="h-56 w-56 sm:h-60 sm:w-60" />
-              </div>
-            </div>
-            {qrModal.kind === "room" && qrModal.code && (
-              <div className="rounded-2xl bg-blue-50 px-4 py-2.5">
-                <p className="text-[11px] font-medium text-blue-700">รหัสเข้าห้องเรียน</p>
-                <p className="font-mono text-2xl font-extrabold tracking-[0.25em] text-blue-800">{qrModal.code}</p>
-              </div>
-            )}
-            <p className="mt-3 break-all text-[10px] text-slate-400">{qrModal.url}</p>
-            <div className="mt-4 flex gap-2">
-              <button
-                type="button"
-                onClick={() => void handleCopyUrl(
-                  qrModal.url,
-                  qrModal.kind === "login" ? "คัดลอกลิงก์หน้าเข้าสู่ระบบแล้ว" : `คัดลอกลิงก์รหัสห้อง (${qrModal.code}) แล้ว`,
-                )}
-                className="cosmo-action-chip flex-1 rounded-xl py-2.5 text-xs font-bold"
+      {qrModal && typeof document !== "undefined"
+        ? createPortal(
+            qrProjectorFullscreen ? (
+              <div
+                className="fixed inset-0 z-[70] flex flex-col justify-between bg-slate-950 p-5 text-white sm:p-8"
+                role="dialog"
+                aria-modal="true"
+                aria-label={qrModal.title}
               >
-                คัดลอกลิงก์
-              </button>
-              <button
-                type="button"
-                onClick={() => setQrModal(null)}
-                className="cosmo-user-bubble flex-1 rounded-xl py-2.5 text-xs font-bold text-white"
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-white">
+                      <QrCode className="h-4 w-4" />
+                      {qrModal.kind === "login" ? "QR เข้าสู่ระบบ Learnzy" : qrModal.title}
+                    </span>
+                    {qrModal.kind === "room" && (
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
+                          isActiveRoomLocked
+                            ? "border border-amber-400/50 bg-amber-500/20 text-amber-200"
+                            : "border border-emerald-400/50 bg-emerald-500/20 text-emerald-200"
+                        }`}
+                      >
+                        {isActiveRoomLocked ? <Lock className="h-3.5 w-3.5" /> : <LockOpen className="h-3.5 w-3.5" />}
+                        {isActiveRoomLocked ? "ห้องถูกล็อก — ต้องรออนุมัติ" : "กำลังเปิดรับเข้าอัตโนมัติ"}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setQrProjectorFullscreen(false)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-white/20"
+                    >
+                      <Minimize2 className="h-4 w-4" /> ย่อกลับหน้าต่าง
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQrProjectorFullscreen(false);
+                        setQrModal(null);
+                      }}
+                      className="rounded-xl bg-white/10 p-2 text-white transition hover:bg-white/20"
+                      aria-label="ปิด"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex flex-1 flex-col items-center justify-center gap-6 py-4 text-center">
+                  <div className="rounded-3xl bg-white p-5 shadow-2xl sm:p-7">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={qrModal.dataUrl}
+                      alt={qrModal.title}
+                      className="h-[min(48vh,400px)] w-[min(48vh,400px)] object-contain"
+                    />
+                  </div>
+                  {qrModal.kind === "room" && qrModal.code && (
+                    <div className="rounded-3xl border border-blue-400/30 bg-blue-950/60 px-8 py-4 shadow-xl">
+                      <p className="text-xs font-bold tracking-wider text-blue-200 uppercase">รหัสเข้าห้องเรียน</p>
+                      <p className="mt-1 font-mono text-5xl font-black tracking-[0.28em] text-white sm:text-7xl">
+                        {qrModal.code}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-center gap-3 text-center">
+                  <p className="break-all text-xs text-slate-400">{qrModal.url}</p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleCopyUrl(
+                        qrModal.url,
+                        qrModal.kind === "login" ? "คัดลอกลิงก์หน้าเข้าสู่ระบบแล้ว" : `คัดลอกลิงก์รหัสห้อง (${qrModal.code}) แล้ว`,
+                      )
+                    }
+                    className="inline-flex items-center gap-1 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/20"
+                  >
+                    <Copy className="h-3.5 w-3.5" /> คัดลอกลิงก์
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div
+                className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+                role="presentation"
+                onMouseDown={(e) => {
+                  if (e.target === e.currentTarget) {
+                    setQrProjectorFullscreen(false);
+                    setQrModal(null);
+                  }
+                }}
               >
-                ปิดหน้าต่าง
-              </button>
-            </div>
-          </section>
-        </div>
-      )}
+                <section
+                  role="dialog"
+                  aria-modal="true"
+                  className={`w-full rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center shadow-2xl transition-all sm:rounded-3xl sm:p-6 ${
+                    qrLargeSize ? "max-w-lg" : "max-w-sm"
+                  }`}
+                >
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <span className={`inline-flex items-center gap-1.5 text-xs font-bold ${qrModal.kind === "login" ? "text-teal-700" : "text-blue-700"}`}>
+                      <QrCode className="h-4 w-4" />
+                      {qrModal.kind === "login" ? "QR เข้าสู่ระบบสำหรับนักเรียน" : "QR รหัสห้องเรียน"}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setQrLargeSize((v) => !v)}
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-700 hover:bg-slate-100"
+                      >
+                        {qrLargeSize ? "ขนาดปกติ" : "ขนาดใหญ่ขึ้น"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQrProjectorFullscreen(false);
+                          setQrModal(null);
+                        }}
+                        className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100"
+                        aria-label="ปิด"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {qrModal.kind === "room" && (
+                    <div className="mb-2.5 flex justify-center">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold ${
+                          isActiveRoomLocked
+                            ? "border-amber-300 bg-amber-50 text-amber-900"
+                            : "border-emerald-200 bg-emerald-50 text-emerald-800"
+                        }`}
+                      >
+                        {isActiveRoomLocked ? <Lock className="h-3 w-3" /> : <LockOpen className="h-3 w-3" />}
+                        {isActiveRoomLocked ? "ห้องถูกล็อก — ต้องรออนุมัติ" : "กำลังเปิดรับเข้าอัตโนมัติ"}
+                      </span>
+                    </div>
+                  )}
+
+                  <h3 className="text-base font-extrabold text-slate-900">{qrModal.title}</h3>
+                  <p className="mt-1 text-xs leading-5 text-slate-500">{qrModal.subtitle}</p>
+                  <div className="my-4 flex justify-center">
+                    <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-md">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={qrModal.dataUrl}
+                        alt={qrModal.title}
+                        className={qrLargeSize ? "h-72 w-72 sm:h-80 sm:w-80" : "h-56 w-56 sm:h-60 sm:w-60"}
+                      />
+                    </div>
+                  </div>
+                  {qrModal.kind === "room" && qrModal.code && (
+                    <div className="rounded-2xl bg-blue-50 px-4 py-2.5">
+                      <p className="text-[11px] font-medium text-blue-700">รหัสเข้าห้องเรียน</p>
+                      <p
+                        className={`font-mono font-extrabold tracking-[0.25em] text-blue-800 ${
+                          qrLargeSize ? "text-4xl" : "text-2xl"
+                        }`}
+                      >
+                        {qrModal.code}
+                      </p>
+                    </div>
+                  )}
+                  <p className="mt-3 break-all text-[10px] text-slate-400">{qrModal.url}</p>
+                  <div className="mt-4 space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => setQrProjectorFullscreen(true)}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 py-2.5 text-xs font-extrabold text-indigo-800 transition hover:bg-indigo-100"
+                    >
+                      <Maximize2 className="h-3.5 w-3.5" /> ขยายเต็มจอฉายโปรเจกเตอร์
+                    </button>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyUrl(
+                          qrModal.url,
+                          qrModal.kind === "login" ? "คัดลอกลิงก์หน้าเข้าสู่ระบบแล้ว" : `คัดลอกลิงก์รหัสห้อง (${qrModal.code}) แล้ว`,
+                        )}
+                        className="cosmo-action-chip flex-1 rounded-xl py-2.5 text-xs font-bold"
+                      >
+                        คัดลอกลิงก์
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQrProjectorFullscreen(false);
+                          setQrModal(null);
+                        }}
+                        className="cosmo-user-bubble flex-1 rounded-xl py-2.5 text-xs font-bold text-white"
+                      >
+                        ปิดหน้าต่าง
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            ),
+            document.body,
+          )
+        : null}
     </section>
   );
 }
