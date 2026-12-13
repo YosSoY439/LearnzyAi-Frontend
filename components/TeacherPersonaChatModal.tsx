@@ -17,7 +17,9 @@ const INITIAL_TEACHER_SUGGESTIONS = [
 ];
 
 function buildInitialTeacherMessage(teacherName: string): ChatTurn {
-  const greetingName = teacherName.trim() ? `คุณครู${teacherName.trim().replace(/^คุณครู\s*/, "")}` : "คุณครู";
+  const trimmed = teacherName.trim();
+  const hasTitle = /^(?:คุณครู|ครู|อาจารย์|ดร\.?|นาย|นางสาว|นาง|Mr\.?|Ms\.?|Mrs\.?)/i.test(trimmed);
+  const greetingName = !trimmed ? "คุณครู" : hasTitle ? trimmed : `คุณครู${trimmed}`;
   return {
     role: "assistant",
     content: `สวัสดีครับ ${greetingName}! พี่ LZ ขอชวนคุยถาม-ตอบสั้น ๆ 3 คำถาม เพื่อเก็บบุคลิกและสไตล์การสอนของคุณครูไว้เป็น Persona ประจำตัวครับ — เวลาสอนในห้องจริง บรรยากาศและน้ำเสียงของคุณครูเป็นแบบไหนมากที่สุดครับ?`,
@@ -129,6 +131,7 @@ export function TeacherPersonaChatModal({
       if (typeof data.totalSteps === "number" && data.totalSteps > 0) setTotalSteps(data.totalSteps);
       if (typeof data.readyToSave === "boolean") setReadyToSave(data.readyToSave);
     } catch (cause) {
+      setMessages(messages);
       setErrorMsg(cause instanceof Error ? cause.message : "เกิดข้อผิดพลาดระหว่างการสัมภาษณ์");
     } finally {
       setSending(false);

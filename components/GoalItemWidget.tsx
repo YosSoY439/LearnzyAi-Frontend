@@ -1040,6 +1040,7 @@ export function CareerPersonaModal({
         setReadyToSave(data.readyToSave);
       }
     } catch (cause) {
+      setMessages(messages);
       setErrorMsg(cause instanceof Error ? cause.message : "เกิดข้อผิดพลาดในการสนทนา");
     } finally {
       setSending(false);
