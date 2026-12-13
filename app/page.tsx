@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft, ArrowUp, Award, BookOpen, Camera, Check, CheckCheck, ClipboardList, Clock3, Compass, Cookie, Copy, Download, Flame, GraduationCap, Heart, HelpCircle, History, Image as ImageIcon, KeyRound, Lock, LockOpen, LogIn, LogOut,
+  ArrowLeft, ArrowUp, Award, BookOpen, Camera, Check, CheckCheck, ClipboardList, Clock3, Compass, Cookie, Copy, Download, Flame, GraduationCap, Heart, HelpCircle, History, Image as ImageIcon, KeyRound, Loader2, Lock, LockOpen, LogIn, LogOut,
   Menu, MessageSquarePlus, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Paperclip, Plus, QrCode, RefreshCw, School, Send, ShieldAlert, Sparkles, Square, Swords, ThumbsDown, ThumbsUp, Trash2, Trophy, Undo2, UploadCloud, UserRound, FileText,
   MessageCircle, Volume2, VolumeX, X, UserRoundCog,
 } from "lucide-react";
@@ -1090,7 +1090,9 @@ export default function ChatPage() {
   const [activeDocumentId, setActiveDocumentId] = useState<number | null>(null);
   const [activeDocumentPage, setActiveDocumentPage] = useState<number | null>(null);
   const [isDocumentOpen, setIsDocumentOpen] = useState(false);
+  const [loadingDocumentId, setLoadingDocumentId] = useState<number | null>(null);
   const [documentError, setDocumentError] = useState("");
+  const fetchingDocIdsRef = useRef<Set<number>>(new Set());
   const [isTeacherChatOpen, setIsTeacherChatOpen] = useState(false);
   const [teacherMessages, setTeacherMessages] = useState<TeacherMessage[]>([]);
   const [teacherInput, setTeacherInput] = useState("");
@@ -2265,16 +2267,19 @@ export default function ChatPage() {
     void requestDocuments({ preferredFileName: fileName });
   };
 
-  const requestDocumentAccess = async (document: StudentDocument) => {
-    if (!classroomId) return;
+  const loadDocumentPreview = useCallback(async (document: StudentDocument) => {
+    if (!classroomId || document.viewUrl || fetchingDocIdsRef.current.has(document.id)) return;
+    fetchingDocIdsRef.current.add(document.id);
+    setLoadingDocumentId(document.id);
     setDocumentError("");
     try {
-      const response = await authFetch(`${API_URL}/student/materials/${document.id}/request`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
+      // แจ้งประวัติการเปิดดูแบบไม่บล็อกการแสดงผล เพื่อให้นักเรียนเห็นไฟล์ทันที
+      void authFetch(`${API_URL}/student/materials/${document.id}/request`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ studentName: studentProfile.name, gradeLevel: studentProfile.gradeLevel, classroomId }),
-      });
-      const data = await readJsonSafe<{ message?: string; error?: string }>(response);
-      if (!response.ok) throw new Error(data.message || data.error || "ขอเปิดเอกสารไม่ได้");
+      }).catch(() => undefined);
+
       const pdfRes = await authFetch(`${API_URL}/student/materials/${document.id}/view`);
       if (!pdfRes.ok) throw new Error("โหลดไฟล์ PDF ไม่สำเร็จ");
       const rawBlob = await pdfRes.blob();
@@ -2284,11 +2289,21 @@ export default function ChatPage() {
       const blobUrl = URL.createObjectURL(pdfBlob);
       docBlobUrlsRef.current.push(blobUrl);
       setStudentDocuments((current) => current.map((item) => item.id === document.id ? { ...item, viewUrl: blobUrl } : item));
-      setActiveDocumentId(document.id);
     } catch (cause) {
-      setDocumentError(apiErrorMessage(cause, "ขอเปิดเอกสารไม่ได้", API_URL));
+      setDocumentError(apiErrorMessage(cause, "เปิดเอกสารไม่ได้", API_URL));
+    } finally {
+      fetchingDocIdsRef.current.delete(document.id);
+      setLoadingDocumentId((cur) => (cur === document.id ? null : cur));
     }
-  };
+  }, [classroomId, studentProfile.gradeLevel, studentProfile.name]);
+
+  useEffect(() => {
+    if (!isDocumentOpen || !activeDocumentId) return;
+    const target = studentDocuments.find((doc) => doc.id === activeDocumentId);
+    if (target && !target.viewUrl && !fetchingDocIdsRef.current.has(target.id)) {
+      void loadDocumentPreview(target);
+    }
+  }, [isDocumentOpen, activeDocumentId, studentDocuments, loadDocumentPreview]);
 
   const attachStudentChatImage = async (file: File) => {
     if (!isAllowedChatImageFile(file)) {
@@ -5774,12 +5789,20 @@ export default function ChatPage() {
                     </a>
                   </p>
                 </>
+              ) : activeDoc && loadingDocumentId === activeDoc.id ? (
+                <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-indigo-100 bg-indigo-50/40 p-6 text-center">
+                  <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
+                  <p className="mt-3 text-sm font-semibold text-slate-800">กำลังเปิดเอกสาร {activeDoc.fileName}…</p>
+                  <p className="mt-1 text-xs text-slate-500">แสดงผลให้อัตโนมัติ ไม่ต้องกดดาวน์โหลด</p>
+                </div>
               ) : activeDoc ? (
                 <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-indigo-200 bg-indigo-50/50 p-6 text-center">
                   <FileText className="h-10 w-10 text-indigo-500" />
                   <p className="mt-3 font-semibold text-slate-800">{activeDoc.fileName}</p>
-                  <p className="mt-1 text-sm text-slate-500">กดขอเปิดไฟล์ แล้วระบบจะแจ้งครูในกล่องข้อความด้วย</p>
-                  <button type="button" onClick={() => { void requestDocumentAccess(activeDoc); }} className="mt-4 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">ขอเปิดดูเอกสารนี้</button>
+                  <p className="mt-1 text-sm text-slate-500">
+                    {documentError ? "ไม่สามารถเปิดเอกสารอัตโนมัติได้ในขณะนี้" : "กำลังเตรียมไฟล์เอกสารสำหรับแสดงผล…"}
+                  </p>
+                  <button type="button" onClick={() => { void loadDocumentPreview(activeDoc); }} className="mt-4 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">ลองเปิดเอกสารอีกครั้ง</button>
                 </div>
               ) : (
                 <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-slate-300 text-sm text-slate-500">เลือกเอกสารที่ต้องการขอดู</div>

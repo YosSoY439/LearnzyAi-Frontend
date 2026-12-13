@@ -1,6 +1,6 @@
 "use client";
 
-import { ChangeEvent, DragEvent, FormEvent, useCallback, useEffect, useState } from "react";
+import { ChangeEvent, DragEvent, FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -12,6 +12,7 @@ import {
   Download,
   Edit3,
   ExternalLink,
+  FileImage,
   FileText,
   Loader2,
   Lock,
@@ -23,6 +24,7 @@ import {
   Trash2,
   UploadCloud,
   UserX,
+  Wand2,
   X,
 } from "lucide-react";
 import { apiErrorMessage, readJsonSafe } from "@/lib/apiError";
@@ -30,6 +32,7 @@ import { openBlobSafely } from "@/lib/constants";
 import { useFeedback } from "@/components/FeedbackProvider";
 
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
+const ALLOWED_WORKSHEET_EXT = [".pdf", ".doc", ".docx", ".ppt", ".pptx", ".png", ".jpg", ".jpeg", ".webp"];
 const FILE_TYPE_OPTIONS = ["PDF", "DOCX", "PPTX", "IMAGE", "LINK"] as const;
 const SCORE_PRESETS = [10, 20, 50, 100] as const;
 const AI_ETHICS_NOTICE = "AI ช่วยร่างเบื้องต้นเท่านั้น ครูเป็นผู้พิจารณาและตัดสินคะแนนขั้นสุดท้ายเสมอ";
@@ -44,6 +47,7 @@ export interface TeacherAssignmentItem {
   dueAt?: string | null;
   allowedFileTypes?: string;
   attachmentFileName?: string | null;
+  attachmentMimeType?: string | null;
   attachmentLinkUrl?: string | null;
   hasAttachment?: boolean;
   status: "OPEN" | "CLOSED" | string;
@@ -77,11 +81,38 @@ export interface MissingStudentItem {
   gradeLevel?: string;
 }
 
+interface WorksheetAnalysisResult {
+  suggestedTitle: string;
+  suggestedDescription: string;
+  suggestedRubric: string;
+  suggestedMaxScore: number;
+  keyQuestions: string[];
+  extractedTextPreview?: string;
+  analyzedByAi: boolean;
+}
+
 type StatusFilter = "ALL" | "OPEN" | "CLOSED";
 type GradingFilter = "PENDING" | "GRADED" | "MISSING";
+type PreviewKind = "pdf" | "image" | "other";
 
 function isSafeHttpUrl(url?: string | null): url is string {
   return Boolean(url && /^https?:\/\//i.test(url.trim()));
+}
+
+function detectFilePreviewKind(fileName?: string | null, mimeType?: string | null): PreviewKind {
+  const mime = (mimeType || "").toLowerCase();
+  const name = (fileName || "").toLowerCase();
+  if (mime.includes("pdf") || name.endsWith(".pdf")) return "pdf";
+  if (mime.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(name)) return "image";
+  return "other";
+}
+
+function fileBadgeLabel(fileName?: string | null, mimeType?: string | null): string {
+  const kind = detectFilePreviewKind(fileName, mimeType);
+  if (kind === "pdf") return "PDF ใบงาน";
+  if (kind === "image") return "รูปภาพใบงาน";
+  const ext = fileName?.split(".").pop()?.toUpperCase();
+  return ext ? `ไฟล์ ${ext}` : "ไฟล์แนบ";
 }
 
 function formatDateTimeTh(value?: string | null): string {
@@ -167,6 +198,8 @@ export function TeacherAssignmentsTab({
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [existingAttachmentName, setExistingAttachmentName] = useState<string | null>(null);
+  const [removeExistingAttachment, setRemoveExistingAttachment] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [rubric, setRubric] = useState("");
@@ -175,6 +208,9 @@ export function TeacherAssignmentsTab({
   const [allowedTypes, setAllowedTypes] = useState<string[]>([...FILE_TYPE_OPTIONS]);
   const [attachmentLinkUrl, setAttachmentLinkUrl] = useState("");
   const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
+  const [attachmentPreviewUrl, setAttachmentPreviewUrl] = useState<string | null>(null);
+  const [analyzingFile, setAnalyzingFile] = useState(false);
+  const [analysisSummary, setAnalysisSummary] = useState<WorksheetAnalysisResult | null>(null);
   const [saving, setSaving] = useState(false);
 
   // Selected assignment 2-column grading workspace state
@@ -187,14 +223,37 @@ export function TeacherAssignmentsTab({
   const [studentQuery, setStudentQuery] = useState("");
   const [activeSubId, setActiveSubId] = useState<number | null>(null);
 
-  // Inline grading & AI draft state keyed by submissionId
+  // Inline grading, submission preview & AI draft state
   const [gradeInputs, setGradeInputs] = useState<Record<number, { score: string; feedback: string }>>({});
   const [aiDraftingId, setAiDraftingId] = useState<number | null>(null);
   const [gradingId, setGradingId] = useState<number | null>(null);
   const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
+  const [subPreviewUrls, setSubPreviewUrls] = useState<Record<number, { url: string; kind: PreviewKind }>>({});
+  const [loadingSubPreviewId, setLoadingSubPreviewId] = useState<number | null>(null);
+  const previewBlobUrlsRef = useRef<string[]>([]);
+  const fetchingSubIdsRef = useRef<Set<number>>(new Set());
+
+  useEffect(() => {
+    return () => {
+      previewBlobUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+      previewBlobUrlsRef.current = [];
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!attachmentFile || !attachmentFile.type.startsWith("image/")) {
+      setAttachmentPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(attachmentFile);
+    setAttachmentPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [attachmentFile]);
 
   const resetForm = () => {
     setEditingId(null);
+    setExistingAttachmentName(null);
+    setRemoveExistingAttachment(false);
     setTitle("");
     setDescription("");
     setRubric("");
@@ -203,6 +262,7 @@ export function TeacherAssignmentsTab({
     setAllowedTypes([...FILE_TYPE_OPTIONS]);
     setAttachmentLinkUrl("");
     setAttachmentFile(null);
+    setAnalysisSummary(null);
     setShowAdvanced(false);
     setIsDragOver(false);
   };
@@ -321,7 +381,14 @@ export function TeacherAssignmentsTab({
       feedback.error("ขนาดไฟล์แนบต้องไม่เกิน 15 MB");
       return;
     }
+    const lowerName = file.name.toLowerCase();
+    if (!ALLOWED_WORKSHEET_EXT.some((ext) => lowerName.endsWith(ext))) {
+      feedback.error("รองรับเฉพาะไฟล์ PDF, Word, PowerPoint และรูปภาพ (PNG/JPG/WEBP)");
+      return;
+    }
     setAttachmentFile(file);
+    setRemoveExistingAttachment(false);
+    setAnalysisSummary(null);
   };
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -334,6 +401,55 @@ export function TeacherAssignmentsTab({
     event.preventDefault();
     setIsDragOver(false);
     acceptFile(event.dataTransfer.files?.[0] || null);
+  };
+
+  const handleAnalyzeWorksheet = async () => {
+    if (!attachmentFile || analyzingFile || !classroomId) return;
+    setAnalyzingFile(true);
+    try {
+      const formData = new FormData();
+      formData.append("classroomId", String(classroomId));
+      formData.append("file", attachmentFile);
+      const res = await authFetch(`${apiUrl}/teacher/assignments/analyze-file`, {
+        method: "POST",
+        body: formData,
+      });
+      const raw = await readJsonSafe<WorksheetAnalysisResult & { message?: string; error?: string }>(res);
+      if (!res.ok) {
+        throw new Error(raw.message || raw.error || "วิเคราะห์ไฟล์ใบงานไม่สำเร็จ");
+      }
+      const data: WorksheetAnalysisResult = {
+        suggestedTitle: raw.suggestedTitle || "",
+        suggestedDescription: raw.suggestedDescription || "",
+        suggestedRubric: raw.suggestedRubric || "",
+        suggestedMaxScore: typeof raw.suggestedMaxScore === "number" ? raw.suggestedMaxScore : 20,
+        keyQuestions: Array.isArray(raw.keyQuestions) ? raw.keyQuestions : [],
+        extractedTextPreview: raw.extractedTextPreview || "",
+        analyzedByAi: Boolean(raw.analyzedByAi),
+      };
+      setAnalysisSummary(data);
+      if (data.suggestedTitle && (!title.trim() || !editingId)) {
+        setTitle(data.suggestedTitle);
+      }
+      if (data.suggestedDescription) {
+        setDescription(data.suggestedDescription);
+      }
+      if (data.suggestedRubric) {
+        setRubric(data.suggestedRubric);
+      }
+      if (data.suggestedMaxScore && (!editingId || maxScore === "20")) {
+        setMaxScore(String(data.suggestedMaxScore));
+      }
+      feedback.success(
+        data.analyzedByAi
+          ? "AI อ่านและวิเคราะห์ใบงานเรียบร้อยแล้ว กรุณาตรวจสอบและปรับแก้ตามต้องการ"
+          : "สกัดข้อความจากไฟล์ใบงานเรียบร้อยแล้ว",
+      );
+    } catch (cause) {
+      feedback.error(apiErrorMessage(cause, "วิเคราะห์ไฟล์ใบงานไม่สำเร็จ", apiUrl));
+    } finally {
+      setAnalyzingFile(false);
+    }
   };
 
   const toggleAllowedType = (type: string) => {
@@ -350,19 +466,21 @@ export function TeacherAssignmentsTab({
   const openEditForm = (item: TeacherAssignmentItem) => {
     const parsedTypes = parseAllowedTypes(item.allowedFileTypes);
     const hasCustomAdvanced = Boolean(
-      item.rubric?.trim() ||
       item.attachmentLinkUrl?.trim() ||
       parsedTypes.length !== FILE_TYPE_OPTIONS.length,
     );
     setEditingId(item.id);
+    setExistingAttachmentName(item.attachmentFileName || null);
+    setRemoveExistingAttachment(false);
     setTitle(item.title || "");
     setDescription(item.description || "");
     setRubric(item.rubric || "");
-    setMaxScore(String(item.maxScore ?? 100));
+    setMaxScore(String(item.maxScore ?? 20));
     setDueAt(toDatetimeLocalValue(item.dueAt));
     setAllowedTypes(parsedTypes);
     setAttachmentLinkUrl(item.attachmentLinkUrl || "");
     setAttachmentFile(null);
+    setAnalysisSummary(null);
     setShowAdvanced(hasCustomAdvanced);
     setShowForm(true);
   };
@@ -411,6 +529,24 @@ export function TeacherAssignmentsTab({
         });
         const data = await readJsonSafe<{ message?: string; error?: string }>(res);
         if (!res.ok) throw new Error(data.message || data.error || "แก้ไขงานไม่สำเร็จ");
+
+        if (attachmentFile || removeExistingAttachment) {
+          const attForm = new FormData();
+          if (removeExistingAttachment && !attachmentFile) {
+            attForm.append("remove", "true");
+          } else if (attachmentFile) {
+            attForm.append("file", attachmentFile);
+          }
+          const attRes = await authFetch(`${apiUrl}/teacher/assignments/${editingId}/attachment`, {
+            method: "POST",
+            body: attForm,
+          });
+          if (!attRes.ok) {
+            const attErr = await readJsonSafe<{ message?: string; error?: string }>(attRes);
+            throw new Error(attErr.message || attErr.error || "อัปเดตไฟล์ใบงานไม่สำเร็จ");
+          }
+        }
+
         feedback.success("บันทึกการแก้ไขงานเรียบร้อยแล้ว");
       } else {
         const formData = new FormData();
@@ -590,6 +726,54 @@ export function TeacherAssignmentsTab({
     }
   };
 
+  // Grading workspace derived slices (also needed by preview effect below)
+  const pendingSubs = submissions.filter((s) => s.status !== "GRADED");
+  const gradedSubs = submissions.filter((s) => s.status === "GRADED");
+  const lateCount = submissions.filter((s) => s.status === "LATE").length;
+  const queryLower = studentQuery.trim().toLowerCase();
+
+  const visibleSubs = (gradingFilter === "GRADED" ? gradedSubs : pendingSubs).filter((s) =>
+    !queryLower || s.studentName.toLowerCase().includes(queryLower),
+  );
+  const visibleMissing = missingStudents.filter((m) =>
+    !queryLower || m.studentName.toLowerCase().includes(queryLower),
+  );
+  const activeSub =
+    gradingFilter === "MISSING"
+      ? null
+      : submissions.find((s) => s.id === activeSubId) ?? visibleSubs[0] ?? null;
+
+  // Auto-load inline preview for active student's submitted PDF or image in Grading Workspace
+  useEffect(() => {
+    if (!activeSub) return;
+    const hasFile = Boolean(activeSub.fileName || activeSub.hasFile);
+    if (!hasFile) return;
+    const kind = detectFilePreviewKind(activeSub.fileName, activeSub.fileMimeType);
+    if (kind === "other" || subPreviewUrls[activeSub.id] || fetchingSubIdsRef.current.has(activeSub.id)) {
+      return;
+    }
+    const subId = activeSub.id;
+    fetchingSubIdsRef.current.add(subId);
+    setLoadingSubPreviewId(subId);
+    void authFetch(`${apiUrl}/assignments/submissions/${subId}/file?inline=true`)
+      .then(async (res) => {
+        if (!res.ok) return;
+        const rawBlob = await res.blob();
+        const mime = kind === "pdf"
+          ? "application/pdf"
+          : (rawBlob.type && rawBlob.type.startsWith("image/") ? rawBlob.type : (activeSub.fileMimeType || "image/png"));
+        const typed = rawBlob.type === mime ? rawBlob : new Blob([rawBlob], { type: mime });
+        const objectUrl = URL.createObjectURL(typed);
+        previewBlobUrlsRef.current.push(objectUrl);
+        setSubPreviewUrls((prev) => ({ ...prev, [subId]: { url: objectUrl, kind } }));
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        fetchingSubIdsRef.current.delete(subId);
+        setLoadingSubPreviewId((cur) => (cur === subId ? null : cur));
+      });
+  }, [activeSub, apiUrl, authFetch, subPreviewUrls]);
+
   if (!classroomId) {
     return (
       <section className="cosmo-card rounded-3xl p-6 text-center text-sm text-slate-600">
@@ -618,27 +802,10 @@ export function TeacherAssignmentsTab({
     return true;
   });
 
-  // Grading workspace derived slices
-  const pendingSubs = submissions.filter((s) => s.status !== "GRADED");
-  const gradedSubs = submissions.filter((s) => s.status === "GRADED");
-  const lateCount = submissions.filter((s) => s.status === "LATE").length;
-  const queryLower = studentQuery.trim().toLowerCase();
-
-  const visibleSubs = (gradingFilter === "GRADED" ? gradedSubs : pendingSubs).filter((s) =>
-    !queryLower || s.studentName.toLowerCase().includes(queryLower),
-  );
-  const visibleMissing = missingStudents.filter((m) =>
-    !queryLower || m.studentName.toLowerCase().includes(queryLower),
-  );
-  const activeSub =
-    gradingFilter === "MISSING"
-      ? null
-      : submissions.find((s) => s.id === activeSubId) ?? visibleSubs[0] ?? null;
-
   return (
     <div className="space-y-4">
       {selectedId === null ? (
-        /* ==================== VIEW 1: CLEAN OVERVIEW LIST ==================== */
+        /* ==================== VIEW 1: MODERN TEACHER ASSIGNMENT STUDIO ==================== */
         <section className="cosmo-card rounded-3xl p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -647,7 +814,7 @@ export function TeacherAssignmentsTab({
                 มอบหมายงาน & ตรวจงานนักเรียน
               </h2>
               <p className="mt-0.5 text-xs text-slate-500">
-                ดูสถานะงานทั้งห้องและคลิกเข้าตรวจทีละคนได้อย่างรวดเร็ว
+                อัปโหลดไฟล์ใบงานให้ AI ช่วยสกัดคำชี้แจง นักเรียนเปิดดูพรีวิวได้ทันที และตรวจให้คะแนนได้รวดเร็วในหน้าเดียว
               </p>
             </div>
             <button
@@ -656,7 +823,7 @@ export function TeacherAssignmentsTab({
               className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-teal-700"
             >
               <Plus className="h-4 w-4" />
-              สร้างงานใหม่
+              สร้างใบงานใหม่
             </button>
           </div>
 
@@ -724,7 +891,7 @@ export function TeacherAssignmentsTab({
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
                   {assignments.length === 0
-                    ? "กดปุ่ม \"+ สร้างงานใหม่\" เพื่อสั่งการบ้านหรือใบงานแรก"
+                    ? "กดปุ่ม \"+ สร้างใบงานใหม่\" เพื่ออัปโหลดใบงานหรือสั่งการบ้านแรก"
                     : "ลองเปลี่ยนตัวกรองสถานะหรือคำค้นหา"}
                 </p>
               </div>
@@ -737,13 +904,19 @@ export function TeacherAssignmentsTab({
                   const pending = Math.max(0, subCount - graded);
                   const gradedPct = subCount > 0 ? Math.min(100, Math.round((graded * 100) / subCount)) : 0;
                   const dueBadge = getDueBadge(item.dueAt, isClosed);
+                  const hasFile = Boolean(item.hasAttachment || item.attachmentFileName);
 
                   return (
                     <article
                       key={item.id}
                       onClick={() => void loadSubmissions(item.id)}
-                      className="group cursor-pointer rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-teal-300 hover:shadow-sm"
+                      className="group relative cursor-pointer overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 pl-5 transition hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-sm"
                     >
+                      <span
+                        className={`absolute top-0 bottom-0 left-0 w-1.5 ${
+                          isClosed ? "bg-slate-400" : pending > 0 ? "bg-amber-500" : "bg-teal-500"
+                        }`}
+                      />
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -766,6 +939,12 @@ export function TeacherAssignmentsTab({
                             <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700">
                               เต็ม {item.maxScore}
                             </span>
+                            {hasFile && (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                                <FileText className="h-3 w-3" />
+                                {fileBadgeLabel(item.attachmentFileName, item.attachmentMimeType)}
+                              </span>
+                            )}
                           </div>
 
                           {item.description && (
@@ -893,22 +1072,40 @@ export function TeacherAssignmentsTab({
                   )}
                   <div className="mt-2 flex flex-wrap gap-2">
                     {(selectedAssignment?.hasAttachment || selectedAssignment?.attachmentFileName) && (
-                      <button
-                        type="button"
-                        disabled={downloadingKey === `assign-${selectedId}`}
-                        onClick={() =>
-                          void handleDownloadBlob(
-                            `${apiUrl}/assignments/${selectedId}/attachment`,
-                            selectedAssignment?.attachmentFileName || "assignment-attachment",
-                            `assign-${selectedId}`,
-                            true,
-                          )
-                        }
-                        className="inline-flex items-center gap-1 rounded-xl border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100"
-                      >
-                        <Download className="h-3 w-3" />
-                        {selectedAssignment?.attachmentFileName || "ดาวน์โหลดไฟล์ใบงาน"}
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          disabled={downloadingKey === `assign-view-${selectedId}`}
+                          onClick={() =>
+                            void handleDownloadBlob(
+                              `${apiUrl}/assignments/${selectedId}/attachment?inline=true`,
+                              selectedAssignment?.attachmentFileName || "assignment-attachment",
+                              `assign-view-${selectedId}`,
+                              false,
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100"
+                        >
+                          <FileText className="h-3 w-3" />
+                          เปิดดูไฟล์ใบงาน ({selectedAssignment?.attachmentFileName})
+                        </button>
+                        <button
+                          type="button"
+                          disabled={downloadingKey === `assign-${selectedId}`}
+                          onClick={() =>
+                            void handleDownloadBlob(
+                              `${apiUrl}/assignments/${selectedId}/attachment`,
+                              selectedAssignment?.attachmentFileName || "assignment-attachment",
+                              `assign-${selectedId}`,
+                              true,
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-50"
+                        >
+                          <Download className="h-3 w-3" />
+                          ดาวน์โหลด
+                        </button>
+                      </>
                     )}
                     {isSafeHttpUrl(selectedAssignment?.attachmentLinkUrl) && (
                       <a
@@ -1098,7 +1295,7 @@ export function TeacherAssignmentsTab({
                   </div>
                 </aside>
 
-                {/* Right Column: Active Submission + Grading Area */}
+                {/* Right Column: Active Submission + Inline Preview + Grading Area */}
                 <div className="lg:col-span-8">
                   {gradingFilter === "MISSING" ? (
                     <div className="rounded-2xl border border-rose-200 bg-rose-50/50 p-5">
@@ -1107,7 +1304,7 @@ export function TeacherAssignmentsTab({
                         นักเรียนที่ยังไม่ส่งงานนี้ ({missingStudents.length} คน)
                       </h3>
                       {missingStudents.length === 0 ? (
-                        <p className="mt-2 text-xs text-emerald-700 font-semibold">
+                        <p className="mt-2 text-xs font-semibold text-emerald-700">
                           นักเรียนส่งงานครบทุกคนแล้ว!
                         </p>
                       ) : (
@@ -1128,7 +1325,7 @@ export function TeacherAssignmentsTab({
                     <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-10 text-center">
                       <p className="text-sm font-bold text-slate-700">เลือกชื่อนักเรียนด้านซ้ายเพื่อดูงานและให้คะแนน</p>
                       <p className="mt-1 text-xs text-slate-500">
-                        งานที่ส่งเข้ามาจะแสดงข้อความ ไฟล์แนบ และช่องตรวจให้คะแนนที่นี่
+                        งานที่ส่งเข้ามาจะแสดงข้อความ พรีวิวไฟล์แนบ และช่องตรวจให้คะแนนที่นี่
                       </p>
                     </div>
                   ) : (
@@ -1138,6 +1335,7 @@ export function TeacherAssignmentsTab({
                       const gradeInput = gradeInputs[sub.id] || { score: "", feedback: "" };
                       const hasFile = Boolean(sub.fileName || sub.hasFile);
                       const hasNextPending = pendingSubs.some((s) => s.id !== sub.id);
+                      const subPreview = subPreviewUrls[sub.id];
                       const quickScores = [
                         { label: `เต็ม ${max}`, value: max },
                         { label: `80% (${Math.round(max * 0.8)})`, value: Math.round(max * 0.8) },
@@ -1172,13 +1370,39 @@ export function TeacherAssignmentsTab({
                             </span>
                           </div>
 
-                          {/* Submitted Work Content */}
+                          {/* Submitted Work Content + Inline File Preview */}
                           <div className="space-y-2.5">
                             {sub.textAnswer && (
                               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs leading-5 whitespace-pre-wrap text-slate-800">
                                 {sub.textAnswer}
                               </div>
                             )}
+
+                            {hasFile && loadingSubPreviewId === sub.id && (
+                              <div className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 py-6 text-xs text-slate-500">
+                                <Loader2 className="h-4 w-4 animate-spin text-indigo-600" /> กำลังแสดงตัวอย่างไฟล์ที่นักเรียนส่ง…
+                              </div>
+                            )}
+
+                            {subPreview?.kind === "pdf" && (
+                              <iframe
+                                src={`${subPreview.url}#toolbar=0&navpanes=0&view=FitH`}
+                                title={sub.fileName || "ไฟล์งานนักเรียน"}
+                                className="h-72 w-full rounded-xl border border-slate-200 bg-slate-100"
+                              />
+                            )}
+
+                            {subPreview?.kind === "image" && (
+                              <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-2">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={subPreview.url}
+                                  alt={sub.fileName || "ไฟล์งานนักเรียน"}
+                                  className="mx-auto max-h-72 rounded-lg object-contain"
+                                />
+                              </div>
+                            )}
+
                             {!sub.textAnswer && !hasFile && !isSafeHttpUrl(sub.linkUrl) && (
                               <p className="text-xs text-slate-500">ไม่มีข้อความหรือไฟล์แนบ</p>
                             )}
@@ -1190,7 +1414,7 @@ export function TeacherAssignmentsTab({
                                     disabled={downloadingKey === `sub-view-${sub.id}`}
                                     onClick={() =>
                                       void handleDownloadBlob(
-                                        `${apiUrl}/assignments/submissions/${sub.id}/file`,
+                                        `${apiUrl}/assignments/submissions/${sub.id}/file?inline=true`,
                                         sub.fileName || `submission-${sub.id}`,
                                         `sub-view-${sub.id}`,
                                         false,
@@ -1199,7 +1423,7 @@ export function TeacherAssignmentsTab({
                                     className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100"
                                   >
                                     <FileText className="h-3.5 w-3.5" />
-                                    เปิดดูไฟล์ ({sub.fileName || "ไฟล์แนบ"})
+                                    เปิดแท็บใหม่ ({sub.fileName || "ไฟล์แนบ"})
                                   </button>
                                   <button
                                     type="button"
@@ -1375,7 +1599,7 @@ export function TeacherAssignmentsTab({
         </section>
       )}
 
-      {/* ==================== CREATE / EDIT ASSIGNMENT MODAL ==================== */}
+      {/* ==================== CREATE / EDIT ASSIGNMENT STUDIO MODAL (UPLOAD-FIRST + AI ANALYZER) ==================== */}
       {showForm && (
         <div
           role="dialog"
@@ -1391,14 +1615,16 @@ export function TeacherAssignmentsTab({
         >
           <form
             onSubmit={handleSubmitForm}
-            className="animate-modal-pop flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl sm:rounded-3xl"
+            className="animate-modal-pop flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl sm:rounded-3xl"
           >
             <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 py-4">
               <div>
                 <h3 id="assignment-form-title" className="text-base font-extrabold text-slate-900">
-                  {editingId ? "แก้ไขงานที่มอบหมาย" : "สร้างงานที่มอบหมายใหม่"}
+                  {editingId ? "แก้ไขใบงานที่มอบหมาย" : "สร้างใบงานใหม่"}
                 </h3>
-                <p className="text-[11px] text-slate-500">กรอก 4 ช่องหลักเพื่อประกาศงานได้ทันที</p>
+                <p className="text-[11px] text-slate-500">
+                  อัปโหลดไฟล์ใบงานให้ AI ช่วยสรุปคำชี้แจงและโจทย์ หรือพิมพ์กำหนดเองได้ทันที
+                </p>
               </div>
               <button
                 type="button"
@@ -1413,8 +1639,144 @@ export function TeacherAssignmentsTab({
               </button>
             </div>
 
-            <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
-              {/* 1. Title */}
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+              {/* SPOTLIGHT 1: WORKSHEET FILE UPLOAD + AI ANALYZER */}
+              <div className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/70 via-white to-violet-50/70 p-4">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="flex items-center gap-1.5 text-xs font-extrabold text-indigo-950">
+                      <Wand2 className="h-4 w-4 text-indigo-600" />
+                      ไฟล์ใบงานจากครู &amp; ผู้ช่วย AI วิเคราะห์โจทย์
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      รองรับ PDF, รูปภาพใบงาน (JPG/PNG/WebP), Word (.docx), PowerPoint (.pptx) ≤ 15 MB
+                    </p>
+                  </div>
+                </div>
+
+                {existingAttachmentName && !removeExistingAttachment && !attachmentFile && (
+                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs text-blue-950">
+                    <span className="flex min-w-0 items-center gap-1.5 font-semibold">
+                      <FileText className="h-4 w-4 shrink-0 text-blue-600" />
+                      <span className="truncate">ไฟล์ปัจจุบัน: {existingAttachmentName}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setRemoveExistingAttachment(true)}
+                      className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50"
+                    >
+                      ลบไฟล์เดิม
+                    </button>
+                  </div>
+                )}
+
+                {!attachmentFile ? (
+                  <label
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setIsDragOver(true);
+                    }}
+                    onDragLeave={() => setIsDragOver(false)}
+                    onDrop={handleDropFile}
+                    className={`flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-4 text-center transition ${
+                      isDragOver
+                        ? "border-indigo-500 bg-indigo-100/60"
+                        : "border-indigo-200 bg-white/90 hover:border-indigo-400"
+                    }`}
+                  >
+                    <UploadCloud className="h-6 w-6 text-indigo-600" />
+                    <span className="mt-1 text-xs font-bold text-slate-800">
+                      {existingAttachmentName && !removeExistingAttachment
+                        ? "ลากไฟล์ใหม่มาวางเพื่อเปลี่ยนไฟล์ใบงาน หรือคลิกเลือกไฟล์"
+                        : "ลากไฟล์ใบงานมาวางที่นี่ หรือคลิกเลือกไฟล์"}
+                    </span>
+                    <span className="mt-0.5 text-[10px] text-slate-500">
+                      นักเรียนจะเปิดดูพรีวิวใบงานได้ทันทีไม่ต้องดาวน์โหลด
+                    </span>
+                    <input type="file" onChange={handleFileChange} className="hidden" />
+                  </label>
+                ) : (
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-white p-2.5">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        {attachmentPreviewUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={attachmentPreviewUrl}
+                            alt={attachmentFile.name}
+                            className="h-12 w-12 shrink-0 rounded-lg border border-slate-200 object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                            {attachmentFile.type.startsWith("image/") ? (
+                              <FileImage className="h-5 w-5" />
+                            ) : (
+                              <FileText className="h-5 w-5" />
+                            )}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-bold text-slate-900">{attachmentFile.name}</p>
+                          <p className="text-[10px] text-slate-500">
+                            {(attachmentFile.size / (1024 * 1024)).toFixed(2)} MB
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={analyzingFile}
+                          onClick={() => void handleAnalyzeWorksheet()}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-50"
+                        >
+                          {analyzingFile ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Sparkles className="h-3.5 w-3.5" />
+                          )}
+                          {analyzingFile ? "กำลังวิเคราะห์ใบงาน…" : "ให้ AI วิเคราะห์ไฟล์ใบงาน"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAttachmentFile(null);
+                            setAnalysisSummary(null);
+                          }}
+                          className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 hover:bg-slate-100"
+                          aria-label="ลบไฟล์ที่เลือก"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {analysisSummary && (
+                      <div className="rounded-xl border border-violet-200 bg-violet-50/70 p-3 text-[11px] text-violet-950">
+                        <p className="font-bold text-violet-900">
+                          {analysisSummary.analyzedByAi
+                            ? "✓ AI วิเคราะห์คำชี้แจงและโจทย์เติมลงฟอร์มให้แล้ว (ตรวจแก้เพิ่มเติมด้านล่างได้)"
+                            : "✓ สกัดข้อความจากไฟล์เติมลงฟอร์มแล้ว"}
+                        </p>
+                        {analysisSummary.keyQuestions.length > 0 && (
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {analysisSummary.keyQuestions.map((q, qIdx) => (
+                              <span
+                                key={qIdx}
+                                className="rounded-full border border-violet-200 bg-white px-2.5 py-0.5 text-[10px] font-semibold text-violet-800"
+                              >
+                                ข้อ {qIdx + 1}: {q}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* 2. Title */}
               <div>
                 <label className="mb-1 block text-xs font-bold text-slate-700">ชื่องาน *</label>
                 <input
@@ -1423,24 +1785,26 @@ export function TeacherAssignmentsTab({
                   onChange={(e) => setTitle(e.target.value)}
                   maxLength={200}
                   required
-                  placeholder="เช่น แบบฝึกหัดเรื่องสมการเชิงเส้น"
+                  placeholder="เช่น ใบงานที่ 1 เรื่องอัลกอริทึมและผังงาน"
                   className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-teal-500"
                 />
               </div>
 
-              {/* 2. Description */}
+              {/* 3. Description */}
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">คำชี้แจง / โจทย์</label>
+                <label className="mb-1 block text-xs font-bold text-slate-700">
+                  คำชี้แจง / รายละเอียดโจทย์
+                </label>
                 <textarea
-                  rows={3}
+                  rows={4}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="อธิบายสิ่งที่นักเรียนต้องทำและส่ง"
+                  placeholder="อธิบายสิ่งที่นักเรียนต้องทำและส่ง (AI จะช่วยสรุปให้อัตโนมัติเมื่อกดวิเคราะห์ไฟล์ใบงาน)"
                   className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs leading-5 text-slate-900 outline-none focus:border-teal-500"
                 />
               </div>
 
-              {/* 3. Max Score + Quick Chips */}
+              {/* 4. Max Score & Due Date */}
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-bold text-slate-700">คะแนนเต็ม *</label>
@@ -1471,7 +1835,6 @@ export function TeacherAssignmentsTab({
                   </div>
                 </div>
 
-                {/* 4. Due Date + Quick Chips */}
                 <div>
                   <label className="mb-1 block text-xs font-bold text-slate-700">กำหนดส่ง (วัน-เวลา)</label>
                   <input
@@ -1508,6 +1871,18 @@ export function TeacherAssignmentsTab({
                 </div>
               </div>
 
+              {/* 5. Rubric */}
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">เกณฑ์การให้คะแนน (Rubric)</label>
+                <textarea
+                  rows={2}
+                  value={rubric}
+                  onChange={(e) => setRubric(e.target.value)}
+                  placeholder="เช่น ความถูกต้อง 60%, แสดงวิธีคิดครบถ้วน 40%"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-900 outline-none focus:border-teal-500"
+                />
+              </div>
+
               {/* Collapsible Advanced Options */}
               <div className="rounded-2xl border border-slate-200 bg-slate-50/70">
                 <button
@@ -1515,25 +1890,14 @@ export function TeacherAssignmentsTab({
                   onClick={() => setShowAdvanced((v) => !v)}
                   className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-bold text-slate-700 hover:text-teal-700"
                 >
-                  <span>ตัวเลือกเพิ่มเติม (Rubric, แนบไฟล์/ลิงก์, ชนิดไฟล์)</span>
+                  <span>ตั้งค่าเพิ่มเติม (ประเภทไฟล์ที่รับส่งงาน &amp; ลิงก์ภายนอก)</span>
                   {showAdvanced ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                 </button>
 
                 {showAdvanced && (
                   <div className="space-y-3 border-t border-slate-200/80 px-4 py-3">
                     <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-700">เกณฑ์การให้คะแนน (Rubric)</label>
-                      <textarea
-                        rows={2}
-                        value={rubric}
-                        onChange={(e) => setRubric(e.target.value)}
-                        placeholder="เช่น ความถูกต้อง 60%, แสดงวิธีทำครบถ้วน 40%"
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900"
-                      />
-                    </div>
-
-                    <div>
-                      <span className="mb-1.5 block text-xs font-bold text-slate-700">ประเภทไฟล์/ลิงก์ที่รับ</span>
+                      <span className="mb-1.5 block text-xs font-bold text-slate-700">ประเภทไฟล์/ลิงก์ที่รับจากนักเรียน</span>
                       <div className="flex flex-wrap gap-1.5">
                         {FILE_TYPE_OPTIONS.map((type) => {
                           const active = allowedTypes.includes(type);
@@ -1565,47 +1929,6 @@ export function TeacherAssignmentsTab({
                         className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900"
                       />
                     </div>
-
-                    {!editingId && (
-                      <div>
-                        <span className="mb-1 block text-xs font-bold text-slate-700">แนบไฟล์ใบงาน (ไม่เกิน 15 MB)</span>
-                        <label
-                          onDragOver={(e) => {
-                            e.preventDefault();
-                            setIsDragOver(true);
-                          }}
-                          onDragLeave={() => setIsDragOver(false)}
-                          onDrop={handleDropFile}
-                          className={`flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-4 text-center transition ${
-                            isDragOver
-                              ? "border-teal-500 bg-teal-50"
-                              : "border-slate-300 bg-white hover:border-teal-400"
-                          }`}
-                        >
-                          <UploadCloud className="h-5 w-5 text-teal-600" />
-                          <span className="mt-1 text-xs font-bold text-slate-700">
-                            ลากไฟล์มาวาง หรือคลิกเลือกไฟล์ใบงาน
-                          </span>
-                          <span className="text-[10px] text-slate-400">PDF, Word, Slide, รูปภาพ ≤ 15 MB</span>
-                          <input type="file" onChange={handleFileChange} className="hidden" />
-                        </label>
-                        {attachmentFile && (
-                          <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs text-teal-900">
-                            <span className="truncate font-semibold">
-                              {attachmentFile.name} ({(attachmentFile.size / (1024 * 1024)).toFixed(2)} MB)
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => setAttachmentFile(null)}
-                              className="rounded-lg p-0.5 text-teal-700 hover:bg-teal-100"
-                              aria-label="ลบไฟล์ที่เลือก"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    )}
                   </div>
                 )}
               </div>
