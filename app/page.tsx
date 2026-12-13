@@ -5899,8 +5899,8 @@ export default function ChatPage() {
       {isDocumentOpen && (() => {
         const activeDoc = studentDocuments.find((document) => document.id === activeDocumentId);
         const pdfFragment = activeDocumentPage
-          ? `#page=${activeDocumentPage}&toolbar=0&navpanes=0`
-          : "#toolbar=0&navpanes=0";
+          ? `#page=${activeDocumentPage}&toolbar=0&navpanes=0&view=FitH`
+          : "#toolbar=0&navpanes=0&view=FitH";
         const fullViewHref = activeDoc?.viewUrl
           ? `${activeDoc.viewUrl}${activeDocumentPage ? `#page=${activeDocumentPage}` : ""}`
           : undefined;
