@@ -51,6 +51,7 @@ export function TeacherPersonaChatModal({
   const [step, setStep] = useState<number>(1);
   const [totalSteps, setTotalSteps] = useState<number>(3);
   const [draftPersona, setDraftPersona] = useState<string>(currentPersona || "");
+  const [sampleLine, setSampleLine] = useState<string>("");
   const [readyToSave, setReadyToSave] = useState<boolean>(false);
   const [chatInput, setChatInput] = useState<string>("");
   const [sending, setSending] = useState<boolean>(false);
@@ -74,6 +75,8 @@ export function TeacherPersonaChatModal({
     setMessages([buildInitialTeacherMessage(teacherName)]);
     setSuggestedReplies(INITIAL_TEACHER_SUGGESTIONS);
     setTraits([]);
+    setDraftPersona("");
+    setSampleLine("");
     setStep(1);
     setTotalSteps(3);
     setReadyToSave(false);
@@ -107,6 +110,7 @@ export function TeacherPersonaChatModal({
         step?: number;
         totalSteps?: number;
         readyToSave?: boolean;
+        sampleLine?: string;
         message?: string;
         error?: string;
       };
@@ -118,6 +122,9 @@ export function TeacherPersonaChatModal({
       }
       if (typeof data.teacherPersona === "string" && data.teacherPersona.trim()) {
         setDraftPersona(data.teacherPersona.trim().slice(0, 500));
+      }
+      if (typeof data.sampleLine === "string" && data.sampleLine.trim()) {
+        setSampleLine(data.sampleLine.trim());
       }
       if (Array.isArray(data.traits)) {
         setTraits(data.traits.filter((t): t is string => typeof t === "string" && t.trim().length > 0));
@@ -307,6 +314,12 @@ export function TeacherPersonaChatModal({
               placeholder="ตอบคำถามด้านบนแล้วพี่ LZ จะสรุปบุคลิกและสไตล์การสอนของคุณครูไว้ตรงนี้"
               className="w-full resize-none rounded-xl border border-slate-300 bg-white px-3 py-2 text-base font-normal text-slate-900 outline-none focus:border-violet-500 sm:text-xs"
             />
+            {sampleLine && (
+              <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-[11px] leading-5 text-indigo-950">
+                <span className="font-bold text-indigo-800">ตัวอย่างน้ำเสียงพี่ LZ เมื่อใช้ Persona นี้: </span>
+                <span>“{sampleLine}”</span>
+              </div>
+            )}
           </div>
         </div>
 

@@ -1086,6 +1086,7 @@ export default function ChatPage() {
   const [styleDraft, setStyleDraft] = useState("");
   const [activity, setActivity] = useState<StudentActivity>(defaultActivity);
   const [topicProgress, setTopicProgress] = useState<TopicProgressMap>({});
+  const [otherRoomsMasteredCount, setOtherRoomsMasteredCount] = useState(0);
   const [isMasteryCelebrationOpen, setIsMasteryCelebrationOpen] = useState(false);
   const [newlyMasteredTopicLabel, setNewlyMasteredTopicLabel] = useState("");
   const [studentDocuments, setStudentDocuments] = useState<StudentDocument[]>([]);
@@ -1371,6 +1372,7 @@ export default function ChatPage() {
       if (cancelled) return;
       setMessages([welcomeMessage]);
       setTopicProgress({});
+      setOtherRoomsMasteredCount(0);
       setServerActiveTopic(null);
       setActivity(defaultActivity);
     });
@@ -1381,6 +1383,7 @@ export default function ChatPage() {
           messages?: ChatMessage[];
           progressByTopic?: TopicProgressMap;
           activity?: Partial<StudentActivity>;
+          otherRoomsMasteredCount?: number;
         }>(res);
         if (cancelled) return;
         // เมื่อกลับมาเข้าเว็บ/เปิดห้องเรียน ให้เริ่มแชตใหม่เสมอ และย้ายประวัติแชตเดิมไปเก็บฝั่งซ้าย (คงความคืบหน้าไว้ครบ)
@@ -1448,6 +1451,11 @@ export default function ChatPage() {
           }
         }
         setTopicProgress(nextProgress);
+        setOtherRoomsMasteredCount(
+          typeof data.otherRoomsMasteredCount === "number" && Number.isFinite(data.otherRoomsMasteredCount)
+            ? Math.max(0, Math.floor(data.otherRoomsMasteredCount))
+            : 0,
+        );
         if (data.activity && typeof data.activity === "object" && Object.keys(data.activity).length > 0) {
           setActivity({
             ...defaultActivity,
@@ -1502,6 +1510,7 @@ export default function ChatPage() {
     setGoalItem(null);
     setMessages([welcomeMessage]);
     setTopicProgress({});
+    setOtherRoomsMasteredCount(0);
     setServerActiveTopic(null);
     setActivity(defaultActivity);
     setStudentProfile(defaultStudentProfile);
@@ -2114,6 +2123,7 @@ export default function ChatPage() {
     setProgressHubTab(null);
     setMessages([welcomeMessage]);
     setTopicProgress({});
+    setOtherRoomsMasteredCount(0);
     setServerActiveTopic(null);
     setIsTeacherChatOpen(false);
     setTeacherMessages([]);
@@ -2920,7 +2930,7 @@ export default function ChatPage() {
               : masteredKey.startsWith("lesson-")
                 ? masteredKey.slice(7).replace(/-/g, " ")
                 : masteredKey);
-          const totalMasteredNow = Object.values(nextMap).filter((v) => typeof v === "number" && v >= 100).length;
+          const totalMasteredNow = otherRoomsMasteredCount + Object.values(nextMap).filter((v) => typeof v === "number" && v >= 100).length;
           const nextMedal = getMasteryLevelMedal(totalMasteredNow);
           setNewlyMasteredTopicLabel(masteredLabel);
           setIsMasteryCelebrationOpen(true);
@@ -3393,7 +3403,8 @@ export default function ChatPage() {
       value: Math.max(0, Math.min(100, Math.round(value))),
     }));
   const masteredTopicEntries = allTopicEntries.filter((entry) => entry.value >= 100);
-  const masteryMedal = getMasteryLevelMedal(masteredTopicEntries.length);
+  const totalMasteredCount = otherRoomsMasteredCount + masteredTopicEntries.length;
+  const masteryMedal = getMasteryLevelMedal(totalMasteredCount);
   const achievements = buildAchievements({
     selfSolvedCount: activity.selfSolvedCount,
     honestTurns: goalItem?.honestTurns,
@@ -5460,7 +5471,7 @@ export default function ChatPage() {
                   </span>
                 </label>
 
-                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-xs text-slate-800">
+                <label className={`flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2.5 text-xs transition ${resetProgressWithChat ? "border-rose-300 bg-rose-50 text-rose-950" : "border-slate-200 bg-slate-50/70 text-slate-800"}`}>
                   <input
                     type="checkbox"
                     checked={resetProgressWithChat}
@@ -5469,7 +5480,11 @@ export default function ChatPage() {
                   />
                   <span>
                     <strong className="block font-bold">รีเซ็ตแถบความคืบหน้าบทเรียนด้วย</strong>
-                    <span className="text-[11px] text-slate-500">หากไม่ติ๊ก ความคืบหน้าและคะแนน XP เดิมจะยังคงอยู่ครบ</span>
+                    <span className={`text-[11px] ${resetProgressWithChat ? "font-semibold text-rose-700" : "text-slate-500"}`}>
+                      {resetProgressWithChat
+                        ? "คำเตือน: จะล้างเปอร์เซ็นต์ความคืบหน้าและเหรียญบท 100% ของห้องนี้กลับเป็นเริ่มต้นด้วย"
+                        : "หากไม่ติ๊ก ความคืบหน้า เหรียญรางวัล 100% และคะแนน XP เดิมจะยังคงอยู่ครบ"}
+                    </span>
                   </span>
                 </label>
               </div>
@@ -5548,7 +5563,8 @@ export default function ChatPage() {
               {(canChat || classroomId) && (
                 <div className="mb-4">
                   <MasteryLevelCard
-                    masteredCount={masteredTopicEntries.length}
+                    masteredCount={totalMasteredCount}
+                    otherRoomsMasteredCount={otherRoomsMasteredCount}
                     masteredTopicLabels={masteredTopicEntries.map((entry) => entry.label)}
                     compact
                   />
@@ -5697,6 +5713,7 @@ export default function ChatPage() {
           topics={allTopicEntries}
           achievements={achievements}
           goalItem={goalItem}
+          otherRoomsMasteredCount={otherRoomsMasteredCount}
           comboStreak={comboStreak}
           bestCombo={bestCombo}
           selfSolvedCount={activity.selfSolvedCount}

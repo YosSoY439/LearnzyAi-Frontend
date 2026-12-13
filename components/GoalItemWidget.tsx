@@ -227,13 +227,16 @@ export function getMasteryLevelMedal(masteredCount: number): MasteryMedalInfo {
 export function MasteryLevelCard({
   masteredCount,
   masteredTopicLabels = [],
+  otherRoomsMasteredCount = 0,
   compact = false,
 }: {
   masteredCount: number;
   masteredTopicLabels?: string[];
+  otherRoomsMasteredCount?: number;
   compact?: boolean;
 }) {
   const medal = getMasteryLevelMedal(masteredCount);
+  const currentRoomCount = Math.max(0, medal.masteredCount - Math.max(0, otherRoomsMasteredCount));
   const remaining = medal.nextTarget !== null ? Math.max(1, medal.nextTarget - medal.masteredCount) : 0;
 
   return (
@@ -253,6 +256,11 @@ export function MasteryLevelCard({
             <p className="mt-0.5 text-[11px] font-medium text-slate-600">
               พิชิตบทเรียนครบ 100% แล้ว{" "}
               <strong className="font-extrabold text-slate-900">{medal.masteredCount}</strong> บท
+              {otherRoomsMasteredCount > 0 && (
+                <span className="ml-1 text-[10px] text-slate-500">
+                  (ห้องนี้ {currentRoomCount} + วิชาอื่น {otherRoomsMasteredCount})
+                </span>
+              )}
             </p>
           </div>
         </div>
@@ -533,6 +541,7 @@ export function ProgressHubModal({
   topics,
   achievements,
   goalItem,
+  otherRoomsMasteredCount = 0,
   comboStreak,
   bestCombo,
   selfSolvedCount,
@@ -548,6 +557,7 @@ export function ProgressHubModal({
   topics: TopicProgressEntry[];
   achievements: AchievementItem[];
   goalItem: GoalItemData | null;
+  otherRoomsMasteredCount?: number;
   comboStreak: number;
   bestCombo: number;
   selfSolvedCount: number;
@@ -810,7 +820,8 @@ export function ProgressHubModal({
           {activeTab === "achievements" && (
             <div className="space-y-3">
               <MasteryLevelCard
-                masteredCount={masteredTopics}
+                masteredCount={masteredTopics + Math.max(0, otherRoomsMasteredCount)}
+                otherRoomsMasteredCount={otherRoomsMasteredCount}
                 masteredTopicLabels={topics.filter((t) => t.value >= 100).map((t) => t.label)}
               />
 
@@ -1178,6 +1189,9 @@ export function CareerPersonaModal({
     setMessages([buildInitialStudentPersonaMessage(subjectName)]);
     setSuggestedReplies(INITIAL_STUDENT_SUGGESTIONS);
     setTraits([]);
+    setDreamCareer("");
+    setLearningStyle("");
+    setPersonaSummary("");
     setStep(1);
     setTotalSteps(3);
     setReadyToSave(false);
