@@ -1355,14 +1355,20 @@ export default function ChatPage() {
   useEffect(() => {
     if (!authUser || !isChatRestored || !classroomId) return;
     let cancelled = false;
-    void authFetch(`${API_URL}/student/goal-item?studentName=${encodeURIComponent(studentProfile.name)}&classroomId=${classroomId}`)
-      .then(async (res) => {
-        if (!res.ok || cancelled) return;
-        const data = (await res.json()) as GoalItemData;
-        if (!cancelled) setGoalItem(data);
-      })
-      .catch(() => undefined);
-    return () => { cancelled = true; };
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      void authFetch(`${API_URL}/student/goal-item?studentName=${encodeURIComponent(studentProfile.name)}&classroomId=${classroomId}`)
+        .then(async (res) => {
+          if (!res.ok || cancelled) return;
+          const data = (await res.json()) as GoalItemData;
+          if (!cancelled) setGoalItem(data);
+        })
+        .catch(() => undefined);
+    }, 250 + Math.floor(Math.random() * 350));
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [authUser, isChatRestored, studentProfile.name, classroomId]);
 
   // โหลดประวัติแชตและความคืบหน้าจากฐานข้อมูล (แยกตามบัญชี authUser.id และห้องเรียน 100%)
@@ -1726,12 +1732,12 @@ export default function ChatPage() {
     }
   };
 
-  // ระหว่างนักเรียนรอครูอนุมัติ/เพิ่มเข้าห้องเรียน ให้ระบบตรวจสอบห้องเรียนและสถานะคำขอให้อัตโนมัติทุก 6 วินาที
+  // ระหว่างนักเรียนรอครูอนุมัติ/เพิ่มเข้าห้องเรียน ให้ระบบตรวจสอบห้องเรียนและสถานะคำขอให้อัตโนมัติแบบเว้นจังหวะ
   useEffect(() => {
     if (!authUser || authUser.role !== "STUDENT" || classroomId !== null) return;
     if (classrooms.length > 0 && joinRequests.length === 0) return;
     const poll = () => { void loadStudentClassrooms(false); };
-    const timer = window.setInterval(poll, 6_000);
+    const timer = window.setInterval(poll, 12_000 + Math.floor(Math.random() * 4_000));
     window.addEventListener("focus", poll);
     return () => {
       window.clearInterval(timer);
@@ -1739,14 +1745,14 @@ export default function ChatPage() {
     };
   }, [authUser, classroomId, classrooms.length, joinRequests.length, loadStudentClassrooms]);
 
-  const refreshRoomAssignmentsAndQuota = useCallback(async (roomId: number | null) => {
+  const refreshRoomAssignmentsAndQuota = useCallback(async (roomId: number | null, options?: { skipQuota?: boolean }) => {
     if (!authUserId || !roomId) {
       setQuotaStatus(null);
       setPendingAssignmentCount(0);
       return;
     }
     const [quotaRes, assignRes] = await Promise.all([
-      authFetch(`${API_URL}/student/quota?classroomId=${roomId}`).catch(() => null),
+      options?.skipQuota ? Promise.resolve(null) : authFetch(`${API_URL}/student/quota?classroomId=${roomId}`).catch(() => null),
       authUserRole === "STUDENT"
         ? authFetch(`${API_URL}/student/assignments?classroomId=${roomId}`).catch(() => null)
         : Promise.resolve(null),
@@ -1774,9 +1780,12 @@ export default function ChatPage() {
   useEffect(() => {
     if (!authUserId || !classroomId) return;
     let cancelled = false;
+    let lastFetchAt = 0;
+    let initialAssignTimer: number | null = null;
     const roomIdAtMount = classroomId;
     const loadConfig = (syncDefaultGrade: boolean) => {
       if (typeof document !== "undefined" && document.hidden && !syncDefaultGrade) return;
+      lastFetchAt = Date.now();
       void authFetch(`${API_URL}/chat/config?classroomId=${roomIdAtMount}`)
         .then(async (response) => {
           if (!response.ok || cancelled) return;
@@ -1793,14 +1802,25 @@ export default function ChatPage() {
           }
         })
         .catch(() => undefined);
-      void refreshRoomAssignmentsAndQuota(roomIdAtMount);
+      if (syncDefaultGrade) {
+        initialAssignTimer = window.setTimeout(() => {
+          initialAssignTimer = null;
+          if (!cancelled) void refreshRoomAssignmentsAndQuota(roomIdAtMount, { skipQuota: true });
+        }, 400 + Math.floor(Math.random() * 600));
+      } else {
+        void refreshRoomAssignmentsAndQuota(roomIdAtMount, { skipQuota: true });
+      }
     };
     loadConfig(true);
-    const refreshConfig = () => loadConfig(false);
-    const timer = window.setInterval(refreshConfig, 15_000);
+    const refreshConfig = () => {
+      if (Date.now() - lastFetchAt < 10_000) return;
+      loadConfig(false);
+    };
+    const timer = window.setInterval(() => loadConfig(false), 45_000 + Math.floor(Math.random() * 15_000));
     window.addEventListener("focus", refreshConfig);
     return () => {
       cancelled = true;
+      if (initialAssignTimer !== null) window.clearTimeout(initialAssignTimer);
       window.clearInterval(timer);
       window.removeEventListener("focus", refreshConfig);
     };
@@ -1857,8 +1877,11 @@ export default function ChatPage() {
   useEffect(() => {
     if (!authUserId || !classroomId || !isChatRestored || !studentProfile.name.trim()) return;
     let cancelled = false;
+    let lastFetchAt = 0;
+    let initialTimer: number | null = null;
     const loadMessages = (force = false) => {
       if (!force && typeof document !== "undefined" && document.hidden) return Promise.resolve();
+      lastFetchAt = Date.now();
       return authFetch(`${API_URL}/student/teacher-chat?studentName=${encodeURIComponent(studentProfile.name)}&classroomId=${classroomId}`)
         .then(async (response) => {
           if (!response.ok || cancelled) return;
@@ -1880,12 +1903,25 @@ export default function ChatPage() {
           }
         }).catch(() => undefined);
     };
-    void loadMessages(true);
-    const timer = window.setInterval(() => void loadMessages(false), isTeacherChatOpen ? 3_500 : 8_000);
-    const onVis = () => { if (!document.hidden) void loadMessages(true); };
+    if (isTeacherChatOpen) {
+      void loadMessages(true);
+    } else {
+      initialTimer = window.setTimeout(() => {
+        initialTimer = null;
+        if (!cancelled) void loadMessages(true);
+      }, 800 + Math.floor(Math.random() * 800));
+    }
+    const pollIntervalMs = isTeacherChatOpen ? 5_000 : 25_000 + Math.floor(Math.random() * 10_000);
+    const timer = window.setInterval(() => void loadMessages(false), pollIntervalMs);
+    const onVis = () => {
+      if (!document.hidden && (isTeacherChatOpen || Date.now() - lastFetchAt >= 10_000)) {
+        void loadMessages(true);
+      }
+    };
     document.addEventListener("visibilitychange", onVis);
     return () => {
       cancelled = true;
+      if (initialTimer !== null) window.clearTimeout(initialTimer);
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVis);
     };
